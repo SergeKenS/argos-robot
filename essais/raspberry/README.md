@@ -85,7 +85,11 @@ sudo apt install ros-jazzy-nav2-simple-commander ros-jazzy-rosbridge-server ros-
 ```
 (3 + 9 + 31 paquets, aucun graphique). `nav2_bt_navigator` est lu par
 `repartiteur.py` au démarrage (arbre de comportement) et servira à la phase 3.
-Le reste de Nav2 (contrôleur, planificateur, AMCL...) et SLAM Toolbox : avec le LiDAR.
+Le reste de Nav2 (contrôleur, planificateur, AMCL...) : avec la phase 3.
+Ajoutés le 2026-12-01 pour la cartographie (`essais/lidar/`) :
+`ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son module RViz, inutilisé) et
+`ros-jazzy-nav2-map-server` (enregistrer la carte). Avant : `sudo apt update`, sinon
+certains paquets répondent « 404 Not Found ».
 
 Compilation : `colcon build --symlink-install --packages-select argos_base argos_mission argos_web`.
 Vérifié : 49 tests passent sur le Pi ; le répartiteur démarre sans Nav2 (VEILLE,

@@ -12,6 +12,7 @@ essayer la page avant de les écrire. Remplace le répartiteur pendant l'essai.
 """
 import json
 import math
+import os
 import sys
 import threading
 import time
@@ -27,7 +28,10 @@ sys.path.insert(0, '/home/serge/Documents/Projet/argos_ws/essais/tourelle')
 from flux_video import FluxVideo  # noqa: E402
 from suivi_fluide import CENTRE_BAS, CENTRE_HAUT, Camera, Tourelle, limiter  # noqa: E402
 
-AVANCE_MAX, ROTATION_MAX = 0.70, 2.0   # m/s, rad/s (la rampe est dans pont_moteurs)
+AVANCE_MAX = 0.70                      # m/s (la rampe est dans pont_moteurs)
+# rad/s ; essai de cartographie : ROTATION_MAX=0.5 python3 banc_manuel.py
+# (un tour du LiDAR dure 0,1 s : trop vite, chaque tour est déformé et la carte se dédouble)
+ROTATION_MAX = float(os.environ.get('ROTATION_MAX', 2.0))
 CHIEN_DE_GARDE = 0.3                   # s sans ordre : arrêt
 ROTATION_ALIGNER = 1.0                 # rad/s au plus pendant « aligner »
 

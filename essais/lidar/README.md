@@ -1,7 +1,7 @@
-# Essai du LiDAR RPLIDAR C1 (2026-11-28)
+# Essai du LiDAR RPLIDAR C1 (2026-11-28, puis 2026-12-01)
 
-But : faire marcher le LiDAR seul sur le Pi, avant de le fixer sur le robot.
-Pour cet essai, il était posé sur une table, à côté du robot.
+But : faire marcher le LiDAR seul sur le Pi (posé sur une table), puis monté sur le
+robot, jusqu'à une première carte (voir « Essai sur le robot monté »).
 
 ## Matériel
 
@@ -68,12 +68,51 @@ Voir le scan sur le PC Ubuntu : `rviz2`, repère fixe `laser`, affichage LaserSc
    - Cause : la personne qui prenait la photo était juste derrière le LiDAR (mesure
      à 8 cm). Faire les mesures en s'éloignant d'au moins 1 m.
 
-## Reste à faire (avec le montage définitif)
+## Essai sur le robot monté (2026-12-01)
 
-1. Fixer le LiDAR sur le robot : plan du faisceau dégagé sur 360° (tourelle,
-   montants, câbles), hauteur de 15 à 25 cm, câble vers le bas, flèche vers l'avant.
-2. Mesurer sa position par rapport au milieu de l'axe des roues (avant ou arrière,
-   hauteur), pour la déclarer à ROS.
-3. Essai de cartographie : moteurs, LiDAR, SLAM Toolbox, conduite lente depuis la
-   page, carte visible dans RViz, puis sauvegardée.
-4. Alimentation : Pi, LiDAR et moteurs ensemble sur batterie, sans redémarrage du Pi.
+Robot complet sur batterie (Pi, LiDAR, caméra, tourelle, moteurs), par terre.
+
+| Étape | Résultat |
+|---|---|
+| Alimentation | 5,04 V, aucun manque de courant, LiDAR et moteurs en marche |
+| LiDAR monté | 10,0 tours/s, 92 % de mesures valides (86 % sur la table) ; rien du robot dans le faisceau, objet le plus proche à 63 cm |
+| Avance 0,15 m/s pendant 2,5 s | 0,380 m d'après les encodeurs **et** d'après le LiDAR ; cap dévié de 0,8° |
+| Rotation 0,6 rad/s pendant 2,5 s | 83,9° pour environ 86° prévus, sans glissement |
+| Orientation | Confirmée : flèche du LiDAR vers l'avant du robot = 180° dans ROS |
+| Cartographie | Carte de la maison, environ 13 x 10 m, murs nets : `maps/maison.yaml` |
+
+Installé sur le Pi : `ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son module
+RViz : de la place sur le disque, rien qui tourne) et `ros-jazzy-nav2-map-server`
+(enregistrement de la carte). SLAM Toolbox : environ 9 % du processeur.
+
+Lancer : `essais/lidar/carto.sh start`, conduire depuis l'onglet Manuel, regarder
+la carte dans l'onglet Service (autre appareil), puis `carto.sh sauver <nom>` et
+`carto.sh stop`. Réglages SLAM : `slam_essai.yaml` (défauts de SLAM Toolbox, sauf
+repère `base_link`, portée 12 m, un scan tous les 20 cm ou 11°).
+
+## Problèmes rencontrés (suite)
+
+3. **La carte se dédoublait par endroits.**
+   - Symptôme : murs en double, décalés en éventail, sur une partie de la carte
+     ([carte_essai1.png](carte_essai1.png)). Aucune erreur dans les journaux.
+   - Cause : rotations trop rapides. L'onglet Manuel tourne jusqu'à 2 rad/s ; le
+     LiDAR met 0,1 s par tour, le robot tourne donc de 11° pendant un seul tour.
+     Chaque tour arrive déformé et SLAM le recale mal en orientation.
+   - Solution : rotation limitée à 0,5 rad/s pendant la cartographie (variable
+     `ROTATION_MAX` du banc). Même parcours : carte propre
+     ([carte_essai2.png](carte_essai2.png)).
+   - Pour le vrai rôle Cartographie : ses propres limites de vitesse, plus lentes
+     que celles du rôle Manuel (rotation 0,5 rad/s au plus ; la vraie limite reste
+     à chercher). L'avance à 0,70 m/s n'a pas gêné.
+4. **Le Pi ne voyait pas la carte moteurs** au premier démarrage : câble USB mal
+   branché. Rebranché, reconnue (1a86:7522).
+
+## Reste à faire
+
+1. Mesurer la position du LiDAR par rapport au milieu de l'axe des roues (avant ou
+   arrière, hauteur) et remplacer la valeur provisoire de `carto.sh`.
+2. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
+   l'origine de la carte est le point de départ du premier essai, pas du second.
+   Sans effet sur la carte ; à savoir pour placer le point « base ».
+3. L'odométrie a montré un pic de vitesse (0,19 m/s pour 0,15 demandés), alors que
+   la distance est juste : bruit du calcul de vitesse ou vrai dépassement, à vérifier.
