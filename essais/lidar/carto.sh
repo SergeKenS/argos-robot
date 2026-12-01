@@ -13,8 +13,10 @@ start)
   nohup ros2 run argos_base pont_moteurs --ros-args --params-file install/argos_base/share/argos_base/config/base.yaml > $J/pont.log 2>&1 &
   nohup ros2 launch sllidar_ros2 sllidar_c1_launch.py serial_port:=/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_2426acec1c5ef01189c75c401045c30f-if00-port0 > $J/lidar.log 2>&1 &
   # LiDAR : flèche vers l'avant = 180° dans ROS, d'où le demi-tour.
-  # Position provisoire (20 cm de haut, centré) : à remplacer par la mesure.
-  nohup ros2 run tf2_ros static_transform_publisher --x 0 --y 0 --z 0.2 --yaw 3.14159 --frame-id base_link --child-frame-id laser > $J/tf.log 2>&1 &
+  # Position mesurée le 2026-12-01 : centre du LiDAR 2,3 cm derrière l'axe des roues
+  # motrices, centré, bas de la partie tournante à 15 cm du sol (faisceau vers 16 cm,
+  # sans effet sur une carte 2D).
+  nohup ros2 run tf2_ros static_transform_publisher --x -0.023 --y 0 --z 0.16 --yaw 3.14159 --frame-id base_link --child-frame-id laser > $J/tf.log 2>&1 &
   # Rotation limitée à 0,5 rad/s : plus vite, la carte se dédouble (voir README)
   ROTATION_MAX=0.5 nohup python3 essais/appli/banc_manuel.py > $J/banc.log 2>&1 &
   sleep 5

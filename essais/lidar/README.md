@@ -109,8 +109,9 @@ repère `base_link`, portée 12 m, un scan tous les 20 cm ou 11°).
 
 ## Reste à faire
 
-1. Mesurer la position du LiDAR par rapport au milieu de l'axe des roues (avant ou
-   arrière, hauteur) et remplacer la valeur provisoire de `carto.sh`.
+1. ✔ Position du LiDAR mesurée (2026-12-01) : centre à 2,3 cm **derrière** le
+   milieu de l'axe des roues motrices, centré, bas de la partie tournante à 15 cm
+   du sol. Reportée dans `carto.sh` (la carte `maison` a été faite avec 0 cm).
 2. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
    l'origine de la carte est le point de départ du premier essai, pas du second.
    Sans effet sur la carte ; à savoir pour placer le point « base ».
