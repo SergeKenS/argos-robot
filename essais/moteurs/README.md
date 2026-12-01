@@ -296,6 +296,8 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      208 mm (153 avant), tours complets toujours justes à 2 à 3 %, rotation de 8°
      faite en 0,2 s et confirmée à 0,2° par la caméra.
      Entraxe passé de 0,119 à 0,122 m dans `config/base.yaml`.
+     Confirmé le 2026-12-01 sur le robot monté : 3 tours d'après les encodeurs
+     (1 080,2°), le robot s'arrête pile sur un repère au sol (`essais/lidar/`).
    - Leçons : un essai plus court que le temps de réponse du système ne mesure
      rien ; enregistrer la courbe complète (ici la vitesse des roues dans le
      temps) avant d'accuser la mécanique.

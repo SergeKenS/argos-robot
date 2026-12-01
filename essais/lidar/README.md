@@ -90,6 +90,23 @@ la carte dans l'onglet Service (autre appareil), puis `carto.sh sauver <nom>` et
 `carto.sh stop`. Réglages SLAM : `slam_essai.yaml` (défauts de SLAM Toolbox, sauf
 repère `base_link`, portée 12 m, un scan tous les 20 cm ou 11°).
 
+## Vérifications (2026-12-01)
+
+**Position du LiDAR, par un tour sur place** (`tour_sur_place.sh`). Position juste :
+SLAM voit le robot rester sur place ; fausse : il le voit décrire un cercle.
+
+| Position déclarée | Erreur réelle | Cercle vu par SLAM |
+|---|---|---|
+| 10 cm devant (fausse exprès) | 12,3 cm | 11,7 cm |
+| 0 cm (carte `maison`) | 2,3 cm | 2,0 cm |
+| 2,3 cm derrière (mesurée) | 0 | 0,8 cm (bruit) |
+
+**Entraxe** : sur 3 tours, SLAM compte 1 110° quand les encodeurs comptent 1 084°
+(+2,3 %, il suggérerait 119 mm). Repère au sol, 3 tours d'après les encodeurs
+(`trois_tours.py`, 1 080,2°) : le robot s'arrête **pile sur le repère**. L'entraxe
+de 122 mm est juste ; c'est SLAM qui surestime les rotations d'environ 2,3 %.
+Cause inconnue (voir Reste à faire).
+
 ## Problèmes rencontrés (suite)
 
 3. **La carte se dédoublait par endroits.**
@@ -106,12 +123,25 @@ repère `base_link`, portée 12 m, un scan tous les 20 cm ou 11°).
      à chercher). L'avance à 0,70 m/s n'a pas gêné.
 4. **Le Pi ne voyait pas la carte moteurs** au premier démarrage : câble USB mal
    branché. Rebranché, reconnue (1a86:7522).
+5. **Le tour sur place ne mesurait rien** (trois tours identiques à 0,1 cm, même
+   avec une position du LiDAR fausse exprès).
+   - Diagnostic : SLAM n'avait publié aucune position pendant les tours ; scans et
+     repères arrivaient pourtant à l'heure.
+   - Cause : par défaut, SLAM Toolbox ne prend une nouvelle mesure qu'après un
+     déplacement, quel que soit l'angle tourné (code de `shouldProcessScan`).
+   - Solution : `check_min_dist_and_heading_precisely: true` dans `slam_essai.yaml`.
+   - Aussi : `kill -INT` sur `ros2 launch` n'arrêtait pas SLAM ; deux SLAM du même
+     nom se gênaient. Arrêt par motif, vérifié avant l'essai suivant.
 
 ## Reste à faire
 
 1. ✔ Position du LiDAR mesurée (2026-12-01) : centre à 2,3 cm **derrière** le
    milieu de l'axe des roues motrices, centré, bas de la partie tournante à 15 cm
    du sol. Reportée dans `carto.sh` (la carte `maison` a été faite avec 0 cm).
+   Confirmée par le tour sur place (voir Vérifications).
+4. Comprendre pourquoi SLAM surestime les rotations d'environ 2,3 % alors que les
+   encodeurs sont justes. Pistes : échelle des angles du LiDAR (pilote), heure des
+   scans par rapport à l'odométrie. À voir avant de régler la localisation de Nav2.
 2. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
    l'origine de la carte est le point de départ du premier essai, pas du second.
    Sans effet sur la carte ; à savoir pour placer le point « base ».
