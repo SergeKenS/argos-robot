@@ -57,7 +57,7 @@ Connexion depuis le PC Windows : `ssh -i ~/.ssh/id_ed25519_argos serge@argos-pi.
 
 Même méthode qu'`INSTALLATION.md`, mais `ros-jazzy-ros-base` au lieu de `desktop` :
 pas d'écran, donc ni RViz ni outils graphiques (RViz tourne sur le PC). Script
-`~/argos_claude/installer_ros.sh` sur le Pi : 6 minutes, puis un redémarrage.
+`installer_ros.sh` de ce dossier, copié et lancé sur le Pi : 6 minutes, puis un redémarrage.
 201 paquets ROS, `colcon` et `rosdep` présents, `source /opt/ros/jazzy/setup.bash`
 ajouté au `~/.bashrc`.
 

@@ -43,6 +43,7 @@ Sur le Pi, garder la même disposition que le dépôt (`essais/tourelle/` à cô
   `--essai suivi --duree 60` : le corps pivote pour suivre l'objet.
   `--journal fichier.csv` : une ligne par image ; `--flux` : image en direct (8081).
 - `analyse.py` : lit un journal de pivot et sépare erreur de gain et erreur de retard.
+- `journaux/` : enregistrements bruts des essais « rejoindre » et « recherche » sur le Pi (CSV).
 - `bilan_suivi.py` : bilan d'un journal de suivi (écart selon la vitesse de l'objet,
   agitation du corps, butées de la tourelle).
 - `rejouer_estimateur.py`, `simuler_corps.py` : rejouent un journal sur le PC pour
