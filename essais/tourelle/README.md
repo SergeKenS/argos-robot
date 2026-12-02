@@ -117,6 +117,35 @@ tout sur la batterie du robot et le convertisseur 12 V vers 5 V.
 - Processeur : 45 % d'un cœur (environ 11 % du Pi), 53 °C.
 - Alimentation : voir `essais/alimentation/` (tension jamais sous 4,999 V).
 
+## Diffusion de l'image (2026-12-01)
+
+But : diffuser l'image à la page en prenant le moins de processeur possible (robot
+sur batterie). Mesures sur le Pi, 20 s chacune (`mesure_camera.py`).
+
+Formats de la caméra (`v4l2-ctl --list-formats-ext`) : JPEG (MJPG) ou brut (YUYV).
+En JPEG, une seule cadence par taille : 1280 x 720 à 60 images/s, 640 x 480 à 120.
+Aucun réglage de qualité JPEG. OpenCV prend le **brut** par défaut.
+
+| Façon de faire | Processeur (1 cœur) | Wi-Fi |
+|---|---|---|
+| Banc actuel (brut 640 x 480, recompressé à 15/s), personne ne regarde | 11,2 % | 0 |
+| Banc actuel, une personne regarde | 12,2 % | 240 Ko/s |
+| Direct : JPEG de la caméra tel quel, 1280 x 720, 15/s envoyées, une personne regarde | **0,6 %** | 1,2 Mo/s |
+| Direct + copie réduite décodée à 15/s pour la vision | 8,9 % | 1,2 Mo/s |
+
+Une image envoyée pèse environ 82 Ko ; une image décodée pour la vision coûte
+environ 0,55 % d'un cœur. Le coût suit donc le nombre d'images (10/s : 0,8 Mo/s ;
+30/s : 2,5 Mo/s et environ 17 % pour la vision). Lire les 60 images de la caméra
+et jeter les autres ne coûte presque rien.
+
+Retenu pour le nœud `camera` (pas encore écrit) :
+- JPEG de la caméra tel quel, 1280 x 720 (16:9), **15 images/s** (10 si le Wi-Fi peine) ;
+- caméra ouverte **seulement quand quelqu'un regarde** ou qu'un rôle en a besoin ;
+- vision sur une copie réduite (640 x 360), au rythme du rôle : 15 pour chercher,
+  30 pour un suivi rapide, 0 sinon ;
+- repères dessinés par la page, plus sur l'image ;
+- filtre anti-scintillement à **60 Hz** (Canada) : la caméra est réglée sur 50 Hz.
+
 ## Problèmes rencontrés
 
 Les deux qui bloquaient tout (la tourelle tournait « au hasard ») :

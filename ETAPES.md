@@ -34,16 +34,10 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
      répartiteur ; `roles/manuel.py` et ses tests (un test par bouton) ; les nœuds
      `tourelle` et `camera` (la caméra ne filme que si quelqu'un regarde) ;
      `robot.launch.py`. Le banc d'essai sert de référence, puis il est supprimé.
-   - **À vérifier à la prochaine séance avec le Pi** (sobriété : on roule sur batterie,
-     chaque calcul inutile réduit l'autonomie). Mesurer d'abord le processeur pris
-     aujourd'hui par le suivi et le flux, puis :
-     1. Résolution : la caméra accepte 1920 x 1080 mais on l'utilise en 640 x 480.
-        Vérifier qu'elle fournit du JPEG en 1280 x 720 (16:9) pour l'affichage ;
-        la vision travaille sur une copie réduite, seulement quand un rôle en a besoin.
-     2. Réencodage : `flux_video.py` recompresse chaque image (15/s), même quand
-        personne ne regarde, pour y dessiner des repères que la page dessine déjà.
-        Transmettre le JPEG de la caméra tel quel, seulement à un spectateur.
-        Mesurer le gain.
+   - ✔ Caméra mesurée (2026-12-01, `essais/tourelle/README.md`, « Diffusion de
+     l'image ») : le banc prend 11 % d'un cœur même sans spectateur ; le JPEG de la
+     caméra transmis tel quel en 1280 x 720 à 15 images/s n'en prend que 0,6 %
+     (Wi-Fi : 1,2 Mo/s). Le nœud `camera` appliquera ces réglages (pas encore fait).
    - À savoir : sous Windows, `argos-pi.local` met 11 s à répondre ; ouvrir la page
      par l'adresse IP (http://192.168.2.78:8080). Pour la phase 3 : aligner le
      lisseur de vitesse de Nav2 (2,5 m/s², réglage TurtleBot) sur la rampe du robot.
