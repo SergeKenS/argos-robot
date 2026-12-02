@@ -21,7 +21,7 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
 2. ✔ **Lancement sans simulation** (2026-12-01) : `robot.launch.py` (pilotes, Nav2
    sans nav2_bringup, répartiteur, page) et `config/nav2_robot.yaml` (réglages du
    vrai robot par-dessus ceux de la simulation : repères, portée du LiDAR,
-   rotation 0,6 rad/s, robot de 21 cm de rayon : 19 cm devant l'axe, 8 derrière,
+   rotation 0,5 rad/s, robot de 21 cm de rayon : 19 cm devant l'axe, 8 derrière,
    14,5 de large).
    Paquets Nav2 sur le Pi : 23, sans RViz ni Gazebo (`essais/raspberry/README.md`).
    Validé sur le vrai robot (2026-12-01), par le répartiteur comme en simulation :

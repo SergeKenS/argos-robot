@@ -1,0 +1,7 @@
+# Points nommés d'une carte (un fichier par carte).
+#   x, y  : position en mètres dans le repère de la carte ; theta : orientation (radians)
+# Fichier réécrit par le répartiteur quand on ajoute/supprime un point (page web).
+points:
+  base: {x: 9.13, y: -10.41, theta: 2.08}
+  couloir: {x: 7.91, y: -7.93, theta: 0.0}
+patrouille: [couloir, base]

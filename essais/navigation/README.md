@@ -28,6 +28,7 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 | Retour à la base (demi-tour) | 2,91 m en 12 s, arrivé |
 | Patrouille couloir et base, 55 s | environ 6 trajets, arrêtée par « veille » |
 | Processeur de Nav2 en route | environ 50 % d'un cœur (12 % du Pi), 58 °C |
+| Après relecture (lisseur 0,5 s, rotation 0,5) | base, couloir, base : 3 trajets réussis, aucun avertissement ; LiDAR sur la carte à 86 % |
 
 ## Problèmes rencontrés
 
@@ -39,19 +40,28 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
      (accélérations, vérification du contour) au lieu de garder les réglages
      calibrés en simulation.
    - Solution : retour aux réglages de la simulation ; seuls changent les repères,
-     la portée du LiDAR, la rotation (0,6 rad/s, limite mesurée du LiDAR), le
-     rayon du robot (21 cm) et l'arrêt du lisseur (0,3 s).
+     la portée du LiDAR, la rotation (0,5 rad/s, limite mesurée du LiDAR), le
+     rayon du robot (21 cm) et l'arrêt du lisseur (0,5 s).
+   - Cause précise (relecture) : `ax_max` 0,4 dans MPPI. Il limite chaque pas de
+     trajectoire à 0,04 m/s de plus que la vitesse mesurée : avec trois rampes en
+     série (MPPI, lisseur, pont_moteurs), le robot plafonnait.
 2. **Démarrage de Nav2 abandonné** si le robot n'est pas placé dans les 5 min :
    replacer puis « Redémarrer la navigation » (ou `replacer.py`).
 3. **Un fichier de réglages cite `nav2_route` dans un commentaire** : le lancement
    échouait (substitution « $(...) » faite même dans les commentaires) ;
    `robot.launch.py` charge les réglages sans substitution.
-4. **Commande perdue** : un script qui publie aussitôt démarré parle avant d'être
-   connecté ; attendre qu'un abonné écoute (`get_subscription_count`).
+4. **Commande ou position perdue** : un script qui publie aussitôt démarré parle
+   avant d'être connecté. `mission.py` attend qu'un abonné écoute
+   (`get_subscription_count`) ; `replacer.py` vérifie en plus qu'AMCL a pris la position.
+5. **Arrêt du lisseur à 0,3 s trop court** (relecture) : un calcul du contrôleur a
+   pris 333 ms ; le lisseur se serait tu en pleine course (roue libre). Passé à
+   0,5 s. Rotation ramenée de 0,6 à 0,5 rad/s (limite mesurée).
 
 ## Reste à faire
 
-- Avertissements isolés à surveiller : contrôleur à 3 Hz une fois (demi-tour),
-  gardien sans données LiDAR une fois.
+- Avertissement isolé à surveiller : gardien sans données LiDAR une fois.
+- Gains processeur proposés par la relecture, à mesurer avant (réglages de la
+  simulation) : AMCL 500 particules, `always_send_full_costmap: False`,
+  `trajectory_point_step` 3, `wz_std` 0,3.
 - SLAM Toolbox et rôle Manuel dans `robot.launch.py` ; heure de la position
   initiale donnée par la page (heure du navigateur, pas du Pi).
