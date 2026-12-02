@@ -3,15 +3,15 @@
   ros2 launch argos_mission robot.launch.py carte:=maison
 
 Contenu (comme argos.launch.py, sans la simulation) :
-  1. Pilotes : roues (pont_moteurs), LiDAR (sllidar_ros2, compilé dans ~/pilotes_ws),
-     position du LiDAR sur le robot, caméra (fermée tant que personne ne regarde)
+  1. Pilotes : roues (pont_moteurs), tête (tourelle), LiDAR (sllidar_ros2, compilé
+     dans ~/pilotes_ws), position du LiDAR sur le robot, caméra (fermée tant que
+     personne ne regarde)
   2. Localisation : map_server + AMCL dans le processus de Nav2. Pas d'inclusion de
      nav2_bringup : ce paquet tire Gazebo et RViz (722 paquets) sur le Pi.
+     + SLAM Toolbox à l'arrêt, démarré par le répartiteur pour créer une carte
   3. Navigation : mêmes serveurs que la simulation, mêmes réglages, plus
      config/nav2_robot.yaml (vitesses, rampe, taille du robot réel)
   4. Répartiteur (argos_mission) + page web (argos_web)
-Pas encore : SLAM Toolbox (cartographie depuis la page), le rôle Manuel (le banc
-d'essai essais/appli/ ne doit pas tourner en même temps que le répartiteur).
 
 Prérequis : source ~/pilotes_ws/install/setup.bash (pilote du LiDAR).
 """
@@ -84,6 +84,10 @@ def generate_launch_description():
         arguments=['--x', '-0.023', '--y', '0', '--z', '0.16', '--yaw', '3.14159',
                    '--frame-id', 'base_link', '--child-frame-id', 'laser'])
     camera = Node(package='argos_base', executable='camera', output='screen')
+    tete = Node(
+        package='argos_base', executable='tourelle', output='screen',
+        parameters=[os.path.join(dossier_base, 'config', 'tourelle.yaml')],
+        respawn=True, respawn_delay=3.0)   # ESP32 débranché puis rebranché : il repart
 
     # --- 2 et 3. Nav2 dans un seul processus (« composition ») ------------------
     conteneur = Node(
@@ -101,6 +105,17 @@ def generate_launch_description():
                        name='lifecycle_manager_localization',
                        parameters=[{'autostart': True, 'node_names': ['map_server', 'amcl']}]),
     ])
+    # SLAM Toolbox (cartographie) : lancé « à l'arrêt » (autostart false). Le
+    # répartiteur le démarre seulement quand on crée une carte (cycle_de_vie.py).
+    slam = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(
+            get_package_share_directory('slam_toolbox'), 'launch', 'online_async_launch.py')),
+        launch_arguments={
+            'autostart': 'false',
+            'use_sim_time': 'false',
+            'slam_params_file': os.path.join(dossier_argos, 'config', 'slam_robot.yaml'),
+        }.items())
+
     # Les serveurs qui publient des vitesses passent par le lisseur de vitesse.
     vers_lisseur = [('cmd_vel', 'cmd_vel_nav')]
     navigation = LoadComposableNodes(target_container='/nav2_container', composable_node_descriptions=[
@@ -126,7 +141,7 @@ def generate_launch_description():
         get_package_share_directory('argos_web'), 'launch', 'argos_web.launch.py')))
 
     return LaunchDescription(arguments + [
-        roues, lidar, position_lidar, camera,
-        conteneur, localisation, navigation,
+        roues, tete, lidar, position_lidar, camera,
+        conteneur, localisation, slam, navigation,
         repartiteur, page_web,
     ])

@@ -1,0 +1,100 @@
+"""Liaison avec l'ESP32 de la tête (croquis essais/tourelle/suivi_fluide/).
+
+Protocole, vérifié aux essais (essais/tourelle/README.md) : 115 200 bauds, texte.
+  envoyé : « bas,haut\\n »         angles visés des deux servos, en degrés
+  reçu   : « P,temps_ms,bas,haut » position annoncée pendant le mouvement
+L'ESP32 fait lui-même le mouvement en douceur (profil de vitesse). Il n'accepte
+qu'environ 25 ordres par seconde (bibliothèque ESP32Servo) : ne pas l'inonder.
+L'ouverture du port le redémarre : environ 2 s avant qu'il obéisse.
+
+Ce fichier ne dépend pas de ROS : il se teste seul (test/test_liaison_tourelle.py).
+"""
+import threading
+import time
+
+import serial
+from serial.tools import list_ports
+
+# Puce USB de l'ESP32 : CH340, 1a86:7523 (la carte moteurs est 1a86:7522, même fabricant)
+VID, PID = 0x1A86, 0x7523
+
+# L'ouverture du port redémarre l'ESP32 : ordres ignorés pendant ce temps (s).
+DEMARRAGE = 2.0
+
+
+def trouver_port():
+    """Port série de l'ESP32 (ex. /dev/ttyUSB2), reconnu à sa puce USB ; None si absent."""
+    for port in list_ports.comports():
+        if port.vid == VID and port.pid == PID:
+            return port.device
+    return None
+
+
+def lire_position(ligne):
+    """« P,temps_ms,bas,haut » → (bas, haut) en degrés ; toute autre ligne → None."""
+    morceaux = ligne.strip().split(',')
+    if len(morceaux) != 4 or morceaux[0] != 'P':
+        return None
+    try:
+        return float(morceaux[2]), float(morceaux[3])
+    except ValueError:
+        return None   # ligne abîmée
+
+
+class LiaisonTourelle:
+    """Envoie les angles visés à l'ESP32 et garde la dernière position annoncée.
+
+    Un fil d'exécution à part lit l'ESP32 sans arrêt : la position est toujours à
+    jour, sans jamais attendre.
+    """
+
+    def __init__(self, port, liaison=None, demarrage=DEMARRAGE):
+        """Ouvre le port (ou utilise « liaison », pour les tests) et lance la lecture."""
+        if liaison is None:
+            # Lecture bloquante jusqu'à 0,5 s : le fil ne se réveille que 2 fois par
+            # seconde au repos (les positions, elles, arrivent sans attendre).
+            liaison = serial.Serial(port, 115200, timeout=0.5)
+        self.liaison = liaison
+        self.verrou = threading.Lock()
+        self.position = None   # dernière position annoncée (bas, haut), None au départ
+        self.perdue = False    # port perdu (ESP32 débranché) : le nœud doit redémarrer
+        self.actif = True
+        self.fil = threading.Thread(target=self._ecouter, daemon=True)
+        self.fil.start()
+        time.sleep(demarrage)
+
+    def viser(self, bas, haut):
+        """Demande à la tête d'aller à ces angles (degrés, servo du bas et du haut)."""
+        try:
+            self.liaison.write(f'{bas:.2f},{haut:.2f}\n'.encode())
+        except (serial.SerialException, OSError):
+            self.perdue = True
+
+    def derniere_position(self):
+        """Dernière position annoncée (bas, haut), ou None si rien encore."""
+        with self.verrou:
+            return self.position
+
+    def _ecouter(self):
+        tampon = b''
+        while self.actif:
+            try:
+                tampon += self.liaison.read(256)
+            except (serial.SerialException, OSError):
+                self.perdue = True   # ESP32 débranché : inutile d'insister sur un port mort
+                return
+            while b'\n' in tampon:
+                ligne, tampon = tampon.split(b'\n', 1)
+                position = lire_position(ligne.decode(errors='replace'))
+                if position is not None:
+                    with self.verrou:
+                        self.position = position
+
+    def fermer(self):
+        """Arrête la lecture et ferme le port."""
+        self.actif = False
+        self.fil.join(timeout=1)
+        try:
+            self.liaison.close()
+        except (serial.SerialException, OSError):
+            pass

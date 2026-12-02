@@ -68,17 +68,63 @@ const robot = {
   },
 
   // Envoie une commande texte au répartiteur (ex. « appel chambre_101 »).
+  // Le journal la montre en clair : « → Aller à chambre 101 ».
   envoyer(texte) {
-    if (!this.connecte || !topicCommande) return;
+    if (!this.connecte || !topicCommande) {
+      this.journal("Commande non envoyée : pas de liaison avec le robot.", "avertissement");
+      return;
+    }
     topicCommande.publish({ data: texte });
-    this.journal(`→ ${texte}`);
+    this.journal(`→ ${commandeEnClair(texte)}`);
   },
 
   journal(texte, niveau = "info") { ajouterAuJournal(texte, niveau); },
 };
 
 let topicCommande = null;
-let carteVersOdom = null;     // écart carte → odométrie (voir recevoirPoseCarte)
+
+// ===== Textes pour un non-spécialiste ==========================================
+const lisible = (nom) => (nom || "").replace(/_/g, " ");
+
+// Commande du répartiteur → phrase du journal.
+function commandeEnClair(texte) {
+  const [mot, ...args] = texte.split(" ");
+  const nom = lisible(args[0]);
+  switch (mot) {
+    case "appel": return `Aller à ${nom}`;
+    case "patrouille": return "Lancer la patrouille";
+    case "base": return "Retour à la base";
+    case "veille": return "Veille : arrêt de la tâche en cours";
+    case "manuel": return "Prendre les commandes";
+    case "aligner": return "Aligner le corps sur la tête";
+    case "ajouter": return `Enregistrer le point ${nom}`;
+    case "supprimer": return `Supprimer le point ${nom}`;
+    case "definir_patrouille":
+      return args.length ? `Patrouille : ${args.map(lisible).join(" > ")}` : "Patrouille vidée";
+    case "carte": return `Charger la carte ${nom}`;
+    case "redemarrer_navigation": return "Redémarrer la navigation";
+    case "cartographier": return "Commencer une nouvelle carte";
+    case "enregistrer": return `Enregistrer la carte ${nom}`;
+    case "abandonner": return "Abandonner la nouvelle carte";
+    default: return texte;
+  }
+}
+
+// État du robot (/argos/etat) → phrase du journal.
+function etatEnClair(mode, cible) {
+  const nom = lisible(cible);
+  switch (mode) {
+    case "VEILLE": return "Le robot est au repos (veille).";
+    case "APPEL": return `Le robot se rend à ${nom}.`;
+    case "PATROUILLE": return `Patrouille : en route vers ${nom}.`;
+    case "ECHEC": return `Le robot n'a pas pu atteindre ${nom}. Il attend une commande.`;
+    case "CARTOGRAPHIE": return "Cartographie : promenez le robot pour dessiner la carte.";
+    case "MANUEL": return "Commandes prises : le robot obéit à la page.";
+    default: return `État : ${[mode, cible].filter(Boolean).join(" ")}`;
+  }
+}
+
+let carteVersOdom = null;    // écart carte → odométrie (voir recevoirPoseCarte)
 let odomActuelle = null;
 
 // ===== Connexion ===============================================================
@@ -90,6 +136,7 @@ function connecter() {
     robot.connecte = true;
     document.body.classList.remove("deconnecte");
     $("liaison").textContent = $("tiroir-liaison").textContent = "LIAISON OK";
+    if (!robot.etat.mode) afficherEtiquette("EN ATTENTE", null);
     robot.journal("Connecté au robot.");
     abonner();
     robot.emettre("connexion");
@@ -101,6 +148,8 @@ function connecter() {
     topicCommande = null;
     document.body.classList.add("deconnecte");
     $("liaison").textContent = $("tiroir-liaison").textContent = "HORS LIGNE";
+    $("bandeau-liaison").textContent = "Pas de liaison avec le robot. Nouvel essai toutes les 3 s : "
+      + "vérifiez qu'il est allumé et que cet appareil est sur le même Wi-Fi.";
     if (etaitConnecte) {
       robot.journal("Liaison perdue, nouvel essai toutes les 3 s.", "avertissement");
       robot.emettre("deconnexion");
@@ -121,6 +170,12 @@ function abonner() {
     const { niveau, texte } = JSON.parse(m.data);
     robot.journal(`Robot : ${texte}`, niveau);
   });
+  // rosbridge ne transmet pas le dernier état gardé par le robot à un nouvel abonné :
+  // on demande au répartiteur de republier état et points (sans ligne au journal).
+  // Deux essais : le premier peut partir avant que le répartiteur soit relié.
+  const actualiser = () => { if (topicCommande) topicCommande.publish({ data: "actualiser" }); };
+  setTimeout(actualiser, 500);
+  setTimeout(() => { if (!robot.etat.mode) actualiser(); }, 2500);
   robot.topic("/map", "nav_msgs/msg/OccupancyGrid").subscribe((m) => {
     robot.carte = m;
     robot.emettre("carte");
@@ -138,29 +193,31 @@ function recevoirEtat(texte) {
   const [mode, ...reste] = texte.split(" ");
   const cible = reste.join(" ") || null;
   const ancien = robot.etat;
-  if (mode !== ancien.mode || cible !== ancien.cible) robot.journal(`État : ${texte}`);
+  if (mode !== ancien.mode || cible !== ancien.cible) robot.journal(etatEnClair(mode, cible), mode === "ECHEC" ? "avertissement" : "info");
   // Début de cartographie : la position connue appartient à l'ancienne carte.
   if (mode === "CARTOGRAPHIE" && ancien.mode !== "CARTOGRAPHIE") oublierPosition();
   robot.etat = { mode, cible, texte };
 
-  // Étiquette de l'en-tête : le rôle actif, d'un seul mot.
   const panneau = panneauDuMode(mode);
-  const etiquette = $("etiquette-etat");
-  etiquette.textContent = mode;
-  etiquette.dataset.role = panneau ? panneau.role : "";
-  if (mode === "ECHEC") etiquette.dataset.echec = ""; else delete etiquette.dataset.echec;
+  afficherEtiquette(mode === "ECHEC" ? "ÉCHEC" : mode, panneau, mode === "ECHEC");
   for (const bouton of boutonsDeRole()) {
     if (panneau && bouton.dataset.role === panneau.role) bouton.dataset.actif = "";
     else delete bouton.dataset.actif;
   }
-  // Même étiquette dans le menu.
-  const copie = $("tiroir-etiquette");
-  copie.textContent = etiquette.textContent;
-  copie.dataset.role = etiquette.dataset.role;
-  if ("echec" in etiquette.dataset) copie.dataset.echec = ""; else delete copie.dataset.echec;
   // Le robot change de rôle : la page montre le panneau qui correspond.
   if (panneau && mode !== ancien.mode) montrer(panneau.role);
   robot.emettre("etat", robot.etat);
+}
+
+// Étiquette de l'en-tête (et sa copie dans le menu) : le rôle actif, d'un seul mot.
+function afficherEtiquette(texte, panneau, echec = false) {
+  for (const etiquette of [$("etiquette-etat"), $("tiroir-etiquette")]) {
+    etiquette.textContent = texte;
+    etiquette.dataset.role = panneau ? panneau.role : "";
+    if (echec) etiquette.dataset.echec = ""; else delete etiquette.dataset.echec;
+    etiquette.title = robot.etat.mode ? etatEnClair(robot.etat.mode, robot.etat.cible)
+      : "État du robot pas encore reçu";
+  }
 }
 
 function recevoirPoints(donnees) {

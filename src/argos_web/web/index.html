@@ -32,6 +32,9 @@
 <!-- Onglets : remplis par app.js à partir de la liste des panneaux. -->
 <nav id="onglets" class="onglets" aria-label="Rôle du robot"></nav>
 
+<!-- Bandeau visible seulement sans liaison avec le robot (texte mis par app.js). -->
+<div class="bandeau-liaison" id="bandeau-liaison" role="status">Connexion au robot…</div>
+
 <!-- Menu qui glisse depuis la gauche (plein écran sur téléphone couché).
      Rempli par app.js : les mêmes rôles que les onglets. -->
 <div class="fond-tiroir" id="fond-tiroir"></div>
@@ -60,9 +63,9 @@
       <span class="coin hg"></span><span class="coin hd"></span><span class="coin bg"></span><span class="coin bd"></span>
       <span class="titre-carte" id="service-titre-carte">CARTE</span>
       <canvas id="service-canvas" aria-label="Carte du bâtiment"></canvas>
-      <div class="message-centre" id="service-message-carte">EN ATTENTE DE LA CARTE</div>
+      <div class="message-centre" id="service-message-carte">EN ATTENTE DE LA CARTE<small>Elle arrive quand la navigation du robot a démarré.</small></div>
     </div>
-    <div class="aide" id="service-info-selection">Touchez la carte pour choisir un emplacement.</div>
+    <div class="aide" id="service-info-selection">Touchez la carte pour choisir un emplacement (pour y créer un point).</div>
     <div class="legende">
       <span><i style="background:var(--orange);border-radius:50%"></i>Robot</span>
       <span><i style="background:var(--service)"></i>Base</span>
@@ -71,9 +74,9 @@
       <span><i style="background:var(--carte-selection)"></i>Emplacement choisi</span>
     </div>
     <div class="rangee commande">
-      <button id="btn-placer" type="button" title="Équivalent de « 2D Pose Estimate » dans RViz">Placer le robot</button>
-      <select id="choix-carte" aria-label="Carte à charger"></select>
-      <button id="btn-charger-carte" type="button">Charger la carte</button>
+      <button id="btn-placer" type="button" title="Indiquer sur la carte où se trouve le robot et vers où il regarde">Placer le robot</button>
+      <select id="choix-carte" aria-label="Carte à charger" title="Cartes enregistrées sur le robot"></select>
+      <button id="btn-charger-carte" type="button" disabled>Charger la carte</button>
     </div>
   </div>
 
@@ -88,29 +91,71 @@
 
     <section class="bloc commande">
       <h2>Appeler le robot</h2>
+      <p class="aide">Touchez un point : le robot s'y rend seul.</p>
       <div class="points-appel" id="points-appel"></div>
       <div class="grille-2">
         <button id="btn-patrouille" type="button">Patrouille</button>
-        <button id="btn-base" type="button" title="Ajoutez un point nommé « base » pour l'activer">Retour base</button>
+        <button id="btn-base" type="button">Retour base</button>
+      </div>
+      <p class="aide" id="aide-ronde-base" hidden></p>
+    </section>
+
+    <!-- Regard du robot : fermé par défaut, la caméra ne s'allume qu'à l'ouverture. -->
+    <section class="bloc tete" id="bloc-camera">
+      <div class="titre-bloc">
+        <h2>Caméra</h2>
+        <button id="btn-camera" type="button" class="principal petit" aria-expanded="false"
+                aria-controls="camera-contenu">Voir l'image</button>
+      </div>
+      <p class="aide" id="camera-aide">Voir ce que voit le robot et tourner sa tête.
+        Il continue sa tâche : les roues restent en conduite automatique.</p>
+      <div class="camera-service" id="camera-contenu" hidden>
+        <div class="ecran-service visee">
+          <span class="coin hg"></span><span class="coin hd"></span><span class="coin bg"></span><span class="coin bd"></span>
+          <img id="service-video" alt="Image de la caméra du robot">
+          <div class="message-centre" id="service-message-video">IMAGE DE LA CAMÉRA</div>
+          <div class="hud hud-texte en-direct coupe" id="service-en-direct">SANS IMAGE</div>
+        </div>
+        <div class="pilotage-tete">
+          <div class="croix tete petite seulement-souris" id="service-croix-tete">
+            <button type="button" data-sens="haut" aria-label="Regarder en haut (touche I)">I</button>
+            <button type="button" data-sens="gauche" aria-label="Regarder à gauche (touche J)">J</button>
+            <button type="button" data-sens="bas" aria-label="Regarder en bas (touche K)">K</button>
+            <button type="button" data-sens="droite" aria-label="Regarder à droite (touche L)">L</button>
+          </div>
+          <div class="joystick tete seulement-tactile" id="service-joystick-tete" role="application"
+               aria-label="Joystick de la tête"><div class="manette"></div></div>
+          <div class="infos-tete">
+            <div class="ligne"><span>Côté</span><span class="valeur" id="service-tete-lacet">--</span></div>
+            <div class="ligne"><span>Hauteur</span><span class="valeur" id="service-tete-tangage">--</span></div>
+            <button id="btn-service-recentrer" type="button" class="principal petit commande"
+                    aria-label="Recentrer la tête (touche R)">Recentrer<span class="touche seulement-souris">[ R ]</span></button>
+          </div>
+        </div>
+        <p class="aide seulement-souris">Maintenir appuyé, ou touches I J K L.</p>
+        <p class="aide seulement-tactile">Glissez le doigt dans le cercle pour tourner la tête.</p>
       </div>
     </section>
 
     <details class="bloc commande">
       <summary>Points <span class="mono discret" id="ordre-patrouille"></span></summary>
       <ul class="liste-points" id="liste-points"></ul>
-      <input id="nom-point" type="text" placeholder="Nom du point (ex. chambre_101)"
-             autocomplete="off" spellcheck="false" aria-describedby="aide-nom">
-      <p class="aide" id="aide-nom">Minuscules, chiffres et « _ » seulement.</p>
+      <p class="aide" id="aide-patrouille">Cochez « Patrouille » sur les points à visiter en boucle, dans l'ordre des coches.</p>
+      <h3>Nouveau point</h3>
+      <input id="nom-point" type="text" placeholder="Nom (ex. chambre_101)"
+             autocomplete="off" spellcheck="false" aria-describedby="aide-nom" aria-label="Nom du nouveau point">
+      <p class="aide" id="aide-nom">Minuscules, chiffres et « _ ». Un point nommé « base » active le retour base.</p>
       <div class="grille-2">
-        <button id="btn-ajout-robot" type="button" class="petit">Ici (robot)</button>
-        <button id="btn-ajout-clic" type="button" class="petit" disabled>Emplacement choisi</button>
+        <button id="btn-ajout-robot" type="button" class="petit" title="Enregistre la position actuelle du robot">Position du robot</button>
+        <button id="btn-ajout-clic" type="button" class="petit" disabled title="Touchez d'abord la carte">Point touché</button>
       </div>
+      <p class="aide" id="aide-ajout"></p>
     </details>
 
     <details class="bloc commande">
       <summary>Réglages</summary>
-      <p class="aide">Marge de sécurité autour des obstacles (inflation_radius).
-        Minimum 0,22 m : le rayon du robot.</p>
+      <p class="aide">Distance gardée avec les murs et les obstacles. Plus grande : plus prudent,
+        mais il passe moins bien les portes. Minimum 0,22 m, le rayon du robot.</p>
       <div class="ligne"><input id="curseur-marge" type="range" min="0.22" max="0.70" step="0.01" value="0.25"
              aria-label="Marge de sécurité"><span class="valeur" id="valeur-marge">0,25 m</span></div>
       <button id="btn-marge" type="button" class="petit">Appliquer la marge</button>
@@ -143,7 +188,7 @@
     <section class="bloc violet commande" id="carto-pendant" hidden>
       <h2>Promener le robot</h2>
       <p class="aide">Maintenir appuyé, ou touches W A S D (flèches aussi).
-        Tourner lentement donne une carte plus nette.</p>
+        Le robot tourne lentement exprès : la carte reste nette.</p>
       <div class="croix orange" id="carto-croix" style="margin: 0 auto">
         <button type="button" data-sens="haut" aria-label="Avancer (touche W)">W</button>
         <button type="button" data-sens="gauche" aria-label="Tourner à gauche (touche A)">A</button>
@@ -151,7 +196,8 @@
         <button type="button" data-sens="droite" aria-label="Tourner à droite (touche D)">D</button>
       </div>
       <input id="nom-carte" type="text" placeholder="Nom de la carte (ex. etage_2)"
-             autocomplete="off" spellcheck="false" aria-label="Nom de la nouvelle carte">
+             autocomplete="off" spellcheck="false" aria-label="Nom de la nouvelle carte" aria-describedby="aide-nom-carte">
+      <p class="aide" id="aide-nom-carte">Quand tout est dessiné : un nom (minuscules, chiffres, « _ »), puis Enregistrer.</p>
       <div class="grille-2">
         <button id="btn-enregistrer" type="button" class="principal" disabled>Enregistrer</button>
         <button id="btn-abandonner" type="button" class="contour-danger">Abandonner</button>

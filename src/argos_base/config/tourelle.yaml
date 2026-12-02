@@ -1,0 +1,10 @@
+# Paramètres du nœud tourelle (tête du robot). Mesures : essais/tourelle/README.md
+tourelle:
+  ros__parameters:
+    port: ""                    # vide : ESP32 trouvé par sa puce USB (1a86:7523)
+    centre_bas: 105.0           # servo du bas (gauche / droite) : tête droit devant
+    centre_haut: 30.0           # servo du haut (haut / bas) : regard horizontal
+    amplitude: 45.0             # ° de chaque côté du centre (butées mécaniques au-delà)
+    vitesse_max: 90.0           # °/s demandés au plus (la page envoie 60)
+    delai_chien_de_garde: 0.3   # s sans ordre de vitesse : la tête s'arrête
+    frequence: 20.0             # Hz : ordres à l'ESP32 (il en accepte environ 25 par s)

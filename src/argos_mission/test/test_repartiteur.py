@@ -147,7 +147,10 @@ def robot(tmp_path, monkeypatch):
             'ament_index_python.packages', get_package_share_directory=lambda _: '/faux'),
         'geometry_msgs': faux_module('geometry_msgs'),
         'geometry_msgs.msg': faux_module('geometry_msgs.msg', PoseStamped=Objet,
-                                         PoseWithCovarianceStamped=Objet),
+                                         PoseWithCovarianceStamped=Objet,
+                                         Twist=Objet, Vector3=Objet),
+        'nav_msgs': faux_module('nav_msgs'),
+        'nav_msgs.msg': faux_module('nav_msgs.msg', Odometry=Objet),
         'nav2_simple_commander': faux_module('nav2_simple_commander'),
         'nav2_simple_commander.robot_navigator': faux_module(
             'nav2_simple_commander.robot_navigator', BasicNavigator=FauxNavigateur,
@@ -364,3 +367,27 @@ def test_points_ajouter_et_refus(robot):
     robot.traiter_commande('definir_patrouille')
     assert points_publies(robot)['patrouille'] == []
     assert etats(robot) == ['VEILLE']              # rien de tout cela ne fait bouger le robot
+
+
+def test_manuel_conduite_relayee_seulement_en_manuel(robot):
+    """La conduite de la page n'atteint les roues qu'en mode Manuel."""
+    ordre = Objet(linear=Objet(x=0.3), angular=Objet(z=0.0))
+    robot.recevoir_conduite(ordre)                    # en VEILLE : ignorée
+    assert robot.editeurs['cmd_vel'].messages == []
+    robot.traiter_commande('manuel')
+    assert etats(robot)[-1] == 'MANUEL'
+    freinage = len(robot.editeurs['cmd_vel'].messages)  # entrée : un ordre 0 (frein)
+    robot.recevoir_conduite(ordre)
+    assert len(robot.editeurs['cmd_vel'].messages) == freinage + 1
+    robot.traiter_commande('appel alpha')             # un autre rôle reprend les roues
+    robot.recevoir_conduite(ordre)
+    assert len(robot.editeurs['cmd_vel'].messages) == freinage + 2   # seulement le frein de sortie
+    assert etats(robot)[-1] == 'APPEL alpha'
+
+
+def test_actualiser_republie_etat_et_points(robot):
+    """Une page qui se connecte demande « actualiser » : état et points republiés."""
+    avant_etats, avant_points = len(etats(robot)), len(robot.editeurs['/argos/points'].messages)
+    robot.traiter_commande('actualiser')
+    assert etats(robot)[avant_etats:] == ['VEILLE']
+    assert len(robot.editeurs['/argos/points'].messages) == avant_points + 1

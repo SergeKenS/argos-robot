@@ -4,55 +4,53 @@
 // Touche tenue : le robot accélère peu à peu jusqu'au maximum (rampe de pont_moteurs).
 // Écran tactile : deux joysticks.
 // Les ordres ne partent que si le robot est en mode MANUEL et ce panneau visible.
+// L'image de la caméra aussi : aucun flux sous le voile « Prendre les commandes ».
 
 import { Croix } from "../outils/croix.js";
 import { Joystick } from "../outils/joystick.js";
+import { Flux } from "../outils/flux.js";
+import { teteDuRobot, texteAngle } from "../outils/tete.js";
 
 // ----- Liaison avec le robot --------------------------------------------------
-// Noms PROVISOIRES : le rôle Manuel, le nœud tourelle et le nœud caméra n'existent
-// pas encore côté robot. Ils seront confirmés en les écrivant.
 const COMMANDE_ENTRER = "manuel";              // commande au répartiteur
-const COMMANDE_RECENTRER = "recentrer";        // la tête revient droit devant
 const COMMANDE_ALIGNER = "aligner";            // le corps pivote vers le regard de la tête
 const TOPIC_CORPS = "/argos/manuel/corps";     // geometry_msgs/Twist : avance m/s, rotation rad/s
-const TOPIC_TETE = "/argos/manuel/tete";       // geometry_msgs/Vector3 : x = °/s vers la gauche, y = °/s vers le haut
-const TOPIC_ANGLES = "/argos/tete/angles";     // geometry_msgs/Vector3 : x = ° à gauche du corps, y = ° vers le haut
-const PORT_VIDEO = 8081;                       // flux MJPEG (même serveur que essais/tourelle/flux_video.py)
+// La tête (vitesse, recentrage, angles) passe par outils/tete.js.
 
 // ----- Vitesses ---------------------------------------------------------------
 const AVANCE_MAX = 0.70;                       // m/s (vitesse_max de base.yaml, mesurée)
 const ROTATION_MAX = 2.0;                      // rad/s (environ 115 °/s)
-const TETE = 60;                               // °/s
 const PERIODE_ENVOI = 100;                     // ms : ordres répétés tant qu'on tient
 const DUREE_FREINAGE = 1500;                   // ms : STOP envoie « vitesse 0 » pendant ce temps
 // Débattement de la tourelle autour de son centre (AMPLITUDE dans suivi_fluide.ino).
 const LACET_MAX = 45, TANGAGE_MAX = 45;        // degrés
 
-let robot, croixCorps, croixTete, joyCorps, joyTete;
-let corps = { x: 0, y: 0 }, tete = { x: 0, y: 0 };
+let robot, tete, flux, croixCorps, croixTete, joyCorps, joyTete;
+let corps = { x: 0, y: 0 };
 let minuterie = null, freinageJusqua = 0;
-let topicCorps = null, topicTete = null;
-let surveillanceVideo = null, relanceVideo = null;
+let topicCorps = null;
 const $ = (id) => document.getElementById(id);
 const virgule = (v, n) => v.toFixed(n).replace(".", ",");
 
 function initialiser(r) {
   robot = r;
+  tete = teteDuRobot(robot);
+  flux = new Flux($("video"), afficherFlux);
   construireGraduations();
 
   const touchesCorps = { KeyW: "haut", KeyS: "bas", KeyA: "gauche", KeyD: "droite" };
   const touchesTete = { KeyI: "haut", KeyK: "bas", KeyJ: "gauche", KeyL: "droite" };
   croixCorps = new Croix($("croix-corps"), touchesCorps, (d) => { corps = d; ordres(); });
-  croixTete = new Croix($("croix-tete"), touchesTete, (d) => { tete = d; ordres(); });
+  croixTete = new Croix($("croix-tete"), touchesTete, piloterTete);
   joyCorps = new Joystick($("joystick-corps"), (d) => { corps = d; ordres(); });
-  joyTete = new Joystick($("joystick-tete"), (d) => { tete = d; ordres(); });
+  joyTete = new Joystick($("joystick-tete"), piloterTete);
   nommerTouches(touchesCorps, $("croix-corps"));
   nommerTouches(touchesTete, $("croix-tete"));
 
   $("btn-prendre").addEventListener("click", () => robot.envoyer(COMMANDE_ENTRER));
   $("btn-stop").addEventListener("click", stop);
   for (const id of ["btn-recentrer", "btn-recentrer-hud"]) {
-    $(id).addEventListener("click", () => robot.envoyer(COMMANDE_RECENTRER));
+    $(id).addEventListener("click", recentrer);
   }
   for (const id of ["btn-aligner", "btn-aligner-hud"]) {
     $(id).addEventListener("click", () => robot.envoyer(COMMANDE_ALIGNER));
@@ -62,12 +60,9 @@ function initialiser(r) {
   robot.ecouter("connexion", () => {
     topicCorps = robot.topic(TOPIC_CORPS, "geometry_msgs/msg/Twist");
     topicCorps.advertise();
-    topicTete = robot.topic(TOPIC_TETE, "geometry_msgs/msg/Vector3");
-    topicTete.advertise();
-    robot.topic(TOPIC_ANGLES, "geometry_msgs/msg/Vector3", { throttle_rate: 50 }).subscribe(afficherTete);
     majVoile();
   });
-  robot.ecouter("deconnexion", () => { stop(); topicCorps = topicTete = null; majVoile(); });
+  robot.ecouter("deconnexion", () => { stop(); topicCorps = null; majVoile(); });
   robot.ecouter("etat", () => { if (!commandesPermises()) stop(); majVoile(); });
   robot.ecouter("vitesse", afficherVitesse);
   // Le cadre des règles suit l'image quand la fenêtre change de taille (ou de sens).
@@ -78,7 +73,7 @@ function initialiser(r) {
     if (!clavierPermis()) return;
     if (e.repeat) { if (croixCorps.touches[e.code] || croixTete.touches[e.code] || e.code === "Space") e.preventDefault(); return; }
     if (e.code === "Space") { e.preventDefault(); stop(); return; }
-    if (e.code === "KeyR") { robot.envoyer(COMMANDE_RECENTRER); return; }
+    if (e.code === "KeyR") { recentrer(); return; }
     if (e.code === "KeyC") { robot.envoyer(COMMANDE_ALIGNER); return; }
     if (croixCorps.touche(e.code, true) || croixTete.touche(e.code, true)) e.preventDefault();
   });
@@ -91,7 +86,8 @@ function initialiser(r) {
   // vient pas toujours au verrouillage) et on coupe le flux : la caméra se ferme.
   document.addEventListener("visibilitychange", () => {
     if (robot.visible !== "manuel") return;
-    if (document.hidden) { stop(); arreterVideo(); } else demarrerVideo();
+    if (document.hidden) stop();
+    majVoile();
   });
 
   majVoile();
@@ -106,9 +102,13 @@ function clavierPermis() {
   return commandesPermises() && !saisie;
 }
 
-// Voile posé sur l'image tant que le robot n'est pas en mode Manuel.
+// Voile posé sur l'image tant que le robot n'est pas en mode Manuel. Décide aussi
+// du flux et des angles de la tête : seulement en MANUEL, panneau visible, onglet affiché.
 function majVoile() {
   const enManuel = robot.connecte && robot.etat.mode === "MANUEL";
+  const regarde = enManuel && robot.visible === "manuel" && !document.hidden;
+  if (regarde) { flux.demarrer(); tete.suivreAngles(afficherTete); }
+  else { flux.arreter(); if (robot.visible === "manuel") tete.suivreAngles(null); }
   $("voile-manuel").hidden = enManuel;
   $("btn-prendre").hidden = !robot.connecte;
   for (const id of ["btn-recentrer", "btn-aligner", "btn-recentrer-hud", "btn-aligner-hud"]) {
@@ -121,11 +121,12 @@ function majVoile() {
     $("voile-titre").textContent = "Robot hors ligne";
     $("voile-texte").textContent = "La page se reconnecte toute seule dès que le robot répond.";
   } else if (!mode || mode === "VEILLE") {
-    $("voile-titre").textContent = "Prendre les commandes";
-    $("voile-texte").textContent = "Le robot est au repos. Il obéira ensuite à vos touches.";
+    $("voile-titre").textContent = "Conduire le robot à la main";
+    $("voile-texte").textContent = "Le robot est au repos. Une fois les commandes prises, la caméra "
+      + "s'allume et le robot obéit à vos touches. « Veille » les lui rend.";
   } else {
-    $("voile-titre").textContent = "Prendre les commandes";
-    $("voile-texte").textContent = `Le robot est en ${mode}. Prendre les commandes arrête cette tâche.`;
+    $("voile-titre").textContent = "Conduire le robot à la main";
+    $("voile-texte").textContent = `Le robot est occupé (${mode}). Prendre les commandes arrête cette tâche.`;
   }
 }
 
@@ -138,7 +139,7 @@ function ordres() {
   if (enCours() && !minuterie) minuterie = setInterval(envoyer, PERIODE_ENVOI);
 }
 function enCours() {
-  return corps.x || corps.y || tete.x || tete.y || Date.now() < freinageJusqua;
+  return corps.x || corps.y || Date.now() < freinageJusqua;
 }
 
 function envoyer() {
@@ -151,7 +152,6 @@ function envoyer() {
   if (avance || rotation || Date.now() < freinageJusqua) {
     topicCorps.publish({ linear: { x: avance, y: 0, z: 0 }, angular: { x: 0, y: 0, z: rotation } });
   }
-  topicTete.publish({ x: -tete.x * TETE, y: tete.y * TETE, z: 0 });
   if (!enCours() && minuterie) { clearInterval(minuterie); minuterie = null; }
 }
 
@@ -161,10 +161,20 @@ function stop() {
   if (joyCorps.doigt !== null) joyCorps.relacher();
   if (joyTete.doigt !== null) joyTete.relacher();
   corps = { x: 0, y: 0 };
-  tete = { x: 0, y: 0 };
+  // La tête est aussi commandée depuis Service : on ne l'arrête que d'ici.
+  if (robot.visible === "manuel") tete.arreter();
   // Freinage : « vitesse 0 » répété un moment, sinon le robot passerait en roue libre.
   freinageJusqua = Date.now() + DUREE_FREINAGE;
   ordres();
+}
+
+// Tête : seulement en MANUEL, panneau visible (outils/tete.js répète l'ordre).
+// Un relâchement passe toujours, pour que la tête s'arrête.
+function piloterTete(direction) {
+  if (commandesPermises() || !(direction.x || direction.y)) tete.piloter(direction);
+}
+function recentrer() {
+  if (commandesPermises() && tete.recentrer()) robot.journal("→ Tête : retour au centre");
 }
 
 // ===== Instruments ===============================================================
@@ -184,7 +194,7 @@ function construireGraduations() {
 // Angles de la tête par rapport au corps (degrés) : x = gauche (+), y = haut (+).
 function afficherTete({ x: lacetTete, y: tangage }) {
   const borne = (v, max) => Math.max(-max, Math.min(max, v));
-  const cote = (v, positif, negatif) => (Math.abs(v) < 0.5 ? "0°" : `${Math.round(Math.abs(v))}° ${v > 0 ? positif : negatif}`);
+  const cote = texteAngle;
   // Règle : la gauche est à gauche (angle positif = curseur vers la gauche).
   $("curseur-tete").style.left = `${50 - (borne(lacetTete, LACET_MAX) / LACET_MAX) * 50}%`;
   $("texte-tete").textContent = cote(lacetTete, "G", "D");
@@ -235,48 +245,15 @@ async function nommerTouches(touches, croix) {
 }
 
 // ===== Image de la caméra ========================================================
-// Le flux ne tourne que si le panneau est visible et l'onglet affiché : sans
-// spectateur, le nœud camera ferme la caméra (batterie et Wi-Fi économisés).
-function demarrerVideo() {
-  const image = $("video");
-  clearTimeout(relanceVideo);
-  image.onerror = () => {
-    image.classList.remove("visible");
-    $("message-video").hidden = false;
-    $("message-video").textContent = "IMAGE INDISPONIBLE · NOUVEL ESSAI DANS 3 S";
-    $("en-direct").textContent = "SANS IMAGE";
-    $("en-direct").classList.add("coupe");
-    relanceVideo = setTimeout(demarrerVideo, 3000);
-  };
-  // Flux servi par un autre port : demande « CORS », sinon Chrome bloque le flux.
-  image.crossOrigin = "anonymous";
-  // Le paramètre t évite qu'un ancien flux en cache soit réutilisé.
-  image.src = `http://${location.hostname || "localhost"}:${PORT_VIDEO}/flux?t=${Date.now()}`;
-  // Un flux MJPEG ne signale pas chaque image : on regarde si une image est arrivée.
-  // (L'image reste dans la page, transparente : cachée par « hidden », Chrome ne la décode pas.)
-  clearInterval(surveillanceVideo);
-  surveillanceVideo = setInterval(() => {
-    if (image.naturalWidth > 0 && !image.classList.contains("visible")) {
-      image.classList.add("visible");
-      placerCadre();
-      $("message-video").hidden = true;
-      $("en-direct").textContent = "EN DIRECT";
-      $("en-direct").classList.remove("coupe");
-    }
-  }, 500);
-}
-
-function arreterVideo() {
-  clearTimeout(relanceVideo);
-  clearInterval(surveillanceVideo);
-  const image = $("video");
-  image.onerror = null;
-  image.removeAttribute("src");   // ferme la connexion au flux
-  image.classList.remove("visible");
-  $("message-video").hidden = false;
-  $("message-video").textContent = "IMAGE DE LA CAMÉRA";
-  $("en-direct").textContent = "SANS IMAGE";   // pas « EN DIRECT » avant la prochaine image
-  $("en-direct").classList.add("coupe");
+// Messages sur l'image selon l'état du flux (outils/flux.js).
+function afficherFlux(etat) {
+  const message = $("message-video"), direct = $("en-direct");
+  message.hidden = etat === "direct";
+  message.textContent = etat === "erreur" ? "IMAGE INDISPONIBLE · NOUVEL ESSAI DANS 3 S"
+    : etat === "attente" ? "ALLUMAGE DE LA CAMÉRA…" : "IMAGE DE LA CAMÉRA";
+  direct.textContent = etat === "direct" ? "EN DIRECT" : "SANS IMAGE";
+  direct.classList.toggle("coupe", etat !== "direct");
+  if (etat === "direct") placerCadre();
 }
 
 export default {
@@ -284,6 +261,6 @@ export default {
   titre: "Manuel",
   modes: ["MANUEL"],
   initialiser,
-  montrer() { if (!document.hidden) demarrerVideo(); majVoile(); },   // onglet caché : pas de flux
-  cacher() { stop(); arreterVideo(); },
+  montrer: majVoile,   // le flux ne démarre qu'en MANUEL (voir majVoile)
+  cacher() { stop(); flux.arreter(); tete.suivreAngles(null); },
 };

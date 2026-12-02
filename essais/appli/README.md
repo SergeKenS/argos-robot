@@ -3,20 +3,14 @@
 But : conduire le corps et la tête depuis la page (PC, téléphone), avant d'écrire
 le vrai rôle Manuel côté robot.
 
-## Lancer (sur le Pi)
+## Banc d'essai (retiré le 2026-12-02)
 
-```
-cd ~/Documents/Projet/argos_ws && source install/setup.bash
-ros2 launch argos_web argos_web.launch.py &
-ros2 run argos_base pont_moteurs --ros-args --params-file install/argos_base/share/argos_base/config/base.yaml &
-ros2 run argos_base camera &
-python3 essais/appli/banc_manuel.py
-```
-Page : http://192.168.2.78:8080/#manuel (l'adresse IP plutôt que `argos-pi.local`,
-voir problème 4). Le répartiteur ne doit pas tourner en même temps.
-
-`banc_manuel.py` est **provisoire** : il joue le futur rôle Manuel et le nœud
-tourelle. L'image vient du nœud `camera` (depuis le 2026-12-01). Il sert de référence pour les écrire, puis sera supprimé.
+Le banc `banc_manuel.py` jouait le futur rôle Manuel et le nœud tourelle, pour
+essayer la page avant de les écrire. Il est remplacé par le rôle Manuel
+(`src/argos_mission/argos_mission/roles/manuel.py`) et le nœud `tourelle`
+(`src/argos_base`), lancés par `robot.launch.py` (INSTALLATION.md, section 8).
+Il reste dans l'historique git (commit e774b8d). Ses résultats ci-dessous ont
+servi de référence au vrai rôle, qui les retrouve (essais/navigation/README.md).
 
 ## Résultats
 

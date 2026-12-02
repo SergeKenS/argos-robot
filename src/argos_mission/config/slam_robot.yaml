@@ -1,5 +1,7 @@
-# Essai de cartographie sur le robot réel : réglages par défaut de SLAM Toolbox
-# (mapper_params_online_async.yaml), sauf ce qui diffère sur ARGOS.
+# SLAM Toolbox sur le vrai robot (lu par robot.launch.py ; démarré par le répartiteur
+# seulement pendant la cartographie). Réglages par défaut de SLAM Toolbox
+# (mapper_params_online_async.yaml), sauf ce qui diffère sur ARGOS ; validés à
+# l'essai de cartographie (essais/lidar/README.md).
 slam_toolbox:
   ros__parameters:
     solver_plugin: solver_plugins::CeresSolver

@@ -51,7 +51,7 @@ seule (`python3 -m pytest src/argos_base/test/`). Mesures et réglages :
 
 ## Arborescence cible (décidée le 2026-11-20)
 
-✔ = existe, ★ = à créer pour le rôle Manuel, ○ = plus tard. Mise à jour le 2026-11-20. Chaque fichier est
+✔ = existe, ★ = à créer, ○ = plus tard. Mise à jour le 2026-12-02. Chaque fichier est
 créé à sa place, au moment où on l'écrit : pas de fichier vide en attente.
 
 ```
@@ -61,20 +61,21 @@ src/
 │   │   ├── pont_moteurs.py      ✔ nœud : roues (rampe, roue libre, freinage)
 │   │   ├── carte_yahboom.py     ✔ protocole de la carte moteurs, sans ROS
 │   │   ├── cinematique.py       ✔ calculs, sans ROS
-│   │   ├── tourelle.py          ★ nœud : tête
-│   │   ├── liaison_tourelle.py  ★ protocole de l'ESP32, sans ROS
+│   │   ├── tourelle.py          ✔ nœud : tête (organe commandable dans tous les modes)
+│   │   ├── liaison_tourelle.py  ✔ protocole de l'ESP32, sans ROS
 │   │   └── camera.py            ✔ nœud : image diffusée à la page
-│   ├── config/   base.yaml ✔, tourelle.yaml ★
+│   ├── config/   base.yaml ✔, tourelle.yaml ✔
 │   └── test/     tests sans ROS
 │
 ├── argos_mission/           autonomie
 │   ├── argos_mission/
 │   │   ├── repartiteur.py       ✔ aiguillage
-│   │   ├── organes.py           ★ qui tient les roues, qui tient la tête
+│   │   ├── organes.py           ○ qui tient la tête (quand Suivi la prendra ; aujourd'hui
+│   │   │                          elle obéit à la page et à « aligner »)
 │   │   ├── cartes.py, cycle_de_vie.py  ✔
 │   │   ├── roles/               les modes du robot
 │   │   │   ├── service.py, cartographie.py  ✔
-│   │   │   ├── manuel.py        ★
+│   │   │   ├── manuel.py        ✔
 │   │   │   └── suivi.py, observation.py     ○
 │   │   └── competences/         ○ (avec le LiDAR)
 │   ├── launch/   argos.launch.py ✔ (simulation), robot.launch.py ✔ (vrai robot)

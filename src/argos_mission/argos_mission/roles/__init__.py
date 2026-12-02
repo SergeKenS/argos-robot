@@ -48,6 +48,12 @@ class Role:
     def points_modifies(self):
         """Les points ou la patrouille viennent de changer."""
 
+    def conduite(self, avance, rotation):
+        """Ordre de conduite venu de la page (m/s, rad/s). Ignoré sauf en Manuel."""
+
+    def tic(self):
+        """Appelé environ 10 fois par seconde tant que le rôle est actif."""
+
     def sortir(self):
         """S'arrête proprement. Peut être appelé même si tout est déjà arrêté."""
 

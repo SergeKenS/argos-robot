@@ -3,6 +3,7 @@
 Un seul rôle actif à la fois (dossier roles/) :
   Service      : « appel <point> », « base », « patrouille »
   Cartographie : « cartographier », puis « enregistrer <nom> » ou « abandonner »
+  Manuel       : « manuel » (puis conduite depuis la page), « aligner »
 Aucun actif = VEILLE : le robot ne fait rien (état de repos sûr, état au démarrage).
 
 Commandes communes, traitées ici (texte sur /argos/commande) :
@@ -13,6 +14,7 @@ Commandes communes, traitées ici (texte sur /argos/commande) :
   « definir_patrouille <nom> <nom>... » : ordre de patrouille (vide = aucune)
   « carte <nom> »              : charge maps/<nom>.yaml et ses points maps/<nom>_points.yaml
   « redemarrer_navigation »    : relance Nav2 si son démarrage a avorté
+  « actualiser »               : republie état et points (page qui vient de se connecter)
 Toute autre commande va au rôle qui la comprend.
 
 Publié :
@@ -20,6 +22,10 @@ Publié :
                    « CARTOGRAPHIE »
   /argos/points  : points, patrouille, carte actuelle, cartes disponibles (JSON)
   /argos/journal : messages pour l'utilisateur (JSON : niveau, texte)
+  cmd_vel        : conduite du rôle Manuel (vers pont_moteurs)
+  /argos/tete/viser : angles visés par la tête (« aligner » du rôle Manuel)
+Reçu, en plus des commandes : /argos/manuel/corps (conduite de la page),
+  odom (cap du corps), /argos/tete/angles (angles de la tête).
 
 Usage :
   ros2 run argos_mission repartiteur --ros-args -p fichier_points:=<chemin du YAML>
@@ -28,11 +34,13 @@ import json
 import math
 import os
 import sys
+import time
 
 import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist, Vector3
+from nav_msgs.msg import Odometry
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
@@ -41,10 +49,15 @@ from std_msgs.msg import String
 from argos_mission import cycle_de_vie
 from argos_mission.cartes import Cartes, ORIGINE
 from argos_mission.roles.cartographie import Cartographie
+from argos_mission.roles.manuel import Manuel
 from argos_mission.roles.service import Service
 
 # Les rôles du robot. En ajouter un = une ligne ici.
-ROLES = [Service, Cartographie]
+ROLES = [Service, Cartographie, Manuel]
+
+# Le rôle actif est appelé au plus tant de fois par seconde (tic) : l'ESP32 de la
+# tête n'accepte qu'environ 25 ordres par seconde.
+PERIODE_TIC = 0.1
 
 # Arbre de comportement fourni par Nav2 : il ne recalcule le chemin que si le
 # chemin actuel devient bloqué. Évite que le robot hésite entre deux chemins
@@ -90,6 +103,10 @@ class Repartiteur(BasicNavigator):
         self.pose_robot = None         # dernière position estimée par AMCL
         self.pose_slam = None          # dernière position estimée par SLAM Toolbox
         self.pose_depart_slam = None   # position au début de la cartographie (→ base)
+        self.cap = None                # cap du corps selon l'odométrie (rad)
+        self.heure_cap = 0.0
+        self.angles = None             # angles de la tête par rapport au corps (°)
+        self.heure_tic = 0.0
 
         # Commandes communes : premier mot → (fonction, nombres de mots acceptés après lui).
         self.outils = {
@@ -98,6 +115,7 @@ class Repartiteur(BasicNavigator):
             'definir_patrouille': (self.definir_patrouille, None),
             'carte': (self.changer_carte, (1,)),
             'redemarrer_navigation': (self.redemarrer_navigation, None),
+            'actualiser': (self.actualiser, (0,)),
         }
 
         # « TRANSIENT_LOCAL » : le dernier message reste disponible, même pour un
@@ -113,6 +131,12 @@ class Repartiteur(BasicNavigator):
                                  self.recevoir_pose, qos_dernier)
         # Pendant la cartographie, SLAM Toolbox publie la position du robot sur « pose ».
         self.create_subscription(PoseWithCovarianceStamped, 'pose', self.recevoir_pose_slam, 10)
+        # Rôle Manuel : conduite de la page, cap du corps, angles de la tête.
+        self.pub_vitesse = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.pub_tete = self.create_publisher(Vector3, '/argos/tete/viser', 10)
+        self.create_subscription(Twist, '/argos/manuel/corps', self.recevoir_conduite, 10)
+        self.create_subscription(Odometry, 'odom', self.recevoir_odometrie, 10)
+        self.create_subscription(Vector3, '/argos/tete/angles', self.recevoir_angles, qos_dernier)
         # Clients des services de cycle de vie créés tout de suite (voir cycle_de_vie.client).
         cycle_de_vie.preparer(self)
 
@@ -129,6 +153,19 @@ class Repartiteur(BasicNavigator):
     def recevoir_pose(self, msg):
         """Mémorise la dernière position du robot (pour « ajouter <nom> »)."""
         self.pose_robot = msg.pose.pose
+
+    def recevoir_conduite(self, msg):
+        """Conduite de la page : relayée aussitôt (pas d'appel à Nav2, seulement un envoi)."""
+        if self.active is not None:
+            self.active.conduite(msg.linear.x, msg.angular.z)
+
+    def recevoir_odometrie(self, msg):
+        q = msg.pose.pose.orientation
+        self.cap = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        self.heure_cap = time.monotonic()
+
+    def recevoir_angles(self, msg):
+        self.angles = (msg.x, msg.y)
 
     def recevoir_pose_slam(self, msg):
         """Position sur la carte en cours de création ; la première devient la base."""
@@ -156,6 +193,12 @@ class Repartiteur(BasicNavigator):
                 self.traiter_commande(commande)
             elif termine:
                 self.fin_de_trajet()
+
+            maintenant = time.monotonic()
+            if self.active is not None and maintenant - self.heure_tic >= PERIODE_TIC:
+                self.heure_tic = maintenant
+                self.active.tic()
+                self.faire_le_point()
 
     def traiter_commande(self, texte):
         mots = texte.strip().lower().split()
@@ -258,6 +301,27 @@ class Repartiteur(BasicNavigator):
     def publier_points(self):
         self.pub_points.publish(String(data=json.dumps(self.cartes.donnees())))
 
+    def conduire(self, avance, rotation):
+        """Ordre direct aux roues (m/s, rad/s). 0 = freinage ; ne plus rien envoyer =
+        roue libre après 0,3 s (pont_moteurs)."""
+        message = Twist()
+        message.linear.x, message.angular.z = float(avance), float(rotation)
+        self.pub_vitesse.publish(message)
+
+    def arreter_roues(self):
+        self.conduire(0.0, 0.0)
+
+    def viser_tete(self, gauche, haut):
+        """Angles visés par la tête (°, par rapport au centre ; gauche +, haut +)."""
+        self.pub_tete.publish(Vector3(x=float(gauche), y=float(haut), z=0.0))
+
+    def angles_tete(self):
+        return self.angles
+
+    def cap_corps(self):
+        """Cap du corps (rad), ou None si l'odométrie se tait depuis plus de 0,3 s."""
+        return self.cap if time.monotonic() - self.heure_cap < 0.3 else None
+
     def afficher_carte(self, nom):
         """Donne la carte « nom » à Nav2 (service map_server/load_map, via BasicNavigator).
 
@@ -276,7 +340,11 @@ class Repartiteur(BasicNavigator):
 
     def placer(self, point):
         """Indique à la navigation où se trouve le robot sur la carte."""
-        self.setInitialPose(self.creer_pose(point))
+        pose = self.creer_pose(point)
+        # Heure 0 = « dernière position connue des repères ». Avec l'heure actuelle,
+        # AMCL attendait une transformation pas encore arrivée (« extrapolation »).
+        pose.header.stamp.sec, pose.header.stamp.nanosec = 0, 0
+        self.setInitialPose(pose)
 
     def demarrer_slam(self):
         self.pose_slam = None
@@ -367,6 +435,13 @@ class Repartiteur(BasicNavigator):
             self.signaler('avertissement', 'Points de patrouille inconnus ignorés.')
         self.publier_points()
         self.signaler('info', f'Carte {nom} chargée : replacer le robot sur la carte.')
+
+    def actualiser(self, arguments):
+        """Republie état et points : rosbridge ne transmet pas le dernier message gardé
+        (TRANSIENT_LOCAL) à une page qui se connecte après coup."""
+        self.etat_publie = None
+        self.publier_etat()
+        self.publier_points()
 
     def redemarrer_navigation(self, arguments):
         """Relance les serveurs de Nav2 si leur démarrage a avorté (voir cycle_de_vie.py)."""

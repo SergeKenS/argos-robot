@@ -9,9 +9,10 @@ import { Croix } from "../outils/croix.js";
 
 const FORMAT_NOM = /^[a-z0-9_]+$/;
 // Vitesse = maximum du lisseur de vitesse de Nav2 (nav2_params.yaml), pour couvrir
-// vite une grande surface. Rotation modérée : SLAM dessine plus net en tournant lentement.
+// vite une grande surface. Rotation lente : au-delà de 0,5 rad/s, la carte se dédouble
+// sur le vrai robot (mesuré).
 const VITESSE_AVANCE = 0.5;    // m/s
-const VITESSE_ROTATION = 0.8;  // rad/s
+const VITESSE_ROTATION = 0.5;  // rad/s
 const PERIODE_ENVOI = 100;     // ms : on répète l'ordre tant qu'une touche est tenue
 
 let robot, croix, topicVitesse = null, minuterie = null;
@@ -41,9 +42,14 @@ function initialiser(r) {
   });
   $("nom-carte").addEventListener("input", (e) => {
     e.target.value = e.target.value.toLowerCase().replace(/[\s-]/g, "_");
-    // Un nom déjà pris écraserait une carte existante.
+    // Un nom déjà pris écraserait une carte existante : refusé, et on dit pourquoi.
     const nom = e.target.value;
-    $("btn-enregistrer").disabled = !FORMAT_NOM.test(nom) || robot.cartes.includes(nom);
+    const pris = robot.cartes.includes(nom), mauvais = nom !== "" && !FORMAT_NOM.test(nom);
+    $("btn-enregistrer").disabled = !FORMAT_NOM.test(nom) || pris;
+    $("aide-nom-carte").textContent = pris ? `La carte « ${nom} » existe déjà : choisissez un autre nom.`
+      : mauvais ? "Minuscules, chiffres et « _ » seulement."
+      : "Quand tout est dessiné : un nom (minuscules, chiffres, « _ »), puis Enregistrer.";
+    $("aide-nom-carte").classList.toggle("erreur", pris || mauvais);
   });
   $("btn-enregistrer").addEventListener("click", () => {
     robot.envoyer(`enregistrer ${$("nom-carte").value}`);

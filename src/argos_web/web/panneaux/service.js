@@ -2,8 +2,14 @@
 // Aussi : placer le robot sur la carte, gérer les points, changer de carte, réglages.
 // Commandes envoyées au répartiteur : appel <point>, patrouille, base, veille,
 // ajouter, supprimer, definir_patrouille, carte <nom>, redemarrer_navigation.
+// Bloc Caméra : regarder par les yeux du robot et tourner sa tête pendant qu'il
+// roule seul. Rien dans ce bloc ne commande les roues (elles restent à Nav2).
 
 import { Carte } from "../outils/carte.js";
+import { Croix } from "../outils/croix.js";
+import { Joystick } from "../outils/joystick.js";
+import { Flux } from "../outils/flux.js";
+import { teteDuRobot, texteAngle } from "../outils/tete.js";
 
 const FORMAT_NOM = /^[a-z0-9_]+$/;   // même règle que le répartiteur
 const NOEUDS_COSTMAP = ["/global_costmap/global_costmap", "/local_costmap/local_costmap"];
@@ -11,6 +17,7 @@ const PARAM_MARGE = "inflation_layer.inflation_radius";
 const RAYON_ROBOT = 0.22;            // mètres : la marge ne descend pas en dessous
 
 let robot, carte;
+let tete, flux, croixTete, joyTete, cameraOuverte = false;
 const $ = (id) => document.getElementById(id);
 const metres = (v) => `${Number(v).toFixed(2).replace(".", ",")} m`;
 
@@ -29,10 +36,13 @@ function initialiser(r) {
   robot.ecouter("etat", () => { majEnCours(); afficherPoints(); });
   robot.ecouter("pose", () => { majEnCours(); majBoutonsAjout(); });
   robot.ecouter("points", () => { afficherPoints(); majEnCours(); afficherCartes(); });
-  robot.ecouter("connexion", lireMarge);
+  robot.ecouter("carte", majBoutonPlacer);
+  robot.ecouter("connexion", () => { lireMarge(); majCamera(); });
+  robot.ecouter("deconnexion", majCamera);
 
   // ----- Carte : placer le robot, changer de carte -----
   $("btn-placer").addEventListener("click", basculerPlacement);
+  $("choix-carte").addEventListener("change", majBoutonCarte);
   $("btn-charger-carte").addEventListener("click", () => {
     const nom = $("choix-carte").value;
     if (!nom || nom === robot.carteNom) return;
@@ -66,8 +76,11 @@ function initialiser(r) {
   $("btn-marge").addEventListener("click", appliquerMarge);
   $("btn-redemarrer").addEventListener("click", () => robot.envoyer("redemarrer_navigation"));
 
+  initialiserCamera();
   afficherPoints();
   majEnCours();
+  majBoutonPlacer();
+  afficherCartes();
 }
 
 // ===== Placement du robot ======================================================
@@ -77,13 +90,22 @@ function basculerPlacement() {
     finPlacement();
     return;
   }
-  carte.commencerPlacement((x, y, t) => { publierPositionInitiale(x, y, t); finPlacement(); });
+  carte.commencerPlacement((x, y, t) => {
+    publierPositionInitiale(x, y, t);
+    finPlacement("Position envoyée : le robot se recale sur la carte en quelques secondes.");
+  });
   $("btn-placer").textContent = "Annuler le placement";
-  $("service-info-selection").textContent = "Appuyez sur la position du robot, glissez vers où il regarde, relâchez.";
+  $("btn-placer").classList.add("orange");
+  $("service-info-selection").textContent = "Appuyez là où se trouve le robot, glissez vers où il regarde, relâchez.";
 }
-function finPlacement() {
+function finPlacement(texte = "Touchez la carte pour choisir un emplacement (pour y créer un point).") {
   $("btn-placer").textContent = "Placer le robot";
-  $("service-info-selection").textContent = "Touchez la carte pour choisir un emplacement.";
+  $("btn-placer").classList.remove("orange");
+  $("service-info-selection").textContent = texte;
+}
+// Placer le robot n'a de sens qu'avec une carte affichée.
+function majBoutonPlacer() {
+  $("btn-placer").disabled = !robot.carte;
 }
 
 function publierPositionInitiale(x, y, t) {
@@ -140,7 +162,7 @@ function afficherPoints() {
   if (appels.length === 0) {
     const vide = document.createElement("p");
     vide.className = "aide";
-    vide.textContent = "Aucun point. Ajoutez-en dans « Points » ci-dessous.";
+    vide.textContent = "Aucun point enregistré. Créez-en dans « Points » ci-dessous.";
     appels.push(vide);
   }
   $("points-appel").replaceChildren(...appels);
@@ -165,7 +187,7 @@ function afficherPoints() {
       const nouvelle = caseP.checked ? [...robot.patrouille, nom] : robot.patrouille.filter((n) => n !== nom);
       robot.envoyer(`definir_patrouille ${nouvelle.join(" ")}`.trim());
     });
-    label.append(caseP, "Ronde");
+    label.append(caseP, "Patrouille");
 
     const supprimer = document.createElement("button");
     supprimer.type = "button";
@@ -180,10 +202,18 @@ function afficherPoints() {
     return li;
   });
   $("liste-points").replaceChildren(...lignes);
+  $("aide-patrouille").hidden = noms.length === 0;
 
   $("ordre-patrouille").textContent = robot.patrouille.length ? robot.patrouille.join(" > ") : "";
-  $("btn-patrouille").disabled = robot.patrouille.length === 0;
-  $("btn-base").disabled = !("base" in robot.points);
+  const sansRonde = robot.patrouille.length === 0, sansBase = !("base" in robot.points);
+  $("btn-patrouille").disabled = sansRonde;
+  $("btn-base").disabled = sansBase;
+  // Boutons grisés : dire pourquoi (pas de survol sur tablette).
+  const raisons = [];
+  if (sansRonde && noms.length) raisons.push("Patrouille : cochez des points dans « Points ».");
+  if (sansBase && noms.length) raisons.push("Retour base : créez un point nommé « base ».");
+  $("aide-ronde-base").textContent = raisons.join(" ");
+  $("aide-ronde-base").hidden = raisons.length === 0;
 }
 
 // Nom du nouveau point : vérifié ici avant l'envoi (le répartiteur revérifie).
@@ -197,6 +227,12 @@ function majBoutonsAjout() {
   const nom = nomValide();
   $("btn-ajout-robot").disabled = !nom || !robot.pose;
   $("btn-ajout-clic").disabled = !nom || !carte.selection;
+  // Ce qui manque, en une phrase.
+  let aide = "";
+  if (!nom) aide = "Donnez d'abord un nom au point.";
+  else if (nom in robot.points) aide = `« ${nom} » existe déjà : il sera remplacé.`;
+  else if (!robot.pose && !carte.selection) aide = "Placez le robot, ou touchez la carte à l'endroit voulu.";
+  $("aide-ajout").textContent = aide;
 }
 
 // ===== Cartes disponibles ======================================================
@@ -204,7 +240,16 @@ function afficherCartes() {
   const choix = $("choix-carte");
   choix.replaceChildren(...robot.cartes.map((nom) => new Option(nom, nom)));
   choix.value = robot.carteNom;
+  choix.hidden = robot.cartes.length < 2;   // une seule carte : rien à choisir
   $("service-titre-carte").textContent = robot.carteNom ? `CARTE : ${robot.carteNom}` : "CARTE";
+  majBoutonCarte();
+}
+function majBoutonCarte() {
+  const nom = $("choix-carte").value;
+  const autre = Boolean(nom) && nom !== robot.carteNom;
+  $("btn-charger-carte").disabled = !autre;
+  $("btn-charger-carte").hidden = robot.cartes.length < 2;
+  $("btn-charger-carte").textContent = autre ? `Charger « ${nom} »` : "Carte chargée";
 }
 
 // ===== Marge de sécurité (paramètre de Nav2 modifié en direct) ==================
@@ -233,10 +278,100 @@ function appliquerMarge() {
   }
 }
 
+// ===== Caméra : regard du robot ================================================
+// Le flux et les angles ne tournent que si le bloc est ouvert, ce panneau visible
+// et l'onglet affiché. Changer de panneau referme le bloc.
+function initialiserCamera() {
+  tete = teteDuRobot(robot);
+  flux = new Flux($("service-video"), afficherFlux);
+  croixTete = new Croix($("service-croix-tete"),
+    { KeyI: "haut", KeyK: "bas", KeyJ: "gauche", KeyL: "droite" }, piloterTete);
+  joyTete = new Joystick($("service-joystick-tete"), piloterTete);
+
+  $("btn-camera").addEventListener("click", () => ouvrirCamera(!cameraOuverte));
+  $("btn-service-recentrer").addEventListener("click", recentrer);
+
+  // Clavier : I J K L et R, seulement bloc ouvert, panneau visible, hors saisie.
+  document.addEventListener("keydown", (e) => {
+    if (!clavierCamera() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat) { if (croixTete.touches[e.code]) e.preventDefault(); return; }
+    if (e.code === "KeyR") { recentrer(); return; }
+    if (croixTete.touche(e.code, true)) e.preventDefault();
+  });
+  document.addEventListener("keyup", (e) => { croixTete.touche(e.code, false); });
+  window.addEventListener("blur", relacherTete);   // fenêtre quittée : la tête s'arrête
+  document.addEventListener("visibilitychange", () => {
+    if (robot.visible !== "service") return;
+    if (document.hidden) relacherTete();
+    majCamera();
+  });
+}
+
+function clavierCamera() {
+  const saisie = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
+  return cameraOuverte && robot.connecte && robot.visible === "service" && !document.hidden && !saisie;
+}
+
+function ouvrirCamera(ouvrir) {
+  cameraOuverte = ouvrir;
+  $("camera-contenu").hidden = !ouvrir;
+  $("camera-aide").hidden = ouvrir;
+  $("btn-camera").textContent = ouvrir ? "Fermer" : "Voir l'image";
+  $("btn-camera").setAttribute("aria-expanded", String(ouvrir));
+  if (!ouvrir) relacherTete();
+  majCamera();
+}
+
+function majCamera() {
+  if (robot.visible !== "service") return;   // l'autre panneau gère la tête
+  const regarde = cameraOuverte && robot.connecte && !document.hidden;
+  croixTete.actif = joyTete.actif = regarde;
+  if (regarde) { flux.demarrer(); tete.suivreAngles(afficherAngles); return; }
+  flux.arreter();
+  tete.suivreAngles(null);
+  afficherAngles(null);
+  if (cameraOuverte && !robot.connecte) {
+    $("service-message-video").textContent = "ROBOT HORS LIGNE";
+  }
+}
+
+// Direction {x, y} de la croix ou du joystick ; un relâchement passe toujours.
+function piloterTete(direction) {
+  const tenue = direction.x || direction.y;
+  if (!tenue || (cameraOuverte && robot.connecte && robot.visible === "service")) tete.piloter(direction);
+}
+function relacherTete() {
+  croixTete.toutRelacher();
+  if (joyTete.doigt !== null) joyTete.relacher();
+  if (robot.visible === "service") tete.arreter();
+}
+function recentrer() {
+  if (tete.recentrer()) robot.journal("→ Tête : retour au centre");
+}
+
+function afficherFlux(etat) {
+  const message = $("service-message-video"), direct = $("service-en-direct");
+  message.hidden = etat === "direct";
+  message.textContent = etat === "erreur" ? "IMAGE INDISPONIBLE · NOUVEL ESSAI DANS 3 S"
+    : etat === "attente" ? "ALLUMAGE DE LA CAMÉRA…" : "IMAGE DE LA CAMÉRA";
+  direct.textContent = etat === "direct" ? "EN DIRECT" : "SANS IMAGE";
+  direct.classList.toggle("coupe", etat !== "direct");
+}
+
+// Angles de la tête par rapport au corps (degrés) : x = gauche (+), y = haut (+).
+function afficherAngles(angles) {
+  $("service-tete-lacet").textContent = angles ? texteAngle(angles.x, "gauche", "droite") : "--";
+  $("service-tete-tangage").textContent = angles ? texteAngle(angles.y, "haut", "bas") : "--";
+}
+
 export default {
   role: "service",
   titre: "Service",
   modes: ["APPEL", "PATROUILLE", "ECHEC"],   // états de /argos/etat qui appartiennent à ce rôle
   initialiser,
-  cacher() { if (carte.placement) { carte.annulerPlacement(); finPlacement(); } },
+  montrer: majCamera,
+  cacher() {
+    if (carte.placement) { carte.annulerPlacement(); finPlacement(); }
+    if (cameraOuverte) ouvrirCamera(false);   // coupe le flux avant de quitter le panneau
+  },
 };

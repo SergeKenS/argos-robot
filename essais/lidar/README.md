@@ -85,10 +85,11 @@ Installé sur le Pi : `ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son mo
 RViz : de la place sur le disque, rien qui tourne) et `ros-jazzy-nav2-map-server`
 (enregistrement de la carte). SLAM Toolbox : environ 9 % du processeur.
 
-Lancer : `essais/lidar/carto.sh start`, conduire depuis l'onglet Manuel, regarder
-la carte dans l'onglet Service (autre appareil), puis `carto.sh sauver <nom>` et
-`carto.sh stop`. Réglages SLAM : `slam_essai.yaml` (défauts de SLAM Toolbox, sauf
-repère `base_link`, portée 12 m, un scan tous les 20 cm ou 11°).
+Lancé pour cet essai par un script provisoire (`carto.sh`, retiré le 2026-12-02) :
+la cartographie se fait maintenant depuis l'onglet Cartographie, avec
+`robot.launch.py`. Réglages SLAM : `src/argos_mission/config/slam_robot.yaml`
+(défauts de SLAM Toolbox, sauf repère `base_link`, portée 12 m, un scan tous les
+20 cm ou 11°, rotations sur place comptées).
 
 ## Vérifications (2026-12-01)
 
@@ -129,7 +130,8 @@ Cause inconnue (voir Reste à faire).
      repères arrivaient pourtant à l'heure.
    - Cause : par défaut, SLAM Toolbox ne prend une nouvelle mesure qu'après un
      déplacement, quel que soit l'angle tourné (code de `shouldProcessScan`).
-   - Solution : `check_min_dist_and_heading_precisely: true` dans `slam_essai.yaml`.
+   - Solution : `check_min_dist_and_heading_precisely: true` dans les réglages SLAM
+     (aujourd'hui `src/argos_mission/config/slam_robot.yaml`).
    - Aussi : `kill -INT` sur `ros2 launch` n'arrêtait pas SLAM ; deux SLAM du même
      nom se gênaient. Arrêt par motif, vérifié avant l'essai suivant.
 

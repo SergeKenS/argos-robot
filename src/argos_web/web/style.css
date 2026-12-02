@@ -97,12 +97,13 @@ button.contour-danger { background: transparent; border-color: #7A2A2E; color: v
 button.discret { background: transparent; }
 button.petit { min-height: 36px; padding: 0 12px; font-size: 14px; letter-spacing: 1px; }
 button.icone { min-width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-#btn-recentrer, #btn-aligner { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; }
+#btn-recentrer, #btn-aligner, #btn-service-recentrer { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; }
 button .touche { display: block; font-family: var(--mono); font-weight: 400; font-size: 12px; letter-spacing: 0; color: var(--texte-2); }
 
 .rangee { display: flex; flex-wrap: wrap; gap: 8px; }
 .rangee > button { flex: 1 1 auto; }
 .grille-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.grille-2 > button { padding: 0 10px; letter-spacing: 1px; }
 
 input[type=text], select {
   font: inherit; font-weight: 600; min-height: 44px; padding: 0 12px; min-width: 0;
@@ -136,6 +137,14 @@ label { cursor: pointer; }
 body:not(.deconnecte) .liaison { color: var(--texte); }
 body:not(.deconnecte) .liaison::before { background: var(--ok); }
 
+/* Bandeau sous les onglets, seulement sans liaison avec le robot */
+.bandeau-liaison {
+  display: none; max-width: 1408px; margin: 0 auto 12px; padding: 10px 14px;
+  background: #2A1213; border-left: 3px solid var(--danger); color: var(--danger-texte); font-size: 15px;
+}
+body.deconnecte .bandeau-liaison { display: block; }
+@media (max-width: 1440px) { .bandeau-liaison { margin: 0 16px 12px; } }
+
 /* ===== Onglets des rôles ======================================================= */
 .onglets {
   display: flex; gap: 8px; overflow-x: auto;
@@ -153,8 +162,8 @@ body:not(.deconnecte) .liaison::before { background: var(--ok); }
 /* ===== Mise en page d'un panneau =============================================== */
 main { max-width: 1440px; margin: 0 auto; padding: 0 16px 24px; }
 .panneau { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-.principal { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.colonne { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.panneau > .principal { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.colonne { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 
 /* Bloc d'information : fond sombre et trait de couleur à gauche */
 .bloc { padding: 14px 16px; background: var(--surface); border-left: 3px solid var(--bord); display: flex; flex-direction: column; gap: 10px; }
@@ -167,6 +176,8 @@ main { max-width: 1440px; margin: 0 auto; padding: 0 16px 24px; }
 .bloc.violet h2 { color: var(--cartographie); }
 .bloc.alerte { background: #2A2110; border-left-color: var(--orange); color: #F2D9A6; }
 .ligne { display: flex; justify-content: space-between; gap: 12px; color: var(--discret); }
+.bloc h3 { margin: 4px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--discret); }
+.titre-bloc { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ligne .valeur { font-family: var(--mono); color: var(--texte); }
 
 /* Blocs repliables (<details>) */
@@ -204,13 +215,16 @@ details.bloc[open] > summary::after { content: "−"; }
 .message-centre {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   padding: 24px; text-align: center; color: var(--eteint); letter-spacing: 3px; pointer-events: none;
+  flex-direction: column; gap: 6px;
 }
+.message-centre small { font-size: 14px; letter-spacing: 1px; color: var(--discret); }
 .legende { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: var(--discret); }
 .legende i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 
 /* ===== Listes ================================================================== */
 .points-appel { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .points-appel button { min-height: 48px; letter-spacing: 1px; }
+.points-appel .aide { grid-column: 1 / -1; }
 .points-appel button[data-cible] { border-color: var(--service); background: var(--tete-fond); color: var(--tete-texte); }
 .liste-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .liste-points li { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; background: var(--surface-2); }
@@ -226,6 +240,26 @@ details.bloc[open] > summary::after { content: "−"; }
 .journal time { flex: none; color: var(--eteint); }
 .journal .avertissement { color: var(--avertissement); }
 .journal .erreur { color: var(--danger-texte); }
+
+/* ===== Service : bloc Caméra (regard du robot) ================================= */
+.camera-service { display: flex; flex-direction: column; gap: 10px; }
+.ecran-service { position: relative; aspect-ratio: 16 / 9; background: #0E151B; border: 1px solid var(--bord-doux); overflow: hidden; }
+.ecran-service > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+.ecran-service > img.visible { opacity: 1; }
+.ecran-service > .coin { width: 16px; height: 16px; }
+.ecran-service .message-centre { padding: 12px; font-size: 13px; letter-spacing: 2px; }
+.ecran-service .en-direct { top: 8px; left: 12px; font-size: 12px; }
+.pilotage-tete { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.infos-tete { flex: 1; min-width: 0; max-width: 220px; display: flex; flex-direction: column; gap: 6px; }
+.croix.petite { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); }
+.croix.petite button { height: 46px; font-size: 17px; }
+/* Téléphone couché : l'image à gauche (hauteur de l'écran), la tête à droite. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .camera-service { display: grid; grid-template-columns: minmax(0, calc((100dvh - 90px) * 16 / 9)) minmax(0, 1fr); gap: 10px 16px; align-items: center; }
+  .camera-service > .ecran-service { grid-row: span 2; }
+  .camera-service .pilotage-tete { flex-direction: column; }
+  .camera-service .infos-tete { width: 100%; }
+}
 
 /* ===== Mode Manuel : image de la caméra et instruments ========================= */
 .vue-camera {

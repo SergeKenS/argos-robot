@@ -3,10 +3,12 @@
 Un faux robot remplace le répartiteur : il note ce qu'on lui demande.
 Lancer : python3 -m pytest src/argos_mission/test/test_roles.py
 """
+import math
 import os
 
 from argos_mission.cartes import Cartes
 from argos_mission.roles.cartographie import Cartographie
+from argos_mission.roles.manuel import Manuel
 from argos_mission.roles.service import Service
 import pytest
 
@@ -78,6 +80,25 @@ class FauxRobot:
 
     def trajets(self):
         return [appel[1] for appel in self.appels if appel[0] == 'aller_vers']
+
+    # Rôle Manuel : roues et tête
+    angles = (30.0, 5.0)     # angles de la tête (°, gauche +, haut +)
+    cap = 0.0                # cap du corps (rad)
+
+    def conduire(self, avance, rotation):
+        self.appels.append(('conduire', round(avance, 3), round(rotation, 3)))
+
+    def arreter_roues(self):
+        self.appels.append(('arreter_roues',))
+
+    def viser_tete(self, gauche, haut):
+        self.appels.append(('viser_tete', round(gauche, 1), round(haut, 1)))
+
+    def angles_tete(self):
+        return self.angles
+
+    def cap_corps(self):
+        return self.cap
 
     def niveaux(self):
         return [niveau for niveau, _ in self.messages]
@@ -296,3 +317,102 @@ def test_cartographie_demarrage_impossible(robot):
     assert not carto.entrer()
     assert carto.etat() is None
     assert robot.niveaux() == ['erreur']
+
+
+# --- Rôle Manuel : un test par bouton de la page ---------------------------------
+
+def test_manuel_prendre_les_commandes(robot):
+    """« Prendre les commandes » : Nav2 lâche les roues, le robot freine, état MANUEL."""
+    manuel = Manuel(robot)
+    assert manuel.entrer()
+    assert robot.appels == [('annuler',), ('arreter_roues',)]
+    assert manuel.etat() == 'MANUEL'
+
+
+def test_manuel_conduite_bornee_et_stop(robot):
+    """Croix, joystick et STOP : ordres relayés tels quels, bornés à la vitesse maximale."""
+    manuel = Manuel(robot)
+    manuel.entrer()
+    robot.appels.clear()
+    manuel.conduite(0.3, -0.5)
+    manuel.conduite(1.5, -3.0)         # au-delà des limites
+    manuel.conduite(0.0, 0.0)          # STOP : ordre 0 = freinage
+    assert robot.appels == [('conduire', 0.3, -0.5), ('conduire', 0.7, -2.0), ('conduire', 0.0, 0.0)]
+
+
+def test_manuel_aligner(robot):
+    """« Aligner » : le corps tourne vers la tête, la tête compense, regard fixe."""
+    manuel = Manuel(robot)
+    manuel.entrer()
+    robot.appels.clear()
+    manuel.commande(['aligner'])                     # tête à 30° à gauche, 5° en haut
+    manuel.tic()
+    assert robot.appels[0] == ('viser_tete', 30.0, 5.0)
+    assert robot.appels[1] == ('conduire', 0.0, 1.0)  # rotation bornée à 1 rad/s
+    robot.appels.clear()
+    manuel.conduite(0.5, 0.0)                         # ignoré pendant l'alignement
+    robot.cap = math.radians(20)                      # le corps a tourné de 20°
+    manuel.tic()
+    assert robot.appels[0] == ('viser_tete', 10.0, 5.0)
+    assert robot.appels[1][0] == 'conduire' and 0 < robot.appels[1][2] < 1.0
+    robot.appels.clear()
+    robot.cap = math.radians(29.5)                    # presque aligné
+    manuel.tic()
+    assert robot.appels == [('viser_tete', 0.0, 5.0), ('arreter_roues',)]
+    assert robot.messages[-1] == ('info', 'Corps aligné sur la tête.')
+    robot.appels.clear()
+    manuel.conduite(0.5, 0.0)                         # de nouveau obéi
+    assert robot.appels == [('conduire', 0.5, 0.0)]
+
+
+def test_manuel_aligner_sans_angle_de_tete(robot):
+    """Tête jamais annoncée : refus clair, rien ne bouge."""
+    robot.angles = None
+    manuel = Manuel(robot)
+    manuel.entrer()
+    robot.appels.clear()
+    manuel.commande(['aligner'])
+    manuel.tic()
+    assert robot.appels == []
+    assert robot.messages[-1][0] == 'avertissement'
+
+
+def test_manuel_rendre_la_main(robot):
+    """« Veille » ou autre rôle : sortir freine les roues et oublie l'alignement."""
+    manuel = Manuel(robot)
+    manuel.entrer()
+    manuel.commande(['aligner'])
+    robot.appels.clear()
+    manuel.sortir()
+    manuel.tic()
+    assert robot.appels == [('arreter_roues',)]
+
+
+def test_manuel_stop_annule_l_alignement(robot):
+    """STOP pendant « aligner » : l'alignement s'arrête et les roues freinent."""
+    manuel = Manuel(robot)
+    manuel.entrer()
+    manuel.commande(['aligner'])
+    manuel.tic()
+    robot.appels.clear()
+    manuel.conduite(0.0, 0.0)
+    manuel.tic()
+    assert robot.appels == [('arreter_roues',)]
+    assert robot.messages[-1] == ('info', 'Alignement annulé (STOP).')
+
+
+def test_manuel_alignement_arrete_si_odometrie_muette_ou_trop_long(robot):
+    """Sécurité : odométrie muette, ou corps qui ne tourne pas (roue bloquée)."""
+    manuel = Manuel(robot)
+    manuel.entrer()
+    manuel.commande(['aligner'])
+    robot.cap = None                       # odométrie muette
+    robot.appels.clear()
+    manuel.tic()
+    assert robot.appels == [('arreter_roues',)] and robot.messages[-1][0] == 'erreur'
+    robot.cap = 0.0
+    manuel.commande(['aligner'])
+    for _ in range(200):                   # le corps ne tourne jamais
+        manuel.tic()
+    assert manuel.alignement is None
+    assert 'trop long' in robot.messages[-1][1]

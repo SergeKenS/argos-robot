@@ -22,7 +22,7 @@ for X in "$@"; do
   echo "LiDAR déclaré à x = $X m"
   nohup ros2 run tf2_ros static_transform_publisher --x $X --y 0 --z 0.16 --yaw 3.14159 --frame-id base_link --child-frame-id laser > $J/tf.log 2>&1 &
   # SLAM neuf à chaque essai (l'ancien doit être arrêté, sinon deux SLAM se gênent)
-  nohup ros2 launch slam_toolbox online_async_launch.py slam_params_file:=$ICI/slam_essai.yaml autostart:=true > $J/slam.log 2>&1 &
+  nohup ros2 launch slam_toolbox online_async_launch.py slam_params_file:=$PWD/src/argos_mission/config/slam_robot.yaml autostart:=true > $J/slam.log 2>&1 &
   sleep 6
   python3 $ICI/tour_sur_place.py ${TOURS:-1}
   arreter "slam_toolbo[x]" "static_transform_publishe[r]"

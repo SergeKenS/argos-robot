@@ -88,6 +88,19 @@ python3 tete_corps.py --essai rejoindre --duree 60 --flux --discret
 ```
 Image en direct : http://argos-pi.local:8081
 
+## 8. Lancer le robot complet
+
+Sur le Pi (navigation, page, tête, caméra, cartographie) :
+```
+cd ~/Documents/Projet/argos_ws
+source /opt/ros/jazzy/setup.bash && source ~/pilotes_ws/install/setup.bash && source install/setup.bash
+ros2 launch argos_mission robot.launch.py carte:=maison
+```
+Page : http://192.168.2.78:8080 (l'adresse IP : `argos-pi.local` met 11 s à répondre
+sous Windows). Placer le robot (onglet Service) dans les 5 min, sinon « Redémarrer la
+navigation ». Les essais de `essais/` qui ouvrent la caméra ou la tête (ex. section 7)
+ne tournent pas en même temps.
+
 ## Sources
 
 - [ROS 2 Jazzy, installation Ubuntu](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)
