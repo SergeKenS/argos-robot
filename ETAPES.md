@@ -20,14 +20,18 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
    dans `main` quand l'utilisateur l'a vue.
 2. ✔ **Lancement sans simulation** (2026-12-01) : `robot.launch.py` (pilotes, Nav2
    sans nav2_bringup, répartiteur, page) et `config/nav2_robot.yaml` (réglages du
-   vrai robot par-dessus ceux de la simulation : vitesses 0,3 m/s et 0,6 rad/s,
-   rampe de pont_moteurs, contour 19 cm devant, 8 derrière, 14,5 de large).
+   vrai robot par-dessus ceux de la simulation : repères, portée du LiDAR,
+   rotation 0,6 rad/s, robot de 21 cm de rayon : 19 cm devant l'axe, 8 derrière,
+   14,5 de large).
    Paquets Nav2 sur le Pi : 23, sans RViz ni Gazebo (`essais/raspberry/README.md`).
-   Premier trajet autonome réussi (1 m, carte `maison`), relu par un agent de
-   contrôle. À régler : le contrôleur MPPI ne dépasse pas 0,08 m/s (le lisseur, le
-   gardien et les roues suivent : c'est lui) et prend 47 % d'un cœur (8 Hz au lieu
-   de 10) ; suspects : trajets de moins de 1,4 m (comportement près du but) et la
-   vérification du contour. Essai prévu : 2 trajets de 2,5 m, avec et sans.
+   Validé sur le vrai robot (2026-12-01), par le répartiteur comme en simulation :
+   aller à un point (2,9 m en 9 s, 0,5 m/s), retour à la base (avec demi-tour),
+   patrouille de 55 s arrêtée par « veille ». Nav2 : environ 50 % d'un cœur.
+   Leçon : réutiliser les réglages calibrés en simulation et ne changer que ce que
+   le matériel impose. Une première version qui modifiait le contrôleur MPPI
+   (accélérations, contour) le bridait à 0,08 m/s.
+   Destinations choisies avec la carte, le LiDAR superposé à la carte (77 % des
+   points sur les murs : position juste) et la caméra.
    Autres : placer le robot dans les 5 min (sinon redémarrer la navigation) ; la
    page date la position initiale avec l'heure du navigateur (AMCL : « extrapolation
    into the future ») ; SLAM et rôle Manuel absents de robot.launch.py ;

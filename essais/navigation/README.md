@@ -1,0 +1,57 @@
+# Essai : Nav2 sur le vrai robot (2026-12-01)
+
+But : refaire sur le vrai robot ce qui marchait en simulation (aller à un point,
+retour à la base, patrouille), par le répartiteur et la page.
+
+## Lancer (sur le Pi)
+
+`bash essais/navigation/nav.sh start [carte]` (compile argos_mission, lance
+`robot.launch.py`, journal dans `~/argos_claude/nav/`), `nav.sh stop`.
+Puis placer le robot depuis la page (onglet Service) dans les 5 min.
+
+Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup.bash`) :
+- `regard.py` : LiDAR superposé à la carte (image `/tmp/regard.png`) ; part des
+  points sur les murs de la carte = position juste ou non ; obstacles absents de la carte.
+- `carte_libre.py [marge]` : directions dégagées autour du robot sur la carte.
+- `mission.py "commande" ...` : envoie des commandes au répartiteur (comme la page)
+  et suit la mission seconde par seconde (chaque étage des ordres de vitesse,
+  obstacle devant, gardien anti-collision).
+- `replacer.py sauver|replacer` : garde la position AMCL avant un redémarrage de
+  Nav2 et la redonne après (le robot n'a pas bougé).
+
+## Résultats
+
+| Essai | Résultat |
+|---|---|
+| Position (LiDAR sur la carte) | 77 % des points à moins de 10 cm d'un mur |
+| Aller à `couloir` (2,8 m) | 2,89 m en 9 s, 0,5 m/s, arrivé |
+| Retour à la base (demi-tour) | 2,91 m en 12 s, arrivé |
+| Patrouille couloir et base, 55 s | environ 6 trajets, arrêtée par « veille » |
+| Processeur de Nav2 en route | environ 50 % d'un cœur (12 % du Pi), 58 °C |
+
+## Problèmes rencontrés
+
+1. **Le robot ne dépassait pas 0,08 m/s**, et le contrôleur abandonnait (« Failed
+   to make progress »).
+   - Diagnostic : `mission.py` montre chaque étage ; le contrôleur MPPI sortait
+     déjà 0,08 m/s, le lisseur, le gardien et les roues suivaient.
+   - Cause : la première version de `nav2_robot.yaml` modifiait le contrôleur
+     (accélérations, vérification du contour) au lieu de garder les réglages
+     calibrés en simulation.
+   - Solution : retour aux réglages de la simulation ; seuls changent les repères,
+     la portée du LiDAR, la rotation (0,6 rad/s, limite mesurée du LiDAR), le
+     rayon du robot (21 cm) et l'arrêt du lisseur (0,3 s).
+2. **Démarrage de Nav2 abandonné** si le robot n'est pas placé dans les 5 min :
+   replacer puis « Redémarrer la navigation » (ou `replacer.py`).
+3. **Un fichier de réglages cite `nav2_route` dans un commentaire** : le lancement
+   échouait (substitution « $(...) » faite même dans les commentaires) ;
+   `robot.launch.py` charge les réglages sans substitution.
+4. **Commande perdue** : un script qui publie aussitôt démarré parle avant d'être
+   connecté ; attendre qu'un abonné écoute (`get_subscription_count`).
+
+## Reste à faire
+
+- Avertissements isolés à surveiller : contrôleur à 3 Hz une fois (demi-tour),
+  gardien sans données LiDAR une fois.
+- SLAM Toolbox et rôle Manuel dans `robot.launch.py` ; heure de la position
+  initiale donnée par la page (heure du navigateur, pas du Pi).
