@@ -4,4 +4,5 @@
 points:
   base: {x: 9.13, y: -10.41, theta: 2.08}
   couloir: {x: 7.91, y: -7.93, theta: 0.0}
-patrouille: [couloir, base]
+  salon: {x: 10.37, y: -2.91, theta: 0.0}
+patrouille: [base, salon]
