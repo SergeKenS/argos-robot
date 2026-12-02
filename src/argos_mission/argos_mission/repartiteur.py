@@ -14,7 +14,7 @@ Commandes communes, traitées ici (texte sur /argos/commande) :
   « definir_patrouille <nom> <nom>... » : ordre de patrouille (vide = aucune)
   « carte <nom> »              : charge maps/<nom>.yaml et ses points maps/<nom>_points.yaml
   « redemarrer_navigation »    : relance Nav2 si son démarrage a avorté
-  « actualiser »               : republie état et points (page qui vient de se connecter)
+  « actualiser »               : republie état, points et position (page qui vient de se connecter)
 Toute autre commande va au rôle qui la comprend.
 
 Publié :
@@ -22,6 +22,7 @@ Publié :
                    « CARTOGRAPHIE »
   /argos/points  : points, patrouille, carte actuelle, cartes disponibles (JSON)
   /argos/journal : messages pour l'utilisateur (JSON : niveau, texte)
+  /argos/position : dernière position AMCL, republiée sur « actualiser »
   cmd_vel        : conduite du rôle Manuel (vers pont_moteurs)
   /argos/tete/viser : angles visés par la tête (« aligner » du rôle Manuel)
 Reçu, en plus des commandes : /argos/manuel/corps (conduite de la page),
@@ -101,6 +102,7 @@ class Repartiteur(BasicNavigator):
         self.etat_publie = None
         self.commande_en_attente = None
         self.pose_robot = None         # dernière position estimée par AMCL
+        self.message_pose = None       # le message AMCL entier (republié par « actualiser »)
         self.pose_slam = None          # dernière position estimée par SLAM Toolbox
         self.pose_depart_slam = None   # position au début de la cartographie (→ base)
         self.cap = None                # cap du corps selon l'odométrie (rad)
@@ -125,6 +127,7 @@ class Repartiteur(BasicNavigator):
                                  durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_etat = self.create_publisher(String, '/argos/etat', qos_dernier)
         self.pub_points = self.create_publisher(String, '/argos/points', qos_dernier)
+        self.pub_position = self.create_publisher(PoseWithCovarianceStamped, '/argos/position', 10)
         self.create_subscription(String, '/argos/commande', self.recevoir_commande, 10)
         # AMCL publie sa position avec la même QoS (voir robot_navigator.py).
         self.create_subscription(PoseWithCovarianceStamped, 'amcl_pose',
@@ -153,6 +156,7 @@ class Repartiteur(BasicNavigator):
     def recevoir_pose(self, msg):
         """Mémorise la dernière position du robot (pour « ajouter <nom> »)."""
         self.pose_robot = msg.pose.pose
+        self.message_pose = msg
 
     def recevoir_conduite(self, msg):
         """Conduite de la page : relayée aussitôt (pas d'appel à Nav2, seulement un envoi)."""
@@ -437,11 +441,14 @@ class Repartiteur(BasicNavigator):
         self.signaler('info', f'Carte {nom} chargée : replacer le robot sur la carte.')
 
     def actualiser(self, arguments):
-        """Republie état et points : rosbridge ne transmet pas le dernier message gardé
-        (TRANSIENT_LOCAL) à une page qui se connecte après coup."""
+        """Republie état, points et position : rosbridge ne transmet pas le dernier
+        message gardé (TRANSIENT_LOCAL) à une page qui se connecte après coup, et AMCL
+        ne republie sa position que quand le robot bouge."""
         self.etat_publie = None
         self.publier_etat()
         self.publier_points()
+        if self.message_pose is not None:
+            self.pub_position.publish(self.message_pose)
 
     def redemarrer_navigation(self, arguments):
         """Relance les serveurs de Nav2 si leur démarrage a avorté (voir cycle_de_vie.py)."""

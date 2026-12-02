@@ -386,7 +386,8 @@ def test_manuel_conduite_relayee_seulement_en_manuel(robot):
 
 
 def test_actualiser_republie_etat_et_points(robot):
-    """Une page qui se connecte demande « actualiser » : état et points republiés."""
+    """Une page qui se connecte demande « actualiser » : état et points republiés
+    (et la position, si AMCL en a déjà donné une)."""
     avant_etats, avant_points = len(etats(robot)), len(robot.editeurs['/argos/points'].messages)
     robot.traiter_commande('actualiser')
     assert etats(robot)[avant_etats:] == ['VEILLE']

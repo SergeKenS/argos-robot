@@ -171,11 +171,11 @@ function abonner() {
     robot.journal(`Robot : ${texte}`, niveau);
   });
   // rosbridge ne transmet pas le dernier état gardé par le robot à un nouvel abonné :
-  // on demande au répartiteur de republier état et points (sans ligne au journal).
-  // Deux essais : le premier peut partir avant que le répartiteur soit relié.
+  // on demande au répartiteur de republier état, points et position (sans ligne au journal).
+  // Deux envois : le premier peut partir avant que tous les abonnements soient prêts.
   const actualiser = () => { if (topicCommande) topicCommande.publish({ data: "actualiser" }); };
   setTimeout(actualiser, 500);
-  setTimeout(() => { if (!robot.etat.mode) actualiser(); }, 2500);
+  setTimeout(actualiser, 2000);
   robot.topic("/map", "nav_msgs/msg/OccupancyGrid").subscribe((m) => {
     robot.carte = m;
     robot.emettre("carte");
@@ -184,6 +184,8 @@ function abonner() {
   const typePose = "geometry_msgs/msg/PoseWithCovarianceStamped";
   robot.topic("/amcl_pose", typePose).subscribe(recevoirPoseCarte);
   robot.topic("/pose", typePose).subscribe(recevoirPoseCarte);
+  // Dernière position AMCL, republiée par le répartiteur sur « actualiser » (robot immobile).
+  robot.topic("/argos/position", typePose).subscribe(recevoirPoseCarte);
   // L'odométrie arrive très souvent : limitée à 10 messages/s (throttle_rate en ms).
   robot.topic("/odom", "nav_msgs/msg/Odometry", { throttle_rate: 100 }).subscribe(recevoirOdom);
 }
