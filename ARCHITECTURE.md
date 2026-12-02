@@ -77,7 +77,7 @@ src/
 │   │   │   ├── manuel.py        ★
 │   │   │   └── suivi.py, observation.py     ○
 │   │   └── competences/         ○ (avec le LiDAR)
-│   ├── launch/   argos.launch.py ✔ (simulation), robot.launch.py ★ (vrai robot)
+│   ├── launch/   argos.launch.py ✔ (simulation), robot.launch.py ✔ (vrai robot)
 │   └── test/
 │
 └── argos_web/               l'application (téléphone, tablette, PC)

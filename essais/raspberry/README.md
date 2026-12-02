@@ -85,7 +85,11 @@ sudo apt install ros-jazzy-nav2-simple-commander ros-jazzy-rosbridge-server ros-
 ```
 (3 + 9 + 31 paquets, aucun graphique). `nav2_bt_navigator` est lu par
 `repartiteur.py` au démarrage (arbre de comportement) et servira à la phase 3.
-Le reste de Nav2 (contrôleur, planificateur, AMCL...) : avec la phase 3.
+Reste de Nav2, ajouté le 2026-12-01 pour `robot.launch.py` (23 paquets, aucun
+graphique) :
+```
+sudo apt install ros-jazzy-nav2-amcl ros-jazzy-nav2-controller ros-jazzy-nav2-mppi-controller ros-jazzy-nav2-planner ros-jazzy-nav2-navfn-planner ros-jazzy-nav2-smoother ros-jazzy-nav2-behaviors ros-jazzy-nav2-velocity-smoother ros-jazzy-nav2-collision-monitor ros-jazzy-nav2-lifecycle-manager
+```
 Ajoutés le 2026-12-01 pour la cartographie (`essais/lidar/`) :
 `ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son module RViz, inutilisé) et
 `ros-jazzy-nav2-map-server` (enregistrer la carte). Avant : `sudo apt update`, sinon

@@ -1,0 +1,132 @@
+"""Démarre le VRAI robot ARGOS en une commande (sur le Pi).
+
+  ros2 launch argos_mission robot.launch.py carte:=maison
+
+Contenu (comme argos.launch.py, sans la simulation) :
+  1. Pilotes : roues (pont_moteurs), LiDAR (sllidar_ros2, compilé dans ~/pilotes_ws),
+     position du LiDAR sur le robot, caméra (fermée tant que personne ne regarde)
+  2. Localisation : map_server + AMCL dans le processus de Nav2. Pas d'inclusion de
+     nav2_bringup : ce paquet tire Gazebo et RViz (722 paquets) sur le Pi.
+  3. Navigation : mêmes serveurs que la simulation, mêmes réglages, plus
+     config/nav2_robot.yaml (vitesses, rampe, taille du robot réel)
+  4. Répartiteur (argos_mission) + page web (argos_web)
+Pas encore : SLAM Toolbox (cartographie depuis la page), le rôle Manuel (le banc
+d'essai essais/appli/ ne doit pas tourner en même temps que le répartiteur).
+
+Prérequis : source ~/pilotes_ws/install/setup.bash (pilote du LiDAR).
+"""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import LoadComposableNodes, Node
+from launch_ros.descriptions import ComposableNode, ParameterFile
+
+# Serveurs de navigation : même liste que argos.launch.py (doublon connu, voir
+# ARCHITECTURE.md, « Points faibles »).
+SERVEURS_NAVIGATION = [
+    ('nav2_controller', 'nav2_controller::ControllerServer', 'controller_server'),
+    ('nav2_smoother', 'nav2_smoother::SmootherServer', 'smoother_server'),
+    ('nav2_planner', 'nav2_planner::PlannerServer', 'planner_server'),
+    ('nav2_behaviors', 'behavior_server::BehaviorServer', 'behavior_server'),
+    ('nav2_bt_navigator', 'nav2_bt_navigator::BtNavigator', 'bt_navigator'),
+    ('nav2_velocity_smoother', 'nav2_velocity_smoother::VelocitySmoother',
+     'velocity_smoother'),
+    ('nav2_collision_monitor', 'nav2_collision_monitor::CollisionMonitor',
+     'collision_monitor'),
+]
+
+# LiDAR : nom fixe donné par sa puce USB (numéro de série), voir essais/lidar/README.md.
+PORT_LIDAR = ('/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_'
+              '2426acec1c5ef01189c75c401045c30f-if00-port0')
+
+
+def generate_launch_description():
+    dossier_argos = get_package_share_directory('argos_mission')
+    dossier_base = get_package_share_directory('argos_base')
+
+    # --- Arguments de lancement -------------------------------------------------
+    carte = LaunchConfiguration('carte')
+    dossier_cartes = LaunchConfiguration('dossier_cartes')
+    arguments = [
+        DeclareLaunchArgument('carte', default_value='maison',
+                              description='Nom de la carte (fichier maps/<carte>.yaml)'),
+        DeclareLaunchArgument('dossier_cartes',
+                              default_value=os.path.expanduser('~/Documents/Projet/argos_ws/maps'),
+                              description='Dossier des cartes et des fichiers de points'),
+    ]
+    fichier_carte = PathJoinSubstitution([dossier_cartes, [carte, '.yaml']])
+    fichier_points = PathJoinSubstitution([dossier_cartes, [carte, '_points.yaml']])
+    # Réglages de la simulation, puis ceux du vrai robot par-dessus. Sans
+    # substitution « $(...) » : nav2_params.yaml en cite une dans un commentaire
+    # (paquet nav2_route, absent du Pi), qui ferait échouer le lancement.
+    params = [
+        ParameterFile(os.path.join(dossier_argos, 'config', 'nav2_params.yaml'), allow_substs=False),
+        ParameterFile(os.path.join(dossier_argos, 'config', 'nav2_robot.yaml'), allow_substs=False),
+    ]
+
+    # --- 1. Pilotes -------------------------------------------------------------
+    roues = Node(
+        package='argos_base', executable='pont_moteurs', output='screen',
+        parameters=[os.path.join(dossier_base, 'config', 'base.yaml')])
+    lidar = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(
+            get_package_share_directory('sllidar_ros2'), 'launch', 'sllidar_c1_launch.py')),
+        launch_arguments={'serial_port': PORT_LIDAR}.items())
+    # Position du LiDAR, mesurée le 2026-12-01 et vérifiée par un tour sur place
+    # (essais/lidar/README.md) : 2,3 cm derrière l'axe des roues, 16 cm de haut,
+    # tourné d'un demi-tour (sa flèche, vers l'avant du robot, est à 180° dans ROS).
+    position_lidar = Node(
+        package='tf2_ros', executable='static_transform_publisher', output='screen',
+        arguments=['--x', '-0.023', '--y', '0', '--z', '0.16', '--yaw', '3.14159',
+                   '--frame-id', 'base_link', '--child-frame-id', 'laser'])
+    camera = Node(package='argos_base', executable='camera', output='screen')
+
+    # --- 2 et 3. Nav2 dans un seul processus (« composition ») ------------------
+    conteneur = Node(
+        package='rclcpp_components', executable='component_container_isolated',
+        name='nav2_container', parameters=params + [{'autostart': True}],
+        output='screen')
+    localisation = LoadComposableNodes(target_container='/nav2_container', composable_node_descriptions=[
+        ComposableNode(package='nav2_map_server', plugin='nav2_map_server::MapServer',
+                       name='map_server', parameters=params + [{'yaml_filename': fichier_carte}]),
+        ComposableNode(package='nav2_amcl', plugin='nav2_amcl::AmclNode',
+                       name='amcl', parameters=params),
+        # Même nom que dans nav2_bringup : le répartiteur s'en sert (cycle_de_vie.py).
+        ComposableNode(package='nav2_lifecycle_manager',
+                       plugin='nav2_lifecycle_manager::LifecycleManager',
+                       name='lifecycle_manager_localization',
+                       parameters=[{'autostart': True, 'node_names': ['map_server', 'amcl']}]),
+    ])
+    # Les serveurs qui publient des vitesses passent par le lisseur de vitesse.
+    vers_lisseur = [('cmd_vel', 'cmd_vel_nav')]
+    navigation = LoadComposableNodes(target_container='/nav2_container', composable_node_descriptions=[
+        ComposableNode(
+            package=paquet, plugin=plugin, name=nom, parameters=params,
+            remappings=vers_lisseur if nom in (
+                'controller_server', 'behavior_server', 'velocity_smoother') else [])
+        for paquet, plugin, nom in SERVEURS_NAVIGATION
+    ] + [
+        ComposableNode(
+            package='nav2_lifecycle_manager',
+            plugin='nav2_lifecycle_manager::LifecycleManager',
+            name='lifecycle_manager_navigation',
+            parameters=[{'autostart': True,
+                         'node_names': [nom for _, _, nom in SERVEURS_NAVIGATION]}]),
+    ])
+
+    # --- 4. Répartiteur et page web ---------------------------------------------
+    repartiteur = Node(
+        package='argos_mission', executable='repartiteur', output='screen',
+        parameters=[{'fichier_points': fichier_points}])
+    page_web = IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(
+        get_package_share_directory('argos_web'), 'launch', 'argos_web.launch.py')))
+
+    return LaunchDescription(arguments + [
+        roues, lidar, position_lidar, camera,
+        conteneur, localisation, navigation,
+        repartiteur, page_web,
+    ])

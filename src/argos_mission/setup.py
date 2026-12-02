@@ -10,10 +10,11 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        # Points nommés (lus par aller_a.py) et paramètres Nav2 (lus par argos.launch.py)
+        # Points nommés (lus par aller_a.py) et paramètres Nav2 (lus par argos.launch.py ;
+        # robot.launch.py y ajoute nav2_robot.yaml, réglages du vrai robot)
         ('share/' + package_name + '/config',
-            ['config/points.yaml', 'config/nav2_params.yaml']),
-        ('share/' + package_name + '/launch', ['launch/argos.launch.py']),
+            ['config/points.yaml', 'config/nav2_params.yaml', 'config/nav2_robot.yaml']),
+        ('share/' + package_name + '/launch', ['launch/argos.launch.py', 'launch/robot.launch.py']),
         # Monde Gazebo de la simulation (lu par argos.launch.py)
         ('share/' + package_name + '/worlds', ['worlds/warehouse.sdf']),
     ],
