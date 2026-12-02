@@ -361,6 +361,9 @@ button.stop {
   .sans-lidar { top: 100px; left: 26px; right: auto; }   /* à gauche : la règle haut / bas occupe la droite */
   .jauge { display: none; }
   .inclinaison .grand { font-size: 18px; }
+  /* Image 16:9 presque aussi large que l'écran : la règle haut / bas s'arrête
+     entre les boutons du haut et le joystick Tête (environ 200 px en bas). */
+  .inclinaison { top: 62px; transform: none; height: calc(100% - 262px); }
   .joystick { width: 124px; height: 124px; }
   .joystick .manette { left: 36px; top: 36px; }
   .zone-stop { bottom: 18px; }
@@ -389,7 +392,7 @@ button.stop {
 
   /* Manuel : l'image en haut, en entier ; les commandes en dessous. */
   .vue-camera { height: auto; min-height: 0; display: flex; flex-direction: column; }
-  .vue-camera > .ecran { position: relative; inset: auto; width: 100%; aspect-ratio: 4 / 3; }
+  .vue-camera > .ecran { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; }
   .visee > .coin { width: 18px; height: 18px; }
   .hud.menu, .jauge { display: none !important; }
   .en-direct { top: 12px; left: 14px; font-size: 12px; }
@@ -401,7 +404,7 @@ button.stop {
   .inclinaison { right: 10px; height: 58%; }
   .inclinaison .nom { display: none; }
   .inclinaison .grand { font-size: 16px; }
-  .reticule { width: 80px; height: 80px; }
+  .reticule { width: 56px; height: 56px; }   /* image 16:9 basse : laisse la place au « 0° » de la règle */
 
   .commandes {
     position: static; pointer-events: auto;

@@ -89,6 +89,11 @@ class FluxCamera:
         flux = self
 
         class Requete(BaseHTTPRequestHandler):
+            # Spectateur disparu sans fermer la connexion (Wi-Fi perdu, téléphone en
+            # veille) : l'envoi échoue au bout de 5 s au lieu d'environ 15 min, et la
+            # caméra peut se fermer.
+            timeout = 5
+
             def do_GET(self):
                 # Le chemin peut porter un paramètre (ex. /flux?t=123, contre le cache)
                 if self.path.split('?')[0] == '/flux':
@@ -131,18 +136,30 @@ class FluxCamera:
         """Lit la caméra tant que quelqu'un regarde ; garde une image sur quelques-unes."""
         capture = None
         prochaine = 0.0   # heure du prochain envoi
+        echecs = 0        # ouvertures ratées d'affilée
         try:
             while self.actif:
                 with self.condition:
                     if (self.spectateurs == 0
                             and time.monotonic() - self.heure_depart > DELAI_FERMETURE):
+                        # Caméra libérée AVANT d'annoncer la fin du fil : un spectateur
+                        # qui arrive maintenant lance un nouveau fil qui la trouve libre.
+                        if capture is not None:
+                            capture.release()
+                            capture = None
+                            self.journal('Caméra fermée : plus personne ne regarde.')
                         self.fil = None
                         return
                 if capture is None:
                     capture = self.ouvrir()
                     if capture is None:
-                        time.sleep(1.0)   # caméra absente ou encore occupée : on réessaie
+                        echecs += 1
+                        if echecs == 1:
+                            self.journal(f'Caméra introuvable ou occupée ({self.peripherique}) ; '
+                                         'nouvel essai chaque seconde.', 'avertissement')
+                        time.sleep(1.0)
                         continue
+                    echecs = 0
                 ok, image = capture.read()
                 if not ok:
                     self.journal('Caméra : plus d\'image, réouverture', 'avertissement')
@@ -150,8 +167,10 @@ class FluxCamera:
                     capture = None
                     continue
                 maintenant = time.monotonic()
-                if maintenant < prochaine:
-                    continue   # image en trop : jetée
+                # Image en trop : jetée. Tolérance de 8 ms (une demi-image de la caméra) :
+                # sans elle, l'irrégularité de la caméra fait tomber à environ 13 images/s.
+                if maintenant < prochaine - 0.008:
+                    continue
                 # Cadence moyenne tenue même si la caméra ralentit (pièce sombre)
                 prochaine = max(prochaine + self.intervalle, maintenant - self.intervalle)
                 with self.condition:
@@ -161,6 +180,11 @@ class FluxCamera:
             if capture is not None:
                 capture.release()
                 self.journal('Caméra fermée.')
+            # Sortie sur une erreur imprévue : sans cela, aucun fil ne serait relancé
+            # et l'image ne reviendrait qu'en redémarrant le nœud.
+            with self.condition:
+                if self.fil is threading.current_thread():
+                    self.fil = None
 
     # ----- Spectateurs -----
     def envoyer(self, requete):
@@ -188,8 +212,8 @@ class FluxCamera:
                 requete.wfile.write(b'--image\r\nContent-Type: image/jpeg\r\n'
                                     b'Content-Length: ' + str(len(jpeg)).encode() + b'\r\n\r\n')
                 requete.wfile.write(jpeg + b'\r\n')
-        except (BrokenPipeError, ConnectionResetError):
-            pass  # le spectateur a fermé la page
+        except OSError:
+            pass  # spectateur parti (page fermée, connexion coupée ou muette)
         finally:
             with self.condition:
                 self.spectateurs -= 1
@@ -214,14 +238,19 @@ class Camera(Node):
         super().__init__('camera')
         p = self.declare_parameter
         port = p('port', 8081).value
-        self.flux = FluxCamera(
-            peripherique=p('peripherique', PERIPHERIQUE).value,
-            largeur=p('largeur', 1280).value,
-            hauteur=p('hauteur', 720).value,
-            images_par_seconde=p('images_par_seconde', 15).value,
-            port=port,
-            frequence_secteur=p('frequence_secteur', 60).value,
-            journal=self.journal)
+        try:
+            self.flux = FluxCamera(
+                peripherique=p('peripherique', PERIPHERIQUE).value,
+                largeur=p('largeur', 1280).value,
+                hauteur=p('hauteur', 720).value,
+                images_par_seconde=p('images_par_seconde', 15).value,
+                port=port,
+                frequence_secteur=p('frequence_secteur', 60).value,
+                journal=self.journal)
+        except OSError as erreur:
+            self.journal(f'Port {port} indisponible ({erreur.strerror}) : un autre '
+                         'programme diffuse-t-il déjà la caméra ?', 'erreur')
+            raise SystemExit(1)
         self.journal(f'Flux prêt sur le port {port} (/flux) ; caméra fermée tant '
                      'que personne ne regarde.')
 

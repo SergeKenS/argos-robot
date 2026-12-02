@@ -87,6 +87,12 @@ function initialiser(r) {
     croixTete.touche(e.code, false);
   });
   window.addEventListener("blur", stop);   // fenêtre quittée : tout s'arrête
+  // Onglet caché ou écran éteint : le robot s'arrête (sur téléphone, « blur » ne
+  // vient pas toujours au verrouillage) et on coupe le flux : la caméra se ferme.
+  document.addEventListener("visibilitychange", () => {
+    if (robot.visible !== "manuel") return;
+    if (document.hidden) { stop(); arreterVideo(); } else demarrerVideo();
+  });
 
   majVoile();
 }
@@ -201,11 +207,11 @@ function afficherVitesse({ avance, rotation }) {
 }
 
 // Place le cadre des règles exactement sur l'image affichée. L'image garde ses
-// proportions (4:3 pour 640 x 480) : sur un écran plus large, des bandes noires
-// apparaissent à gauche et à droite, et les règles ne doivent pas y tomber.
+// proportions (16:9 pour 1280 x 720, nœud camera) : sur un écran d'autres proportions,
+// des bandes noires apparaissent, et les règles ne doivent pas y tomber.
 function placerCadre() {
   const vue = $("ecran"), image = $("video"), cadre = $("cadre-image");
-  const proportion = image.naturalWidth > 0 ? image.naturalWidth / image.naturalHeight : 4 / 3;
+  const proportion = image.naturalWidth > 0 ? image.naturalWidth / image.naturalHeight : 16 / 9;
   const l = vue.clientWidth, h = vue.clientHeight;
   const largeur = Math.min(l, h * proportion), hauteur = largeur / proportion;
   cadre.style.width = `${largeur}px`;
@@ -229,7 +235,8 @@ async function nommerTouches(touches, croix) {
 }
 
 // ===== Image de la caméra ========================================================
-// Le flux ne tourne que si le panneau est visible : il coûte du calcul au Pi.
+// Le flux ne tourne que si le panneau est visible et l'onglet affiché : sans
+// spectateur, le nœud camera ferme la caméra (batterie et Wi-Fi économisés).
 function demarrerVideo() {
   const image = $("video");
   clearTimeout(relanceVideo);
@@ -268,6 +275,8 @@ function arreterVideo() {
   image.classList.remove("visible");
   $("message-video").hidden = false;
   $("message-video").textContent = "IMAGE DE LA CAMÉRA";
+  $("en-direct").textContent = "SANS IMAGE";   // pas « EN DIRECT » avant la prochaine image
+  $("en-direct").classList.add("coupe");
 }
 
 export default {
@@ -275,6 +284,6 @@ export default {
   titre: "Manuel",
   modes: ["MANUEL"],
   initialiser,
-  montrer() { demarrerVideo(); majVoile(); },
+  montrer() { if (!document.hidden) demarrerVideo(); majVoile(); },   // onglet caché : pas de flux
   cacher() { stop(); arreterVideo(); },
 };

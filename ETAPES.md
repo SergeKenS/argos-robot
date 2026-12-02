@@ -41,8 +41,14 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
    - ✔ Nœud `camera` (`argos_base`, 2026-12-01) : JPEG de la caméra tel quel,
      1280 x 720, 15 images/s, caméra ouverte seulement quand quelqu'un regarde,
      anti-scintillement 60 Hz. Vérifié sur le Pi : 0 % au repos, 0,6 % avec un
-     spectateur. Reste : le banc ne l'utilise pas encore (il ouvre la caméra lui-même),
-     la page doit passer au format 16:9.
+     spectateur. Relu par un agent de contrôle : spectateur muet détecté en 5 s,
+     caméra libérée avant la fin du fil, cadence tenue (tolérance 8 ms).
+   - ✔ Banc sans caméra (il utilise le nœud) ; page en 16:9 sur PC, téléphone couché
+     et debout ; onglet caché ou écran verrouillé : le robot s'arrête et le flux
+     se coupe. Pour plus tard (relecture) : couper aussi le flux sous le voile
+     (hors MANUEL), se désabonner de /odom et /map onglet caché, image réduite
+     pour le téléphone ; le vrai rôle Manuel ne doit rien calculer en VEILLE (le
+     banc y prend encore 5 % d'un cœur).
    - À savoir : sous Windows, `argos-pi.local` met 11 s à répondre ; ouvrir la page
      par l'adresse IP (http://192.168.2.78:8080). Pour la phase 3 : aligner le
      lisseur de vitesse de Nav2 (2,5 m/s², réglage TurtleBot) sur la rampe du robot.

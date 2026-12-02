@@ -12,6 +12,7 @@ start)
   nohup ros2 launch argos_web argos_web.launch.py > $J/web.log 2>&1 &
   nohup ros2 run argos_base pont_moteurs --ros-args --params-file install/argos_base/share/argos_base/config/base.yaml > $J/pont.log 2>&1 &
   nohup ros2 launch sllidar_ros2 sllidar_c1_launch.py serial_port:=/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_2426acec1c5ef01189c75c401045c30f-if00-port0 > $J/lidar.log 2>&1 &
+  nohup ros2 run argos_base camera > $J/camera.log 2>&1 &   # rien tant que personne ne regarde
   # LiDAR : flèche vers l'avant = 180° dans ROS, d'où le demi-tour.
   # Position mesurée le 2026-12-01 : centre du LiDAR 2,3 cm derrière l'axe des roues
   # motrices, centré, bas de la partie tournante à 15 cm du sol (faisceau vers 16 cm,
@@ -29,16 +30,16 @@ sauver)
   ;;
 stop)
   # Arrêt par motif « [x] » : le motif ne se reconnaît pas lui-même
-  for m in "slam_toolbo[x]" "banc_manue[l]" "static_transform_publishe[r]" "sllidar_nod[e]" "lib/argos_base/pont_moteur[s]" "rosbridge_websocke[t]" "http.server 808[0]" "ros2 launc[h]"; do
+  for m in "slam_toolbo[x]" "banc_manue[l]" "static_transform_publishe[r]" "sllidar_nod[e]" "lib/argos_base/pont_moteur[s]" "lib/argos_base/camer[a]" "rosbridge_websocke[t]" "http.server 808[0]" "ros2 launc[h]"; do
     pids=$(pgrep -f "$m"); [ -n "$pids" ] && kill $pids
   done
   sleep 3
-  for m in "slam_toolbo[x]" "banc_manue[l]" "sllidar_nod[e]" "lib/argos_base/pont_moteur[s]" "rosbridge_websocke[t]" "http.server 808[0]"; do
+  for m in "slam_toolbo[x]" "banc_manue[l]" "sllidar_nod[e]" "lib/argos_base/pont_moteur[s]" "lib/argos_base/camer[a]" "rosbridge_websocke[t]" "http.server 808[0]"; do
     pids=$(pgrep -f "$m"); [ -n "$pids" ] && kill -9 $pids
   done
   ;;
 esac
 # État : numéro du processus, vide s'il ne tourne pas
-for m in slam_toolbo banc_manue static_transform_publishe sllidar_nod pont_moteur rosbridge_websocke "http.server 808"; do
+for m in slam_toolbo banc_manue static_transform_publishe sllidar_nod pont_moteur lib/argos_base/camer rosbridge_websocke "http.server 808"; do
   printf '%-28s %s\n' "$m" "$(pgrep -f "${m}[^ ]*" | grep -v $$ | head -1)"
 done

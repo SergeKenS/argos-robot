@@ -1,20 +1,20 @@
 """Banc d'essai PROVISOIRE du mode Manuel. Référence pour écrire le vrai rôle Manuel,
-le nœud tourelle et le nœud caméra (voir README.md de ce dossier), puis à supprimer.
+et le nœud tourelle (voir README.md de ce dossier), puis à supprimer.
 
-Joue à la place du futur rôle Manuel, du nœud tourelle et du nœud caméra, pour
-essayer la page avant de les écrire. Remplace le répartiteur pendant l'essai.
+Joue à la place du futur rôle Manuel et du nœud tourelle, pour essayer la page
+avant de les écrire. Remplace le répartiteur pendant l'essai.
   - /argos/commande : manuel, veille, recentrer, aligner
   - /argos/etat      : VEILLE ou MANUEL
   - /argos/manuel/corps (Twist)   -> cmd_vel (pont_moteurs), seulement en MANUEL
   - /argos/manuel/tete  (Vector3) -> vitesses de la tête (°/s), intégrées en angles
   - /argos/tete/angles  (Vector3) <- angles annoncés par l'ESP32, par rapport au centre
-  - image en direct : http://<robot>:8081/flux
+  - image en direct : nœud camera à lancer à côté (ros2 run argos_base camera),
+    http://<robot>:8081/flux
 """
 import json
 import math
 import os
 import sys
-import threading
 import time
 
 import rclpy
@@ -25,8 +25,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
 sys.path.insert(0, '/home/serge/Documents/Projet/argos_ws/essais/tourelle')
-from flux_video import FluxVideo  # noqa: E402
-from suivi_fluide import CENTRE_BAS, CENTRE_HAUT, Camera, Tourelle, limiter  # noqa: E402
+from suivi_fluide import CENTRE_BAS, CENTRE_HAUT, Tourelle, limiter  # noqa: E402
 
 AVANCE_MAX = 0.70                      # m/s (la rampe est dans pont_moteurs)
 # rad/s ; essai de cartographie : ROTATION_MAX=0.5 python3 banc_manuel.py
@@ -60,9 +59,6 @@ class Banc(Node):
 
         self.tourelle = Tourelle()
         self.tourelle.viser(*self.cible)
-        self.camera = Camera(0)
-        self.flux = FluxVideo(8081)
-        threading.Thread(target=self.diffuser, daemon=True).start()
 
         self.derniere = time.perf_counter()
         self.create_timer(0.02, self.boucle)        # 50 Hz
@@ -158,17 +154,8 @@ class Banc(Node):
         self.get_logger().info(texte)
         self.pub_journal.publish(String(data=json.dumps({'niveau': niveau, 'texte': texte})))
 
-    def diffuser(self):
-        numero = 0
-        while rclpy.ok():
-            numero, _, image = self.camera.suivante(numero)
-            if image is not None:
-                self.flux.publier(image)
-
     def fermer(self):
         self.stop()
-        self.flux.fermer()
-        self.camera.fermer()
         self.tourelle.fermer()
 
 

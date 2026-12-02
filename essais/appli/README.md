@@ -9,13 +9,14 @@ le vrai rôle Manuel côté robot.
 cd ~/Documents/Projet/argos_ws && source install/setup.bash
 ros2 launch argos_web argos_web.launch.py &
 ros2 run argos_base pont_moteurs --ros-args --params-file install/argos_base/share/argos_base/config/base.yaml &
+ros2 run argos_base camera &
 python3 essais/appli/banc_manuel.py
 ```
 Page : http://192.168.2.78:8080/#manuel (l'adresse IP plutôt que `argos-pi.local`,
 voir problème 4). Le répartiteur ne doit pas tourner en même temps.
 
-`banc_manuel.py` est **provisoire** : il joue le futur rôle Manuel, le nœud tourelle
-et le nœud caméra. Il sert de référence pour les écrire, puis sera supprimé.
+`banc_manuel.py` est **provisoire** : il joue le futur rôle Manuel et le nœud
+tourelle. L'image vient du nœud `camera` (depuis le 2026-12-01). Il sert de référence pour les écrire, puis sera supprimé.
 
 ## Résultats
 
