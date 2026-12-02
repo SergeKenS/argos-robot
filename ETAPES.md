@@ -1,14 +1,14 @@
 # Feuille de route
 
-Mise à jour le 2026-12-01. Principe : un composant, un essai, une mesure. Peu de
+Mise à jour le 2026-12-02. Principe : un composant, un essai, une mesure. Peu de
 fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE.md`.
 
 | Phase | Contenu | État |
 |---|---|---|
 | 0. Simulation | Étapes 1 à 6 plus bas : clavier, SLAM, Nav2, points, répartiteur, page web | Fait |
-| 1. Base logicielle | Répartiteur en rôles (ex-fonctionnalités), tests automatiques, application web, rôle Manuel | Validé en simulation (2026-11-13) ; application faite (2026-11-20) ; reste 2, 3 et 4 |
+| 1. Base logicielle | Répartiteur en rôles (ex-fonctionnalités), tests automatiques, application web, rôle Manuel | Validé en simulation (2026-11-13) ; application (2026-11-20) ; lancement réel et rôle Manuel ✔ (2026-12-02) ; reste 3 (protéger la page) |
 | 2. Essais par composant | Tourelle, Pi 5, LiDAR, moteurs, alimentation | Tourelle, Pi, moteurs ✔ ; LiDAR seul ✔ (2026-11-28) ; robot monté, première carte réelle ✔ (2026-12-01, `maps/maison.yaml`) |
-| 3. Robot réel | Assemblage, pilotes, refaire les étapes 1 à 6 sur le vrai robot | À venir |
+| 3. Robot réel | Assemblage, pilotes, refaire les étapes 1 à 6 sur le vrai robot | Intégré et vérifié de bout en bout (2026-12-02) : aller, retour, patrouille, Manuel, tête en route, cartographie depuis le répartiteur ; reste : essais longs, autonomie de la batterie |
 | 4. Tête | Tourelle sur le robot, nœud « regard », rôle Suivi | À venir |
 | 5. Supervision | Claude comme superviseur, rôle Observation | À venir |
 
@@ -32,23 +32,35 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
    (accélérations, contour) le bridait à 0,08 m/s.
    Destinations choisies avec la carte, le LiDAR superposé à la carte (77 % des
    points sur les murs : position juste) et la caméra.
-   Autres : placer le robot dans les 5 min (sinon redémarrer la navigation) ; la
-   page date la position initiale avec l'heure du navigateur (AMCL : « extrapolation
-   into the future ») ; SLAM et rôle Manuel absents de robot.launch.py ;
-   smoother_server inutilisé (à retirer aussi de cycle_de_vie.py).
+   ✔ Intégration complète (2026-12-02) : `robot.launch.py` lance aussi la tête
+   (nœud `tourelle`, relancé si l'ESP32 est débranché) et SLAM Toolbox à l'arrêt
+   (`config/slam_robot.yaml`) ; cartographie depuis le répartiteur vérifiée (tour
+   sur place, carte enregistrée et chargée, robot placé dessus, carte d'essai
+   supprimée). Page rechargée : la commande « actualiser » republie état, points,
+   position et carte (rosbridge ne transmet pas le dernier message gardé quand il
+   s'est abonné avant l'éditeur). Essais : `essais/navigation/README.md`.
+   Reste : placer le robot dans les 5 min (sinon redémarrer la navigation) ;
+   smoother_server inutilisé (à retirer aussi de cycle_de_vie.py) ; écarts de style
+   anciens (aller_a.py, cycle_de_vie.py, argos.launch.py) dans test_flake8.
 3. **Protéger la page** (mot de passe, rosbridge limité au réseau local) : avant
    tout usage hors de la maison, et avant d'ouvrir un accès au superviseur.
-4. **Rôle Manuel** (conduire le corps et la tête depuis la page, sans LiDAR).
+4. ✔ **Rôle Manuel** (conduire le corps et la tête depuis la page), 2026-12-02.
    - ✔ Application (2026-11-20) : `src/argos_web/web/` découpée (thème, onglets par
      rôle, menu, panneau Manuel pour PC, téléphone couché et debout). Validée par
      l'utilisateur sur son téléphone, avec un banc d'essai provisoire
      (`essais/appli/`, résultats et problèmes résolus dans son README).
    - ✔ `pont_moteurs` : vitesse maximale 0,70 m/s, rampe d'accélération (0,4 m/s²),
      roue libre quand les ordres cessent, freinage sur ordre 0 ou sens opposé.
-   - Reste, dans l'ordre (arborescence dans `ARCHITECTURE.md`) : les organes dans le
-     répartiteur ; `roles/manuel.py` et ses tests (un test par bouton) ; le nœud
-     `tourelle` ;
-     `robot.launch.py`. Le banc d'essai sert de référence, puis il est supprimé.
+   - ✔ `roles/manuel.py` et ses tests (un test par bouton : prendre les commandes,
+     conduite et STOP, aligner, STOP pendant aligner, odométrie muette, rendre la
+     main) ; nœud `tourelle` : la tête est un organe commandable dans tous les modes
+     (`/argos/tete/vitesse`, `/argos/tete/viser`), 0,3 % d'un cœur au repos (banc :
+     5 %). Sur le robot : roue libre 0,72 s, STOP 0,40 s, aligner 30° en 1 s, tête
+     tournée pendant que Nav2 conduit. Banc d'essai retiré. Relu par des agents de
+     contrôle (sécurité d'aligner, minuteries, ESP32 débranché).
+   - ✔ Page (agent, 2026-12-02) : bloc Caméra dans Service (image et tête, jamais les
+     roues, fermé par défaut), image de Manuel seulement en mode MANUEL, textes
+     plus clairs. Arbitre des organes (`organes.py`) : quand Suivi prendra la tête.
    - ✔ Caméra mesurée (2026-12-01, `essais/tourelle/README.md`, « Diffusion de
      l'image ») : le banc prend 11 % d'un cœur même sans spectateur ; le JPEG de la
      caméra transmis tel quel en 1280 x 720 à 15 images/s n'en prend que 0,6 %
@@ -60,10 +72,8 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
      caméra libérée avant la fin du fil, cadence tenue (tolérance 8 ms).
    - ✔ Banc sans caméra (il utilise le nœud) ; page en 16:9 sur PC, téléphone couché
      et debout ; onglet caché ou écran verrouillé : le robot s'arrête et le flux
-     se coupe. Pour plus tard (relecture) : couper aussi le flux sous le voile
-     (hors MANUEL), se désabonner de /odom et /map onglet caché, image réduite
-     pour le téléphone ; le vrai rôle Manuel ne doit rien calculer en VEILLE (le
-     banc y prend encore 5 % d'un cœur).
+     se coupe. Pour plus tard (relecture) : se désabonner de /odom et /map onglet
+     caché, image réduite pour le téléphone.
    - À savoir : sous Windows, `argos-pi.local` met 11 s à répondre ; ouvrir la page
      par l'adresse IP (http://192.168.2.78:8080). Pour la phase 3 : aligner le
      lisseur de vitesse de Nav2 (2,5 m/s², réglage TurtleBot) sur la rampe du robot.

@@ -30,6 +30,18 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 | Processeur de Nav2 en route | environ 50 % d'un cœur (12 % du Pi), 58 °C |
 | Après relecture (lisseur 0,5 s, rotation 0,5) | base, couloir, base : 3 trajets réussis, aucun avertissement ; LiDAR sur la carte à 86 % |
 
+## Intégration complète (2026-12-02)
+
+`robot.launch.py` avec la tête et SLAM ; essais par les messages de la page :
+
+| Essai | Résultat |
+|---|---|
+| Tête pendant que Nav2 conduit (aller et retour) | tête à +30°, -30°, 0° en route, trajets réussis à 0,4-0,56 m/s |
+| Rôle Manuel | roue libre 0,72 s (11 cm), STOP 0,40 s (6 cm), aligner 30° : corps +33° en 1 s, tête recentrée ; STOP pendant aligner : arrêt après 2° |
+| Cartographie (répartiteur) | démarrage 0,7 s, tour sur place, carte enregistrée en 4 s, chargée, robot placé ; retour sur `maison` |
+| Page rechargée | état, carte, points, position du robot et caméra affichés aussitôt |
+| Tests automatiques | 62 (argos_base 14, argos_mission 48) |
+
 ## Problèmes rencontrés
 
 1. **Le robot ne dépassait pas 0,08 m/s**, et le contrôleur abandonnait (« Failed
