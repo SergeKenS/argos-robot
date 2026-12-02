@@ -64,8 +64,8 @@ def generate_launch_description():
     # substitution « $(...) » : nav2_params.yaml en cite une dans un commentaire
     # (paquet nav2_route, absent du Pi), qui ferait échouer le lancement.
     params = [
-        ParameterFile(os.path.join(dossier_argos, 'config', 'nav2_params.yaml'), allow_substs=False),
-        ParameterFile(os.path.join(dossier_argos, 'config', 'nav2_robot.yaml'), allow_substs=False),
+        ParameterFile(os.path.join(dossier_argos, 'config', nom), allow_substs=False)
+        for nom in ('nav2_params.yaml', 'nav2_robot.yaml')
     ]
 
     # --- 1. Pilotes -------------------------------------------------------------
@@ -94,7 +94,7 @@ def generate_launch_description():
         package='rclcpp_components', executable='component_container_isolated',
         name='nav2_container', parameters=params + [{'autostart': True}],
         output='screen')
-    localisation = LoadComposableNodes(target_container='/nav2_container', composable_node_descriptions=[
+    noeuds_localisation = [
         ComposableNode(package='nav2_map_server', plugin='nav2_map_server::MapServer',
                        name='map_server', parameters=params + [{'yaml_filename': fichier_carte}]),
         ComposableNode(package='nav2_amcl', plugin='nav2_amcl::AmclNode',
@@ -104,7 +104,9 @@ def generate_launch_description():
                        plugin='nav2_lifecycle_manager::LifecycleManager',
                        name='lifecycle_manager_localization',
                        parameters=[{'autostart': True, 'node_names': ['map_server', 'amcl']}]),
-    ])
+    ]
+    localisation = LoadComposableNodes(target_container='/nav2_container',
+                                       composable_node_descriptions=noeuds_localisation)
     # SLAM Toolbox (cartographie) : lancé « à l'arrêt » (autostart false). Le
     # répartiteur le démarre seulement quand on crée une carte (cycle_de_vie.py).
     slam = IncludeLaunchDescription(
@@ -118,7 +120,7 @@ def generate_launch_description():
 
     # Les serveurs qui publient des vitesses passent par le lisseur de vitesse.
     vers_lisseur = [('cmd_vel', 'cmd_vel_nav')]
-    navigation = LoadComposableNodes(target_container='/nav2_container', composable_node_descriptions=[
+    noeuds_navigation = [
         ComposableNode(
             package=paquet, plugin=plugin, name=nom, parameters=params,
             remappings=vers_lisseur if nom in (
@@ -131,7 +133,9 @@ def generate_launch_description():
             name='lifecycle_manager_navigation',
             parameters=[{'autostart': True,
                          'node_names': [nom for _, _, nom in SERVEURS_NAVIGATION]}]),
-    ])
+    ]
+    navigation = LoadComposableNodes(target_container='/nav2_container',
+                                     composable_node_descriptions=noeuds_navigation)
 
     # --- 4. Répartiteur et page web ---------------------------------------------
     repartiteur = Node(

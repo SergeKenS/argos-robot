@@ -171,15 +171,19 @@ function abonner() {
     robot.journal(`Robot : ${texte}`, niveau);
   });
   // rosbridge ne transmet pas le dernier état gardé par le robot à un nouvel abonné :
-  // on demande au répartiteur de republier état, points et position (sans ligne au journal).
+  // on demande au répartiteur de republier état, points, position et carte (sans
+  // ligne au journal).
   // Deux envois : le premier peut partir avant que tous les abonnements soient prêts.
   const actualiser = () => { if (topicCommande) topicCommande.publish({ data: "actualiser" }); };
   setTimeout(actualiser, 500);
   setTimeout(actualiser, 2000);
-  robot.topic("/map", "nav_msgs/msg/OccupancyGrid").subscribe((m) => {
+  const recevoirCarte = (m) => {
     robot.carte = m;
     robot.emettre("carte");
-  });
+  };
+  robot.topic("/map", "nav_msgs/msg/OccupancyGrid").subscribe(recevoirCarte);
+  // Même carte, republiée par le répartiteur sur « actualiser » (voir plus haut).
+  robot.topic("/argos/carte", "nav_msgs/msg/OccupancyGrid").subscribe(recevoirCarte);
   // Position : AMCL en navigation, SLAM Toolbox pendant la cartographie (même format).
   const typePose = "geometry_msgs/msg/PoseWithCovarianceStamped";
   robot.topic("/amcl_pose", typePose).subscribe(recevoirPoseCarte);

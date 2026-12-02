@@ -337,7 +337,8 @@ def test_manuel_conduite_bornee_et_stop(robot):
     manuel.conduite(0.3, -0.5)
     manuel.conduite(1.5, -3.0)         # au-delà des limites
     manuel.conduite(0.0, 0.0)          # STOP : ordre 0 = freinage
-    assert robot.appels == [('conduire', 0.3, -0.5), ('conduire', 0.7, -2.0), ('conduire', 0.0, 0.0)]
+    assert robot.appels == [('conduire', 0.3, -0.5), ('conduire', 0.7, -2.0),
+                            ('conduire', 0.0, 0.0)]
 
 
 def test_manuel_aligner(robot):

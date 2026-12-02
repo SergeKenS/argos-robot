@@ -150,7 +150,7 @@ def robot(tmp_path, monkeypatch):
                                          PoseWithCovarianceStamped=Objet,
                                          Twist=Objet, Vector3=Objet),
         'nav_msgs': faux_module('nav_msgs'),
-        'nav_msgs.msg': faux_module('nav_msgs.msg', Odometry=Objet),
+        'nav_msgs.msg': faux_module('nav_msgs.msg', Odometry=Objet, OccupancyGrid=Objet),
         'nav2_simple_commander': faux_module('nav2_simple_commander'),
         'nav2_simple_commander.robot_navigator': faux_module(
             'nav2_simple_commander.robot_navigator', BasicNavigator=FauxNavigateur,
@@ -386,8 +386,7 @@ def test_manuel_conduite_relayee_seulement_en_manuel(robot):
 
 
 def test_actualiser_republie_etat_et_points(robot):
-    """Une page qui se connecte demande « actualiser » : état et points republiés
-    (et la position, si AMCL en a déjà donné une)."""
+    """Une page qui se connecte demande « actualiser » : état et points republiés."""
     avant_etats, avant_points = len(etats(robot)), len(robot.editeurs['/argos/points'].messages)
     robot.traiter_commande('actualiser')
     assert etats(robot)[avant_etats:] == ['VEILLE']
