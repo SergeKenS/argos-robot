@@ -16,12 +16,13 @@ setup(
     zip_safe=True,
     maintainer='serge',
     maintainer_email='serge@todo.todo',
-    description='Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01)',
+    description='Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01), caméra de la tête',
     license='MIT',
     extras_require={'test': ['pytest']},
     entry_points={
         'console_scripts': [
             'pont_moteurs = argos_base.pont_moteurs:main',
+            'camera = argos_base.camera:main',
         ],
     },
 )

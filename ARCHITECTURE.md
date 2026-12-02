@@ -63,7 +63,7 @@ src/
 │   │   ├── cinematique.py       ✔ calculs, sans ROS
 │   │   ├── tourelle.py          ★ nœud : tête
 │   │   ├── liaison_tourelle.py  ★ protocole de l'ESP32, sans ROS
-│   │   └── camera.py            ★ nœud : image diffusée à la page
+│   │   └── camera.py            ✔ nœud : image diffusée à la page
 │   ├── config/   base.yaml ✔, tourelle.yaml ★
 │   └── test/     tests sans ROS
 │

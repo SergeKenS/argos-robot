@@ -138,7 +138,8 @@ environ 0,55 % d'un cœur. Le coût suit donc le nombre d'images (10/s : 0,8 Mo/
 30/s : 2,5 Mo/s et environ 17 % pour la vision). Lire les 60 images de la caméra
 et jeter les autres ne coûte presque rien.
 
-Retenu pour le nœud `camera` (pas encore écrit) :
+Retenu pour le nœud `camera` (`src/argos_base/argos_base/camera.py`, écrit et vérifié le
+2026-12-01 : 0 % au repos, 0,6 % avec un spectateur) :
 - JPEG de la caméra tel quel, 1280 x 720 (16:9), **15 images/s** (10 si le Wi-Fi peine) ;
 - caméra ouverte **seulement quand quelqu'un regarde** ou qu'un rôle en a besoin ;
 - vision sur une copie réduite (640 x 360), au rythme du rôle : 15 pour chercher,

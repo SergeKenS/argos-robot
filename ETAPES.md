@@ -31,13 +31,18 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
    - ✔ `pont_moteurs` : vitesse maximale 0,70 m/s, rampe d'accélération (0,4 m/s²),
      roue libre quand les ordres cessent, freinage sur ordre 0 ou sens opposé.
    - Reste, dans l'ordre (arborescence dans `ARCHITECTURE.md`) : les organes dans le
-     répartiteur ; `roles/manuel.py` et ses tests (un test par bouton) ; les nœuds
-     `tourelle` et `camera` (la caméra ne filme que si quelqu'un regarde) ;
+     répartiteur ; `roles/manuel.py` et ses tests (un test par bouton) ; le nœud
+     `tourelle` ;
      `robot.launch.py`. Le banc d'essai sert de référence, puis il est supprimé.
    - ✔ Caméra mesurée (2026-12-01, `essais/tourelle/README.md`, « Diffusion de
      l'image ») : le banc prend 11 % d'un cœur même sans spectateur ; le JPEG de la
      caméra transmis tel quel en 1280 x 720 à 15 images/s n'en prend que 0,6 %
-     (Wi-Fi : 1,2 Mo/s). Le nœud `camera` appliquera ces réglages (pas encore fait).
+     (Wi-Fi : 1,2 Mo/s).
+   - ✔ Nœud `camera` (`argos_base`, 2026-12-01) : JPEG de la caméra tel quel,
+     1280 x 720, 15 images/s, caméra ouverte seulement quand quelqu'un regarde,
+     anti-scintillement 60 Hz. Vérifié sur le Pi : 0 % au repos, 0,6 % avec un
+     spectateur. Reste : le banc ne l'utilise pas encore (il ouvre la caméra lui-même),
+     la page doit passer au format 16:9.
    - À savoir : sous Windows, `argos-pi.local` met 11 s à répondre ; ouvrir la page
      par l'adresse IP (http://192.168.2.78:8080). Pour la phase 3 : aligner le
      lisseur de vitesse de Nav2 (2,5 m/s², réglage TurtleBot) sur la rampe du robot.
