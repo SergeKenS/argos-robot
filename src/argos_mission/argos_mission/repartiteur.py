@@ -14,9 +14,13 @@ Commandes communes, traitées ici (texte sur /argos/commande) :
   « definir_patrouille <nom> <nom>... » : ordre de patrouille (vide = aucune)
   « carte <nom> »              : charge maps/<nom>.yaml et ses points maps/<nom>_points.yaml
   « redemarrer_navigation »    : relance Nav2 si son démarrage a avorté
+  « placer <x> <y> <theta> »   : indique à la navigation où est le robot (m, m, rad)
   « actualiser »               : republie état, points, position et carte
                                  (page qui vient de se connecter)
 Toute autre commande va au rôle qui la comprend.
+Une commande peut porter un identifiant : le répartiteur répond alors sur
+/argos/reponse (format : protocole.py). Les commandes attendent dans une file et
+sont toutes traitées, dans l'ordre ; une commande trop ancienne est refusée.
 
 Publié :
   /argos/etat    : « VEILLE », « APPEL alpha », « PATROUILLE beta », « ECHEC alpha »,
@@ -25,10 +29,14 @@ Publié :
   /argos/journal : messages pour l'utilisateur (JSON : niveau, texte)
   /argos/position : dernière position AMCL, republiée sur « actualiser »
   /argos/carte    : dernière carte (/map), republiée sur « actualiser »
+  /argos/reponse : réponses aux commandes qui portent un identifiant (JSON)
+  /argos/sante   : santé du robot (JSON), une fois par seconde, seulement si
+                   quelqu'un écoute (la page)
   cmd_vel        : conduite du rôle Manuel (vers pont_moteurs)
   /argos/tete/viser : angles visés par la tête (« aligner » du rôle Manuel)
 Reçu, en plus des commandes : /argos/manuel/corps (conduite de la page),
-  odom (cap du corps), /argos/tete/angles (angles de la tête).
+  odom (cap du corps), /argos/tete/angles (angles de la tête),
+  /argos/tete/etat (« ok » ou « muette », nœud tourelle).
 
 Usage :
   ros2 run argos_mission repartiteur --ros-args -p fichier_points:=<chemin du YAML>
@@ -38,18 +46,24 @@ import math
 import os
 import sys
 import time
+import traceback
+from collections import deque
 
 import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist, Vector3
+from lifecycle_msgs.msg import State
+from lifecycle_msgs.srv import GetState
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
+from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 
 from argos_mission import cycle_de_vie
+from argos_mission import protocole
 from argos_mission.cartes import Cartes, ORIGINE
 from argos_mission.roles.cartographie import Cartographie
 from argos_mission.roles.manuel import Manuel
@@ -61,6 +75,29 @@ ROLES = [Service, Cartographie, Manuel]
 # Le rôle actif est appelé au plus tant de fois par seconde (tic) : l'ESP32 de la
 # tête n'accepte qu'environ 25 ordres par seconde.
 PERIODE_TIC = 0.1
+
+# Surveillance (s) : santé publiée à chaque fois (si quelqu'un écoute), état de la
+# navigation demandé toutes les PERIODE_NAVIGATION s. Une minuterie, pas la boucle
+# principale : elle tourne aussi pendant que la boucle attend Nav2.
+PERIODE_SANTE = 1.0
+PERIODE_NAVIGATION = 5.0
+# Sans nouvelle de la tête depuis ce temps (s), elle est « absente » (le nœud
+# tourelle publie son état au moins toutes les 5 s).
+TETE_ABSENTE = 12.0
+# Sans scan depuis ce temps (s), le LiDAR est déclaré muet (il tourne à 10 Hz).
+LIDAR_MUET = 1.0
+
+# Attentes d'un autre nœud (s). Pendant ces attentes, ROS tourne : les commandes
+# reçues obtiennent leur « reçu » et la santé continue d'être publiée.
+DELAI_NAVIGATION = 5.0     # serveur NavigateToPose
+DELAI_CARTE = 10.0         # map_server (changer de carte)
+DELAI_COSTMAPS = 5.0       # services d'effacement des cartes de coûts
+DELAI_PLACEMENT = 5.0      # AMCL confirme la position donnée par « placer »
+
+# Incertitude d'un placement à la main : mêmes valeurs que RViz (2D Pose Estimate).
+# 0,25 m² en x et y, ~0,07 rad² en angle. Avec une incertitude nulle, AMCL
+# mettrait toutes ses hypothèses au point cliqué et ne corrigerait plus l'erreur du doigt.
+COVARIANCE_PLACEMENT = {0: 0.25, 7: 0.25, 35: 0.06853891945200942}
 
 # Arbre de comportement fourni par Nav2 : il ne recalcule le chemin que si le
 # chemin actuel devient bloqué. Évite que le robot hésite entre deux chemins
@@ -102,7 +139,23 @@ class Repartiteur(BasicNavigator):
         self.active = None             # rôle actif (None = VEILLE)
         self.trajet_en_cours = False   # Nav2 conduit le robot vers un point
         self.etat_publie = None
-        self.commande_en_attente = None
+        # Commandes reçues, pas encore traitées : (identifiant, texte, heure de réception).
+        self.file = deque()
+        # Pendant le traitement d'une commande : les niveaux des messages signalés
+        # (ils donnent le statut de la réponse). None le reste du temps.
+        self.niveaux_commande = None
+        self.textes_commande = []
+        self.commande_en_cours = None  # (texte, heure de début) pendant un traitement
+        self.identifiant_courant = None
+        self.reponse_reportee = False  # la commande en cours répondra plus tard (placer)
+        self.attente_placement = None  # (identifiant, x, y, heure) : « placer » attend AMCL
+        # Une position AMCL reçue depuis le dernier chargement de carte (ou placement).
+        self.place = False
+        self.etat_tete = None          # « ok » ou « muette » (nœud tourelle)
+        self.heure_etat_tete = None
+        self.etat_navigation = None    # 'active', 'inactive', 'absente', ou None (inconnu)
+        self.heure_navigation = 0.0
+        self.heure_scan = None         # dernier scan du LiDAR
         self.pose_robot = None         # dernière position estimée par AMCL
         self.message_pose = None       # le message AMCL entier (republié par « actualiser »)
         self.message_carte = None      # dernière carte reçue (republiée par « actualiser »)
@@ -120,6 +173,7 @@ class Repartiteur(BasicNavigator):
             'definir_patrouille': (self.definir_patrouille, None),
             'carte': (self.changer_carte, (1,)),
             'redemarrer_navigation': (self.redemarrer_navigation, None),
+            'placer': (self.placer_robot, (3,)),
             'actualiser': (self.actualiser, (0,)),
         }
 
@@ -135,7 +189,11 @@ class Repartiteur(BasicNavigator):
         # Carte : publiée une seule fois par map_server ou SLAM Toolbox (dernier message gardé).
         self.create_subscription(OccupancyGrid, '/map',
                                  lambda msg: setattr(self, 'message_carte', msg), qos_dernier)
-        self.create_subscription(String, '/argos/commande', self.recevoir_commande, 10)
+        self.pub_reponse = self.create_publisher(String, '/argos/reponse', 50)
+        self.pub_sante = self.create_publisher(String, '/argos/sante', 1)
+        self.pub_placement = self.create_publisher(PoseWithCovarianceStamped, 'initialpose', 10)
+        # Profondeur 50 : des commandes envoyées d'affilée ne sont pas perdues par ROS.
+        self.create_subscription(String, '/argos/commande', self.recevoir_commande, 50)
         # AMCL publie sa position avec la même QoS (voir robot_navigator.py).
         self.create_subscription(PoseWithCovarianceStamped, 'amcl_pose',
                                  self.recevoir_pose, qos_dernier)
@@ -147,8 +205,14 @@ class Repartiteur(BasicNavigator):
         self.create_subscription(Twist, '/argos/manuel/corps', self.recevoir_conduite, 10)
         self.create_subscription(Odometry, 'odom', self.recevoir_odometrie, 10)
         self.create_subscription(Vector3, '/argos/tete/angles', self.recevoir_angles, qos_dernier)
+        self.create_subscription(String, '/argos/tete/etat', self.recevoir_etat_tete, qos_dernier)
+        # LiDAR : seulement l'heure du dernier scan. raw=True : le message n'est pas
+        # décodé (aucun calcul sur les 500 mesures du tour).
+        self.create_subscription(LaserScan, 'scan', self.recevoir_scan, 1, raw=True)
         # Clients des services de cycle de vie créés tout de suite (voir cycle_de_vie.client).
         cycle_de_vie.preparer(self)
+        self.client_etat_navigation = self.create_client(GetState, 'bt_navigator/get_state')
+        self.create_timer(PERIODE_SANTE, self.surveiller)
 
         self.publier_etat()
         self.publier_points()
@@ -157,13 +221,65 @@ class Repartiteur(BasicNavigator):
     # --- Réception ------------------------------------------------------------
 
     def recevoir_commande(self, msg):
-        """Appelée par ROS à chaque message : on note seulement la commande."""
-        self.commande_en_attente = msg.data
+        """Appelée par ROS à chaque message : la commande va dans la file.
+
+        Aucun appel à Nav2 ici (voir la classe). Publier une réponse, en revanche,
+        est sans danger : « reçu » part tout de suite, même pendant qu'une autre
+        commande occupe la boucle principale (BasicNavigator fait tourner ROS pendant
+        ses attentes, et cette fonction avec).
+        """
+        try:
+            identifiant, texte = protocole.lire_commande(msg.data)
+        except ValueError as erreur:
+            self.get_logger().warn(f'Commande ignorée : {erreur}')
+            return
+        if len(self.file) >= protocole.TAILLE_FILE:
+            if identifiant is not None:
+                self.repondre(identifiant, 'refus', 'Trop de commandes en attente : réessayer.')
+            return
+        commande = (identifiant, texte, time.monotonic())
+        if protocole.premier_mot(texte) == 'veille':
+            self.passer_devant(commande)
+        else:
+            self.file.append(commande)
+        if identifiant is not None:
+            self.repondre(identifiant, 'recu')
+
+    def passer_devant(self, veille):
+        """« veille » passe en tête de file ; les mouvements en attente sont annulés."""
+        gardees = deque()
+        for identifiant, texte, heure in self.file:
+            if protocole.premier_mot(texte) in protocole.GARDEES_PAR_VEILLE:
+                gardees.append((identifiant, texte, heure))
+            elif identifiant is not None:
+                self.repondre(identifiant, 'refus', f'« {texte} » annulée : Veille demandée.')
+        self.file = gardees
+        self.file.appendleft(veille)
+
+    def repondre(self, identifiant, statut, texte='', etat=None):
+        self.pub_reponse.publish(String(data=protocole.reponse(identifiant, statut, texte, etat)))
 
     def recevoir_pose(self, msg):
         """Mémorise la dernière position du robot (pour « ajouter <nom> »)."""
         self.pose_robot = msg.pose.pose
         self.message_pose = msg
+        self.place = True
+        if self.attente_placement is not None:
+            identifiant, x, y, _ = self.attente_placement
+            position = msg.pose.pose.position
+            # AMCL a repris la position donnée (à son incertitude près).
+            if math.hypot(position.x - x, position.y - y) < 1.0:
+                self.attente_placement = None
+                self.repondre(identifiant, 'ok',
+                              f'Robot placé : x {position.x:.2f}, y {position.y:.2f}.',
+                              self.etat_publie)
+
+    def recevoir_scan(self, _message):
+        self.heure_scan = time.monotonic()
+
+    def recevoir_etat_tete(self, msg):
+        self.etat_tete = msg.data
+        self.heure_etat_tete = time.monotonic()
 
     def recevoir_conduite(self, msg):
         """Conduite de la page : relayée aussitôt (pas d'appel à Nav2, seulement un envoi)."""
@@ -189,31 +305,78 @@ class Repartiteur(BasicNavigator):
 
     def boucle(self):
         while rclpy.ok():
-            if self.trajet_en_cours:
-                # Laisse ROS travailler ~0,1 s et indique si Nav2 a terminé.
-                termine = self.isTaskComplete()
-            else:
-                # Pas de trajet : on laisse simplement ROS recevoir les messages.
-                rclpy.spin_once(self, timeout_sec=0.1)
-                termine = False
+            self.tour()
 
-            # Une nouvelle commande est prioritaire sur la fin du trajet.
-            if self.commande_en_attente is not None:
-                commande = self.commande_en_attente
-                self.commande_en_attente = None
-                self.traiter_commande(commande)
-            elif termine:
-                self.fin_de_trajet()
+    def tour(self):
+        """Un tour de la boucle principale (environ 0,1 s)."""
+        if self.trajet_en_cours:
+            # Laisse ROS travailler ~0,1 s et indique si Nav2 a terminé.
+            termine = self.isTaskComplete()
+        else:
+            # Pas de trajet : on laisse simplement ROS recevoir les messages.
+            rclpy.spin_once(self, timeout_sec=0.1)
+            termine = False
 
-            maintenant = time.monotonic()
-            if self.active is not None and maintenant - self.heure_tic >= PERIODE_TIC:
-                self.heure_tic = maintenant
-                self.active.tic()
-                self.faire_le_point()
+        # Les nouvelles commandes sont prioritaires sur la fin du trajet (si elles
+        # n'ont pas lancé de nouveau trajet, Nav2 redira qu'il a fini au tour suivant).
+        if self.file:
+            while self.file:
+                self.traiter_commande_recue(*self.file.popleft())
+        elif termine:
+            self.fin_de_trajet()
+
+        maintenant = time.monotonic()
+        if self.active is not None and maintenant - self.heure_tic >= PERIODE_TIC:
+            self.heure_tic = maintenant
+            self.active.tic()
+            self.faire_le_point()
+
+    def attendre(self, condition, delai):
+        """Fait tourner ROS jusqu'à condition() vraie, ou délai écoulé (False).
+
+        Remplace les wait_for_service / wait_for_server de rclpy, qui dorment sans
+        faire tourner ROS : pendant ce temps, les commandes n'obtenaient pas leur
+        « reçu » et la page croyait le robot muet.
+        """
+        fin = time.monotonic() + delai
+        while not condition():
+            if time.monotonic() >= fin:
+                return False
+            rclpy.spin_once(self, timeout_sec=0.1)
+        return True
+
+    def traiter_commande_recue(self, identifiant, texte, heure):
+        """Traite une commande de la file et, si elle a un identifiant, répond."""
+        attente = time.monotonic() - heure
+        if protocole.perimee(texte, attente):
+            message = (f'« {texte} » ignorée : reçue il y a {attente:.0f} s, '
+                       'pendant que le robot était occupé. La renvoyer si besoin.')
+            self.signaler('avertissement', message)
+            if identifiant is not None:
+                self.repondre(identifiant, 'refus', message, self.etat_publie)
+            return
+        self.niveaux_commande, self.textes_commande = [], []
+        self.commande_en_cours = (texte, time.monotonic())
+        self.identifiant_courant, self.reponse_reportee = identifiant, False
+        try:
+            self.traiter_commande(texte)
+        except Exception as erreur:  # noqa: B902 : le robot doit survivre à un bogue
+            # Un bogue dans un rôle ne doit ni tuer le répartiteur ni laisser la page
+            # sans réponse : il est écrit dans le terminal et signalé.
+            self.get_logger().error(traceback.format_exc())
+            self.signaler('erreur', f'Erreur interne sur « {texte} » : {erreur!r}')
+        finally:
+            niveaux, textes = self.niveaux_commande, self.textes_commande
+            self.niveaux_commande, self.textes_commande = None, []
+            self.commande_en_cours = None
+        if identifiant is not None and not self.reponse_reportee:
+            self.repondre(identifiant, protocole.statut_final(niveaux), ' '.join(textes),
+                          self.etat_publie)
 
     def traiter_commande(self, texte):
         mots = texte.strip().lower().split()
         if not mots:
+            self.signaler('avertissement', 'Commande vide.')
             return
         action = mots[0]
         active = self.active
@@ -291,12 +454,16 @@ class Repartiteur(BasicNavigator):
         else:
             self.get_logger().info(texte)
         self.pub_journal.publish(String(data=json.dumps({'niveau': niveau, 'texte': texte})))
+        # Pendant une commande : ce message fait partie de sa réponse.
+        if self.niveaux_commande is not None:
+            self.niveaux_commande.append(niveau)
+            self.textes_commande.append(texte)
 
     def aller_vers(self, nom):
         """Demande à Nav2 de conduire le robot au point nommé. False si Nav2 refuse."""
         # Sans serveur de navigation (Nav2 pas encore démarré, ou tombé), goToPose
         # attendrait sans fin et le robot ne répondrait plus à rien : on refuse.
-        if not self.nav_to_pose_client.wait_for_server(timeout_sec=5.0):
+        if not self.attendre(self.nav_to_pose_client.server_is_ready, DELAI_NAVIGATION):
             self.trajet_en_cours = False
             return False
         pose = self.creer_pose(self.cartes.points[nom])
@@ -341,14 +508,21 @@ class Repartiteur(BasicNavigator):
         Renvoie False si map_server ne répond pas. Sans cette vérification,
         changeMap attendrait sans fin et le robot ne répondrait plus à rien.
         """
-        if not self.change_maps_srv.wait_for_service(timeout_sec=10.0):
+        if not self.attendre(self.change_maps_srv.service_is_ready, DELAI_CARTE):
             self.signaler('erreur', f'Carte {nom} non chargée : map_server ne répond pas. '
                           'Relancer le robot.')
             return False
         # Bloque jusqu'à la réponse (quelques dixièmes de seconde).
         self.changeMap(self.cartes.chemin_carte(nom))
         # Les obstacles vus sur l'ancienne carte n'ont plus de sens sur la nouvelle.
-        self.clearAllCostmaps()
+        # clearAllCostmaps attend ses services sans limite : on vérifie d'abord
+        # qu'ils sont là (noms des clients : robot_navigator.py de Nav2 Jazzy).
+        clients = [getattr(self, nom, None)
+                   for nom in ('clear_costmap_local_srv', 'clear_costmap_global_srv')]
+        if all(c is None or self.attendre(c.service_is_ready, DELAI_COSTMAPS) for c in clients):
+            self.clearAllCostmaps()
+        else:
+            self.signaler('avertissement', 'Cartes de coûts non effacées : Nav2 ne répond pas.')
         return True
 
     def placer(self, point):
@@ -360,6 +534,7 @@ class Repartiteur(BasicNavigator):
         self.setInitialPose(pose)
 
     def demarrer_slam(self):
+        self.place = False             # la position AMCL ne vaut plus pour la nouvelle carte
         self.pose_slam = None
         self.pose_depart_slam = None
         return cycle_de_vie.demarrer(self)
@@ -444,10 +619,104 @@ class Repartiteur(BasicNavigator):
         self.basculer(None)
         if not self.afficher_carte(nom):
             return
+        self.place = False
         if self.cartes.charger(nom):
             self.signaler('avertissement', 'Points de patrouille inconnus ignorés.')
         self.publier_points()
         self.signaler('info', f'Carte {nom} chargée : replacer le robot sur la carte.')
+
+    def placer_robot(self, arguments):
+        """« placer x y theta » : position donnée à AMCL (bouton « Placer le robot »).
+
+        Pas Repartiteur.placer (setInitialPose) : il donne une incertitude nulle,
+        juste pour une position exacte (fin de cartographie), pas pour un doigt.
+        La réponse part quand AMCL a repris la position (recevoir_pose), ou en
+        erreur après DELAI_PLACEMENT s (surveiller).
+        """
+        try:
+            x, y, theta = (float(valeur) for valeur in arguments)
+        except ValueError:
+            x = y = theta = math.nan
+        if not all(math.isfinite(v) for v in (x, y, theta)):
+            self.signaler('avertissement', f'Position invalide : {" ".join(arguments)}')
+            return
+        message = PoseWithCovarianceStamped()
+        message.header.frame_id = 'map'
+        # Heure 0 = « dernière position connue des repères » (voir placer).
+        message.header.stamp.sec, message.header.stamp.nanosec = 0, 0
+        message.pose.pose = self.creer_pose({'x': x, 'y': y, 'theta': theta}).pose
+        covariance = [0.0] * 36
+        for indice, valeur in COVARIANCE_PLACEMENT.items():
+            covariance[indice] = valeur
+        message.pose.covariance = covariance
+        self.pub_placement.publish(message)
+        self.place = False
+        self.signaler('info', f'Placement demandé : x {x:.2f}, y {y:.2f}.')
+        if self.identifiant_courant is not None:
+            self.attente_placement = (self.identifiant_courant, x, y, time.monotonic())
+            self.reponse_reportee = True
+
+    def surveiller(self):
+        """Minuterie (1 fois par seconde) : délai du placement, santé du robot.
+
+        Tourne aussi pendant que la boucle principale attend Nav2 : la page sait
+        alors que le robot est occupé, et à quoi.
+        """
+        maintenant = time.monotonic()
+        if self.attente_placement is not None:
+            identifiant, _, _, heure = self.attente_placement
+            if maintenant - heure > DELAI_PLACEMENT:
+                self.attente_placement = None
+                texte = ("Placement sans réponse d'AMCL : la localisation est-elle "
+                         'démarrée ? (LiDAR, carte chargée)')
+                self.signaler('erreur', texte)
+                self.repondre(identifiant, 'erreur', texte, self.etat_publie)
+        # Personne n'écoute : rien à calculer (sobriété).
+        if self.pub_sante.get_subscription_count() == 0:
+            return
+        if maintenant - self.heure_navigation >= PERIODE_NAVIGATION:
+            self.heure_navigation = maintenant
+            self.demander_etat_navigation()
+        self.publier_sante(maintenant)
+
+    def demander_etat_navigation(self):
+        """Demande à bt_navigator son état de cycle de vie, sans attendre la réponse.
+
+        Le serveur NavigateToPose existe dès que bt_navigator est configuré, même
+        inactif (démarrage avorté) : seul l'état dit si une destination sera acceptée.
+        """
+        if not self.client_etat_navigation.service_is_ready():
+            self.etat_navigation = 'absente'
+            return
+
+        def recevoir(futur):
+            reponse = futur.result()
+            if reponse is not None:
+                actif = reponse.current_state.id == State.PRIMARY_STATE_ACTIVE
+                self.etat_navigation = 'active' if actif else 'inactive'
+        self.client_etat_navigation.call_async(GetState.Request()).add_done_callback(recevoir)
+
+    def publier_sante(self, maintenant):
+        """Santé du robot pour la page (appelée seulement si quelqu'un écoute)."""
+        if self.heure_etat_tete is None or maintenant - self.heure_etat_tete > TETE_ABSENTE:
+            tete = 'absente'
+        else:
+            tete = self.etat_tete
+        occupe = None
+        if self.commande_en_cours is not None:
+            texte, debut = self.commande_en_cours
+            occupe = {'texte': texte, 'depuis': round(maintenant - debut, 1)}
+        sante = {
+            'role': self.etat_publie,
+            'occupe': occupe,              # commande en cours de traitement, depuis quand (s)
+            'navigation': self.etat_navigation,
+            'place': self.place,
+            'roues': self.cap_corps() is not None,
+            'lidar': self.heure_scan is not None and maintenant - self.heure_scan < LIDAR_MUET,
+            'tete': tete,
+            'file': len(self.file),
+        }
+        self.pub_sante.publish(String(data=json.dumps(sante, ensure_ascii=False)))
 
     def actualiser(self, arguments):
         """Republie état, points, position et carte (page qui vient de se connecter).

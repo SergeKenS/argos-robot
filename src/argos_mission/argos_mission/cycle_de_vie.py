@@ -17,9 +17,11 @@ Le même mécanisme sert à redémarrer la navigation si son lancement a avorté
 
 Ces fonctions font tourner ROS en attendant les réponses : comme pour BasicNavigator,
 on les appelle depuis la boucle principale du répartiteur, jamais depuis une réception
-de message.
+de message. Elles ne dorment jamais sans faire tourner ROS (Repartiteur.attendre) :
+les commandes reçues pendant l'attente obtiennent leur « reçu ».
 """
 import subprocess
+import tempfile
 
 import rclpy
 from lifecycle_msgs.msg import State, Transition
@@ -63,7 +65,7 @@ def preparer(noeud):
 def appeler_service(noeud, type_service, nom, requete, delai=10.0):
     """Appelle un service et attend la réponse (None si absent ou trop lent)."""
     service = client(noeud, type_service, nom)
-    if not service.wait_for_service(timeout_sec=delai):
+    if not noeud.attendre(service.service_is_ready, delai):
         noeud.get_logger().error(f'Service indisponible : {nom}')
         return None
     futur = service.call_async(requete)
@@ -164,14 +166,20 @@ def sauvegarder(noeud, chemin_sans_extension):
     """
     commande = ['ros2', 'run', 'nav2_map_server', 'map_saver_cli', '-f', chemin_sans_extension,
                 '--ros-args', '-p', 'save_map_timeout:=10.0']
-    try:
-        resultat = subprocess.run(commande, capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired:
-        noeud.get_logger().error('map_saver_cli : pas de réponse après 60 s')
-        return False
-    if resultat.returncode != 0:
-        # Dernières lignes affichées par map_saver_cli, pour comprendre l'échec.
-        lignes = (resultat.stdout + resultat.stderr).strip().splitlines()[-5:]
-        noeud.get_logger().error('map_saver_cli : ' + ' | '.join(lignes))
-        return False
+    # Lancé à part (Popen) : pendant l'enregistrement, ROS continue de tourner.
+    # Sa sortie va dans un fichier temporaire (un tuyau plein bloquerait le programme).
+    with tempfile.TemporaryFile(mode='w+') as sortie:
+        programme = subprocess.Popen(commande, stdout=sortie, stderr=subprocess.STDOUT, text=True)
+        fini = noeud.attendre(lambda: programme.poll() is not None, 60.0)
+        if not fini:
+            programme.kill()
+            programme.wait()
+            noeud.get_logger().error('map_saver_cli : pas de réponse après 60 s')
+            return False
+        if programme.returncode != 0:
+            # Dernières lignes affichées par map_saver_cli, pour comprendre l'échec.
+            sortie.seek(0)
+            lignes = sortie.read().strip().splitlines()[-5:]
+            noeud.get_logger().error('map_saver_cli : ' + ' | '.join(lignes))
+            return False
     return True

@@ -11,6 +11,7 @@ import importlib
 import json
 import os
 import sys
+import time
 import types
 
 import pytest
@@ -48,11 +49,15 @@ class Editeur:
     """Faux éditeur ROS : garde les messages publiés."""
 
     def __init__(self):
-        """Aucun message au départ."""
+        """Aucun message au départ, personne d'abonné."""
         self.messages = []
+        self.abonnes = 0
 
     def publish(self, message):
         self.messages.append(message.data)
+
+    def get_subscription_count(self):
+        return self.abonnes
 
 
 class FauxNavigateur:
@@ -69,18 +74,45 @@ class FauxNavigateur:
         # Serveur d'action navigate_to_pose (utilisé par goToPose)
         self.navigation_presente = True
         self.nav_to_pose_client = types.SimpleNamespace(
-            wait_for_server=lambda timeout_sec: self.navigation_presente)
+            wait_for_server=lambda timeout_sec: self.navigation_presente,
+            server_is_ready=lambda: self.navigation_presente)
+        self.editeurs_scan = 1          # pilote du LiDAR présent
+        self.termine = False            # réponse de isTaskComplete
         # Service map_server/load_map (utilisé par changeMap)
         self.map_server_present = True
         self.change_maps_srv = types.SimpleNamespace(
-            wait_for_service=lambda timeout_sec: self.map_server_present)
+            service_is_ready=lambda: self.map_server_present)
+        self.minuteries = []
+        self.etat_bt_navigator = None    # réponse de bt_navigator/get_state (None = absent)
 
     def create_publisher(self, _type, nom, _qos):
         self.editeurs[nom] = Editeur()
         return self.editeurs[nom]
 
-    def create_subscription(self, *_):
+    def create_subscription(self, *_, **__):
         pass
+
+    def create_timer(self, periode, fonction):
+        self.minuteries.append(fonction)
+
+    def create_client(self, _type, nom):
+        navigateur = self
+
+        class Futur:
+            def __init__(self):
+                self.reponse = Objet(current_state=Objet(id=navigateur.etat_bt_navigator))
+
+            def add_done_callback(self, fonction):
+                fonction(types.SimpleNamespace(result=lambda: self.reponse))
+        return types.SimpleNamespace(
+            service_is_ready=lambda: navigateur.etat_bt_navigator is not None,
+            call_async=lambda requete: Futur())
+
+    def count_publishers(self, nom):
+        return self.editeurs_scan if nom == '/scan' else 0
+
+    def isTaskComplete(self):
+        return self.termine
 
     def declare_parameter(self, _nom, _defaut):
         return types.SimpleNamespace(value=FauxNavigateur.fichier_points)
@@ -138,7 +170,8 @@ def robot(tmp_path, monkeypatch):
         setattr(cycle, nom, fonction)
 
     faux = {
-        'rclpy': faux_module('rclpy'),
+        'rclpy': faux_module('rclpy', spin_once=lambda noeud, timeout_sec=0: None,
+                             ok=lambda: True),
         'rclpy.qos': faux_module('rclpy.qos', DurabilityPolicy=Objet(), ReliabilityPolicy=Objet(),
                                  QoSProfile=lambda **_: None),
         'rclpy.signals': faux_module('rclpy.signals', SignalHandlerOptions=Objet()),
@@ -149,6 +182,12 @@ def robot(tmp_path, monkeypatch):
         'geometry_msgs.msg': faux_module('geometry_msgs.msg', PoseStamped=Objet,
                                          PoseWithCovarianceStamped=Objet,
                                          Twist=Objet, Vector3=Objet),
+        'lifecycle_msgs': faux_module('lifecycle_msgs'),
+        'lifecycle_msgs.msg': faux_module('lifecycle_msgs.msg',
+                                          State=Objet(PRIMARY_STATE_ACTIVE=3)),
+        'lifecycle_msgs.srv': faux_module('lifecycle_msgs.srv', GetState=Objet()),
+        'sensor_msgs': faux_module('sensor_msgs'),
+        'sensor_msgs.msg': faux_module('sensor_msgs.msg', LaserScan=Objet),
         'nav_msgs': faux_module('nav_msgs'),
         'nav_msgs.msg': faux_module('nav_msgs.msg', Odometry=Objet, OccupancyGrid=Objet),
         'nav2_simple_commander': faux_module('nav2_simple_commander'),
@@ -167,6 +206,9 @@ def robot(tmp_path, monkeypatch):
     import argos_mission
     monkeypatch.setattr(argos_mission, 'cycle_de_vie', cycle, raising=False)
     module.cycle_de_vie = cycle
+    # Attentes d'un nœud absent : courtes, pour que les tests restent rapides.
+    for nom in ('DELAI_NAVIGATION', 'DELAI_CARTE', 'DELAI_COSTMAPS'):
+        monkeypatch.setattr(module, nom, 0.05)
 
     repartiteur = module.Repartiteur()
     repartiteur.cycle = cycle
@@ -391,3 +433,209 @@ def test_actualiser_republie_etat_et_points(robot):
     robot.traiter_commande('actualiser')
     assert etats(robot)[avant_etats:] == ['VEILLE']
     assert len(robot.editeurs['/argos/points'].messages) == avant_points + 1
+
+
+# --- File d'attente et réponses aux commandes (protocole.py) ---------------------
+
+def commande(texte, identifiant=None):
+    """Message reçu sur /argos/commande (avec identifiant : forme JSON)."""
+    if identifiant is None:
+        return Objet(data=texte)
+    return Objet(data=json.dumps({'id': identifiant, 'texte': texte}))
+
+
+def reponses(robot):
+    return [json.loads(m) for m in robot.editeurs['/argos/reponse'].messages]
+
+
+def test_commandes_rapprochees_toutes_traitees(robot):
+    """Défaut 1 de l'audit : deux commandes avant un tour de boucle, aucune perdue."""
+    robot.recevoir_commande(commande('definir_patrouille alpha'))
+    robot.recevoir_commande(commande('ajouter gamma 5 6'))
+    robot.recevoir_commande(commande('appel gamma'))
+    robot.tour()
+    assert points_publies(robot)['patrouille'] == ['alpha']
+    assert 'gamma' in points_publies(robot)['points']
+    assert etats(robot)[-1] == 'APPEL gamma'
+    assert not robot.file
+
+
+def test_reponse_recu_puis_ok_avec_etat(robot):
+    robot.recevoir_commande(commande('appel alpha', 'c1'))
+    assert reponses(robot) == [{'id': 'c1', 'statut': 'recu', 'texte': ''}]
+    robot.tour()
+    assert reponses(robot)[-1] == {'id': 'c1', 'statut': 'ok', 'texte': '',
+                                   'etat': 'APPEL alpha'}
+
+
+def test_reponse_refus_et_erreur(robot):
+    robot.recevoir_commande(commande('danser', 'c1'))
+    robot.recevoir_commande(commande('appel inconnu', 'c2'))
+    robot.nav2_accepte = False
+    robot.recevoir_commande(commande('appel alpha', 'c3'))
+    robot.tour()
+    finales = [r for r in reponses(robot) if r['statut'] != 'recu']
+    assert [(r['id'], r['statut']) for r in finales] == [
+        ('c1', 'refus'), ('c2', 'refus'), ('c3', 'erreur')]
+    assert 'danser' in finales[0]['texte']
+    assert finales[2]['etat'] == 'ECHEC alpha'
+
+
+def test_reponse_ok_avec_message(robot):
+    robot.recevoir_commande(commande('ajouter gamma 1 2', 'c1'))
+    robot.tour()
+    assert reponses(robot)[-1]['statut'] == 'ok'
+    assert reponses(robot)[-1]['texte'] == 'Point gamma enregistré : x=1.0 y=2.0'
+
+
+def test_commande_a_l_ancienne_sans_reponse(robot):
+    robot.recevoir_commande(commande('appel alpha'))
+    robot.tour()
+    assert etats(robot)[-1] == 'APPEL alpha'
+    assert robot.editeurs['/argos/reponse'].messages == []
+
+
+def test_commande_illisible_ignoree(robot):
+    for texte in ('{pas du json', '{"texte": "appel alpha"}', '{"id": "c1"}'):
+        robot.recevoir_commande(Objet(data=texte))
+    assert not robot.file
+    assert robot.editeurs['/argos/reponse'].messages == []
+
+
+def test_commande_perimee_refusee(robot, monkeypatch):
+    """Robot occupé longtemps : un vieil appel ne fait pas partir le robot."""
+    robot.recevoir_commande(commande('appel alpha', 'c1'))
+    robot.recevoir_commande(commande('actualiser', 'c2'))
+    plus_tard = robot.file[0][2] + 60
+    monkeypatch.setattr(sys.modules['argos_mission.repartiteur'].time, 'monotonic',
+                        lambda: plus_tard)
+    robot.tour()
+    assert etats(robot)[-1] == 'VEILLE'
+    assert not any(appel[0] == 'goToPose' for appel in robot.appels)
+    finales = [r for r in reponses(robot) if r['statut'] != 'recu']
+    assert [(r['id'], r['statut']) for r in finales] == [('c1', 'refus'), ('c2', 'ok')]
+    assert 'il y a 60 s' in finales[0]['texte']
+
+
+def test_file_pleine(robot):
+    for numero in range(60):
+        robot.recevoir_commande(commande('actualiser', f'c{numero}'))
+    assert len(robot.file) == 50
+    assert reponses(robot)[-1]['statut'] == 'refus'
+
+
+def pose_amcl(x, y):
+    """Faux message amcl_pose."""
+    return Objet(pose=Objet(pose=Objet(position=Objet(x=x, y=y))))
+
+
+def test_placer_confirme_par_amcl(robot):
+    robot.recevoir_commande(commande('placer 1.5 -2 0.5', 'c1'))
+    robot.recevoir_commande(commande('placer 1 x 0', 'c2'))
+    robot.recevoir_commande(commande('placer 1 2', 'c3'))
+    robot.recevoir_commande(commande('placer nan 0 0', 'c4'))
+    robot.tour()
+    placement = robot.editeurs['initialpose'].messages
+    assert len(placement) == 1                    # les trois autres sont refusés
+    finales = [r for r in reponses(robot) if r['statut'] != 'recu']
+    assert [(r['id'], r['statut']) for r in finales] == [
+        ('c2', 'refus'), ('c3', 'refus'), ('c4', 'refus')]
+    robot.recevoir_pose(pose_amcl(9.0, 9.0))      # ancienne position : pas une confirmation
+    robot.recevoir_pose(pose_amcl(1.6, -2.1))     # AMCL a repris la position donnée
+    assert reponses(robot)[-1]['id'] == 'c1'
+    assert reponses(robot)[-1]['statut'] == 'ok'
+    assert robot.place
+
+
+def test_placer_sans_reponse_d_amcl(robot, monkeypatch):
+    robot.recevoir_commande(commande('placer 1 1 0', 'c1'))
+    robot.tour()
+    assert [r['statut'] for r in reponses(robot)] == ['recu']
+    plus_tard = time.monotonic() + 10
+    monkeypatch.setattr(sys.modules['argos_mission.repartiteur'].time, 'monotonic',
+                        lambda: plus_tard)
+    robot.surveiller()
+    assert reponses(robot)[-1]['statut'] == 'erreur'
+
+
+def test_placer_refuse_en_cartographie(robot):
+    robot.traiter_commande('cartographier')
+    robot.traiter_commande('placer 0 0 0')         # pas d'AMCL pendant la cartographie
+    assert robot.editeurs['initialpose'].messages == []
+
+
+def test_veille_passe_devant(robot):
+    """« veille » arrive après deux appels en attente : ils sont annulés, pas exécutés."""
+    robot.recevoir_commande(commande('appel alpha', 'c1'))
+    robot.recevoir_commande(commande('ajouter gamma 1 1', 'c2'))
+    robot.recevoir_commande(commande('patrouille', 'c3'))
+    robot.recevoir_commande(commande('veille', 'c4'))
+    robot.tour()
+    assert not any(appel[0] == 'goToPose' for appel in robot.appels)
+    assert 'gamma' in points_publies(robot)['points']
+    finales = {r['id']: r['statut'] for r in reponses(robot) if r['statut'] != 'recu'}
+    assert finales == {'c1': 'refus', 'c2': 'ok', 'c3': 'refus', 'c4': 'ok'}
+
+
+def test_erreur_interne_signalee_et_robot_vivant(robot):
+    robot.roles[0].commande = lambda mots: 1 / 0     # bogue dans le rôle Service
+    robot.recevoir_commande(commande('appel alpha', 'c1'))
+    robot.recevoir_commande(commande('ajouter gamma 1 1', 'c2'))
+    robot.tour()
+    finales = {r['id']: r['statut'] for r in reponses(robot) if r['statut'] != 'recu'}
+    assert finales == {'c1': 'erreur', 'c2': 'ok'}
+
+
+def test_carte_chargee_avec_reserve_est_un_succes(robot, tmp_path):
+    (tmp_path / 'autre_points.yaml').write_text('points: {}\npatrouille: [fantome]\n')
+    robot.recevoir_commande(commande('carte autre', 'c1'))
+    robot.tour()
+    assert reponses(robot)[-1]['statut'] == 'ok'
+    assert 'ignorés' in reponses(robot)[-1]['texte']
+
+
+def sante(robot):
+    return json.loads(robot.editeurs['/argos/sante'].messages[-1])
+
+
+def test_sante_seulement_si_quelqu_un_ecoute(robot):
+    robot.surveiller()
+    assert robot.editeurs['/argos/sante'].messages == []
+    robot.editeurs['/argos/sante'].abonnes = 1
+    robot.surveiller()
+    assert sante(robot) == {'role': 'VEILLE', 'occupe': None, 'navigation': 'absente',
+                            'place': False, 'roues': False, 'lidar': False,
+                            'tete': 'absente', 'file': 0}
+    assert robot.minuteries == [robot.surveiller]     # elle tourne aussi pendant les attentes
+
+
+def test_sante_tete_navigation_lidar_placement(robot):
+    robot.editeurs['/argos/sante'].abonnes = 1
+    robot.etat_bt_navigator = 2                    # configuré mais inactif
+    robot.recevoir_etat_tete(Objet(data='muette'))
+    robot.recevoir_scan(None)
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.surveiller()
+    assert sante(robot)['navigation'] == 'inactive'
+    assert sante(robot)['tete'] == 'muette'
+    assert sante(robot)['lidar'] is True
+    assert sante(robot)['place'] is True
+    robot.traiter_commande('carte autre')          # nouvelle carte : à replacer
+    robot.surveiller()
+    assert sante(robot)['place'] is False
+
+
+def test_sante_dit_ce_qui_occupe_le_robot(robot):
+    robot.editeurs['/argos/sante'].abonnes = 1
+    vu = []
+
+    def redemarrage_long(noeud):
+        noeud.surveiller()                         # la minuterie tourne pendant l'attente
+        vu.append(sante(noeud)['occupe'])
+        return True
+    robot.cycle.redemarrer_navigation = redemarrage_long
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.recevoir_commande(commande('redemarrer_navigation', 'c1'))
+    robot.tour()
+    assert vu[0]['texte'] == 'redemarrer_navigation'
+    assert reponses(robot)[-1]['statut'] == 'ok'
