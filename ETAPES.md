@@ -405,7 +405,7 @@ python outils/recette_robot.py --tete            # puis --roues, robot dégagé
 ```
 Rapport écrit dans `essais/recettes/`.
 
-## Navigation : contour réel du robot (2026-12-03) : en essai
+## Navigation : contour réel du robot (2026-12-03) : 21 / 21 trajets réussis
 
 Constat en recette : échecs « au hasard », voie pourtant dégagée. Cause (journaux
 de Nav2) : le robot était vu comme un cercle de 21 cm ; près d'un mur, son centre
@@ -419,6 +419,8 @@ Essai de trajets en série (robot démarré, placé, espace dégagé) :
 python outils/essai_navigation.py --tours 2 --note "contour réel"
 ```
 Rapport : `essais/recettes/navigation_<date>_<heure>.md`.
+Résultat (2026-12-03, carte maison, 3 tours) : 21 / 21, écart à l'arrivée 2 à 20 cm
+(Nav2 accepte 25 cm). Reste : passage de 20 cm à essayer au sol.
 
 ## Monde plus grand : entrepôt (à tester)
 
