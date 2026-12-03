@@ -539,6 +539,7 @@ button[aria-busy=true] { cursor: progress; animation: occupe .8s ease-in-out inf
 .toast .corps { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .toast .corps strong { font-size: 16px; }
 .toast .corps span { font-size: 15px; color: var(--texte-2); }
+.toast .corps .action { align-self: flex-start; margin-top: 8px; }
 .toast .fermer { flex: none; min-height: 28px; min-width: 28px; padding: 0; font-size: 13px; letter-spacing: 0; background: transparent; border: none; clip-path: none; color: var(--discret); }
 .toast[data-statut=en-cours] { border-left-color: var(--tete); }
 .toast[data-statut=en-cours] .symbole { color: var(--tete); }

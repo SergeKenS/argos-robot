@@ -4,6 +4,7 @@
 // les erreurs restent jusqu'à ce qu'on les ferme (on ne rate pas un problème).
 //   const t = toasts.afficher("en-cours", "Aller à couloir", "Envoi…");
 //   t.changer("ok", "Aller à couloir", "En route.");
+//   t.proposer("Redémarrer la navigation", () => ...)   bouton pour réparer, dans le toast
 
 const DUREE_SUCCES = 4000;     // ms
 const DUREE_INFO = 6000;
@@ -34,7 +35,12 @@ class Toast {
     corps.className = "corps";
     this.titre = document.createElement("strong");
     this.texte = document.createElement("span");
-    corps.append(this.titre, this.texte);
+    this.bouton = document.createElement("button");
+    this.bouton.type = "button";
+    this.bouton.className = "petit principal action";
+    this.bouton.hidden = true;
+    this.bouton.addEventListener("click", () => { const faire = this.faire; this.fermer(); if (faire) faire(); });
+    corps.append(this.titre, this.texte, this.bouton);
     const fermer = document.createElement("button");
     fermer.type = "button";
     fermer.className = "fermer";
@@ -57,9 +63,18 @@ class Toast {
     this.titre.textContent = titre;
     this.texte.textContent = texte;
     this.texte.hidden = !texte;
+    this.bouton.hidden = true;           // une proposition ne survit pas à un changement
     clearTimeout(this.minuterie);
     const duree = statut === "ok" ? DUREE_SUCCES : statut === "info" ? DUREE_INFO : 0;
     if (duree) this.minuterie = setTimeout(() => this.fermer(), duree);
+    return this;
+  }
+
+  // Bouton qui répare la cause du problème (ex. « Redémarrer la navigation »).
+  proposer(libelle, faire) {
+    this.faire = faire;
+    this.bouton.textContent = libelle;
+    this.bouton.hidden = false;
     return this;
   }
 

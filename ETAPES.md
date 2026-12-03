@@ -386,6 +386,8 @@ si le robot l'avait reçue. Audit et plan : `essais/refonte_interface/`.
   sur `/argos/tete/etat`.
 - Page refaite : chaque commande suit un toast ; barre de témoins dans l'en-tête ;
   dialogues dans la page ; un seul module parle à ROS (`web/noyau/liaison.js`).
+- Déplacement refusé : le toast propose le geste qui répare (« Placer le robot » ou
+  « Redémarrer la navigation »), d'après la santé du robot.
 - Page servie par `serveur_page.py` (le navigateur revérifie chaque fichier : pas
   de mélange ancienne / nouvelle page après une mise à jour).
 

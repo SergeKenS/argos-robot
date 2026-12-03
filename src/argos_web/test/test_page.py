@@ -62,6 +62,7 @@ def remettre_en_etat(factice):
     factice.esp32.muet = factice.esp32.bloque = False
     factice.rosbridge.bloque = False
     factice.corps.amcl_repond = True
+    factice.corps.nav_active = True
     factice.repartiteur_suspendu.clear()
     factice.bus.publier('/argos/commande', rf.Msg(data='veille'))
 
@@ -190,6 +191,11 @@ def test_destination_refusee_sans_placement_est_dite(page):
     t = toast(page, 'Retour à la base')
     expect(t).to_have_attribute('data-statut', re.compile('refus|erreur'), timeout=8000)
     expect(t).to_contain_text('placer')
+    # Le toast propose le geste qui répare : placer le robot.
+    t.locator('button.action', has_text='Placer le robot').click()
+    expect(t).to_have_count(0)
+    expect(page.locator('#btn-placer')).to_have_text('Annuler le placement')
+    page.click('#btn-placer')
 
 
 def test_dialogue_annule_par_echap(page, factice):
@@ -208,6 +214,22 @@ def test_dialogue_annule_par_echap(page, factice):
 def test_placer_le_robot(page, factice):
     placer(page)
     assert factice.corps.place
+
+
+def test_navigation_inactive_redemarree_depuis_le_toast(page, factice):
+    # Robot placé, mais Nav2 resté inactif (vu sur le vrai robot le 2026-12-03).
+    factice.corps.nav_active = False
+    expect(temoin(page, 'Navigation')).to_have_attribute('data-niveau', 'attention', timeout=8000)
+    page.locator('#points-appel button', has_text='couloir').click()
+    t = toast(page, 'Aller à couloir')
+    expect(t).to_have_attribute('data-statut', re.compile('refus|erreur'), timeout=10000)
+    t.locator('button.action', has_text='Redémarrer la navigation').click()
+    attendre_toast(page, 'Redémarrer la navigation', 'ok', timeout=10000)
+    expect(temoin(page, 'Navigation')).to_have_attribute('data-niveau', 'ok', timeout=8000)
+    page.locator('#points-appel button', has_text='couloir').click()
+    attendre_toast(page, 'Aller à couloir', 'ok')
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'ok')
 
 
 def test_appel_puis_arrivee(page, factice):

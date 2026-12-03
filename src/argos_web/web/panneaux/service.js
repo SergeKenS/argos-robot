@@ -48,6 +48,12 @@ function initialiser(r) {
 
   // ----- Carte : placer le robot, changer de carte -----
   $("btn-placer").addEventListener("click", basculerPlacement);
+  // Demandé par un toast (« Placer le robot ») : panneau Service, mode placement.
+  document.addEventListener("placer-robot", () => {
+    document.dispatchEvent(new CustomEvent("montrer-panneau", { detail: "service" }));
+    if (!carte.placement) basculerPlacement();
+    $("service-canvas").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   $("choix-carte").addEventListener("change", majBoutonCarte);
   brancher($("btn-charger-carte"), async () => {
     const nom = $("choix-carte").value;

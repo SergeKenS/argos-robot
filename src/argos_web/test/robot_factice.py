@@ -254,7 +254,7 @@ class ClientService:
         return CORPS.navigation_lancee
 
     def call_async(self, _requete):
-        etat = 3 if CORPS.place_une_fois else 2       # actif seulement une fois placé
+        etat = 3 if CORPS.place_une_fois and CORPS.nav_active else 2   # actif une fois placé
         return Futur(Msg(current_state=Msg(id=etat)))
 
 
@@ -332,6 +332,7 @@ class Corps:
         self.place = False
         self.place_une_fois = False
         self.navigation_lancee = True     # serveurs Nav2 présents
+        self.nav_active = True     # panne : Nav2 resté inactif (démarrage abandonné)
         self.lidar = True
         self.grille = None         # carte (occupation) pour refuser un but dans un mur
         self.heure_amcl = 0.0
@@ -371,7 +372,7 @@ class Corps:
         return g['data'][lig * info['width'] + col] == 0
 
     def aller(self, x, y, theta):
-        if not self.place or not self.navigation_lancee:
+        if not self.place or not self.navigation_lancee or not self.nav_active:
             return False                   # Nav2 inactif tant que le robot n'est pas placé
         with self.verrou:
             self.but, self.resultat = (x, y, theta), None
@@ -476,7 +477,12 @@ def faux_cycle_de_vie():
     cycle.preparer = lambda noeud: None
     cycle.demarrer = lambda noeud: True
     cycle.arreter = lambda noeud: True
-    cycle.redemarrer_navigation = lambda noeud: noeud.attendre(lambda: False, 2.0) or True
+
+    def redemarrer_navigation(noeud):
+        noeud.attendre(lambda: False, 1.0)
+        CORPS.nav_active = True
+        return True
+    cycle.redemarrer_navigation = redemarrer_navigation
 
     def sauvegarder(noeud, chemin):
         for extension in ('.yaml', '.pgm'):

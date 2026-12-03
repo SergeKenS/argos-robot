@@ -102,9 +102,24 @@ function recevoir(reponse) {
   }
   const statut = STATUTS_TOAST[reponse.statut] || "erreur";
   const texte = reponse.texte || (statut === "ok" ? succesEnClair(commande.texte) : "");
-  if (commande.toast) commande.toast.changer(statut, commande.titre, texte);
-  else if (statut !== "ok" && !commande.silencieux) toasts.afficher(statut, commande.titre, texte);
+  let toast = commande.toast;
+  if (toast) toast.changer(statut, commande.titre, texte);
+  else if (statut !== "ok" && !commande.silencieux) toast = toasts.afficher(statut, commande.titre, texte);
+  if (toast && statut !== "ok") proposerRemede(toast, commande.texte);
   terminer(reponse.id, reponse);
+}
+
+// Déplacement refusé : la santé dit souvent pourquoi. Le toast propose alors le
+// geste qui répare, au lieu de laisser chercher le bon bouton dans les réglages.
+const DEPLACEMENTS = ["appel", "base", "patrouille"];
+function proposerRemede(toast, texte) {
+  const s = robot.sante;
+  if (!s || !DEPLACEMENTS.includes(texte.split(" ")[0])) return;
+  if (!s.place) {
+    toast.proposer("Placer le robot", () => document.dispatchEvent(new Event("placer-robot")));
+  } else if (s.navigation === "inactive") {
+    toast.proposer("Redémarrer la navigation", () => envoyer("redemarrer_navigation"));
+  }
 }
 
 // Envoie « texte » au répartiteur. Promesse résolue par la réponse finale :

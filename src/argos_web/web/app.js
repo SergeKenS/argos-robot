@@ -153,6 +153,7 @@ function demarrer() {
   }
   // Menu : ouvert par ☰, fermé par la croix, à côté, ou Échap.
   document.addEventListener("ouvrir-menu", ouvrirMenu);
+  document.addEventListener("montrer-panneau", (e) => montrer(e.detail));
   document.addEventListener("echap", () => { fermerMenu(); ouvrirSante(false); });
   $("btn-menu-entete").addEventListener("click", ouvrirMenu);
   $("btn-fermer-tiroir").addEventListener("click", fermerMenu);
