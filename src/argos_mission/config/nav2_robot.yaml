@@ -17,6 +17,11 @@ controller_server:
   ros__parameters:
     FollowPath:
       wz_max: 0.5
+      # Contour non circulaire (l'avant dépasse de 19 cm) : MPPI vérifie le contour
+      # entier, pas seulement le centre. Peu coûteux : le contour n'est calculé que
+      # près des obstacles (là où le coût dépasse celui du cercle englobant).
+      CostCritic:
+        consider_footprint: true
 velocity_smoother:
   ros__parameters:
     max_velocity: [0.5, 0.0, 0.5]
@@ -31,18 +36,22 @@ behavior_server:
 
 # Taille du robot (mesurée le 2026-12-01, depuis le milieu de l'axe des roues) :
 # 19 cm vers l'avant, 8 cm vers l'arrière, 14,5 cm de large ; coin avant à 20,3 cm.
-# Cercle de 21 cm, comme en simulation (TurtleBot3 : 22 cm), qui englobe tout le
-# robot. Contour exact possible (footprint + consider_footprint du contrôleur),
-# mais plus de calcul et jamais validé en simulation : seulement si le robot
-# refuse des passages étroits.
+# Contour exact (2026-12-03) au lieu d'un cercle de 21 cm : avec le cercle, un mur
+# à moins de 21 cm suffisait pour que Nav2 croie le robot déjà en collision et
+# refuse tout trajet (échecs « au hasard » en recette). Objectif : passer dans 20 cm.
+# footprint_padding : 1 cm de marge autour du contour.
+# Carte locale en cases de 2,5 cm (5 cm trop grossier pour 2,75 cm de marge par côté).
 local_costmap:
   local_costmap:
     ros__parameters:
-      robot_radius: 0.21
+      footprint: "[[0.19, 0.0725], [0.19, -0.0725], [-0.08, -0.0725], [-0.08, 0.0725]]"
+      footprint_padding: 0.01
+      resolution: 0.025
 global_costmap:
   global_costmap:
     ros__parameters:
-      robot_radius: 0.21
+      footprint: "[[0.19, 0.0725], [0.19, -0.0725], [-0.08, -0.0725], [-0.08, 0.0725]]"
+      footprint_padding: 0.01
 
 collision_monitor:
   ros__parameters:

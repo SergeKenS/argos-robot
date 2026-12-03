@@ -405,6 +405,21 @@ python outils/recette_robot.py --tete            # puis --roues, robot dégagé
 ```
 Rapport écrit dans `essais/recettes/`.
 
+## Navigation : contour réel du robot (2026-12-03) : en essai
+
+Constat en recette : échecs « au hasard », voie pourtant dégagée. Cause (journaux
+de Nav2) : le robot était vu comme un cercle de 21 cm ; près d'un mur, son centre
+tombait déjà « en collision », donc aucun trajet possible, et le recul refusé.
+Correction (`config/nav2_robot.yaml`) : contour rectangulaire réel (19 cm devant,
+8 cm derrière, 14,5 cm de large, 1 cm de marge), contrôleur qui vérifie ce contour,
+carte locale en cases de 2,5 cm. Objectif : passer dans un espace de 20 cm.
+
+Essai de trajets en série (robot démarré, placé, espace dégagé) :
+```
+python outils/essai_navigation.py --tours 2 --note "contour réel"
+```
+Rapport : `essais/recettes/navigation_<date>_<heure>.md`.
+
 ## Monde plus grand : entrepôt (à tester)
 
 La carte `arene` (monde `tb3_sandbox`) est donc obsolète.
