@@ -6,21 +6,24 @@
 <meta name="theme-color" content="#0A0E12">
 <title>ARGOS</title>
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">  <!-- pas d'icône : évite une requête en erreur -->
 <!-- roslib.js 1.4.1 (RobotWebTools, licence BSD) : copie locale, la page marche sans Internet. -->
 <script src="roslib.min.js"></script>
 <!-- Le programme de la page : app.js, qui charge les panneaux (un par rôle). -->
 <script type="module" src="app.js"></script>
 </head>
-<body class="deconnecte">
+<body class="deconnecte robot-attente">
 
-<!-- ===== En-tête : nom, rôle actif du robot, liaison, veille ================= -->
+<!-- ===== En-tête : nom, rôle actif du robot, état du robot, veille ========= -->
 <header class="entete">
   <div class="marque">
     <span class="logo">ARGOS</span>
     <span id="etiquette-etat" class="etiquette">…</span>
   </div>
   <div class="entete-droite">
-    <span id="liaison" class="liaison">HORS LIGNE</span>
+    <!-- Barre d'état du robot : un témoin par maillon (ui/sante.js) ; un appui
+         ouvre le détail, avec quoi faire quand un témoin est rouge. -->
+    <button id="sante" class="sante" type="button" title="État du robot (appuyer pour le détail)"></button>
     <button id="btn-veille" class="contour-danger commande" type="button"
             title="Arrête la tâche en cours ; le robot passe au repos">Veille</button>
     <button id="btn-menu-entete" class="icone discret" type="button" aria-label="Afficher le menu">
@@ -32,7 +35,8 @@
 <!-- Onglets : remplis par app.js à partir de la liste des panneaux. -->
 <nav id="onglets" class="onglets" aria-label="Rôle du robot"></nav>
 
-<!-- Bandeau visible seulement sans liaison avec le robot (texte mis par app.js). -->
+<!-- Bandeau : le problème qui empêche toute commande (liaison coupée, robot muet).
+     Texte et visibilité : ui/sante.js. -->
 <div class="bandeau-liaison" id="bandeau-liaison" role="status">Connexion au robot…</div>
 
 <!-- Menu qui glisse depuis la gauche (plein écran sur téléphone couché).

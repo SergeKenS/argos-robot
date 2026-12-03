@@ -12,7 +12,8 @@ Chaque niveau fonctionne sans celui du dessus.
 ```
 3. Superviseur (une personne sur la page web, ou Claude par séances)
       donne des objectifs, regarde le journal et la caméra
-            |  /argos/commande              ^  /argos/etat, /argos/journal, /argos/points
+            |  /argos/commande              ^  /argos/etat, /argos/journal, /argos/points,
+            |  (texte, ou {id, texte})      |  /argos/reponse (par commande), /argos/sante
             v                               |
 2. Raspberry Pi 5 : autonomie
       Répartiteur -> rôle actif -> Nav2, SLAM Toolbox
@@ -51,7 +52,7 @@ seule (`python3 -m pytest src/argos_base/test/`). Mesures et réglages :
 
 ## Arborescence cible (décidée le 2026-11-20)
 
-✔ = existe, ★ = à créer, ○ = plus tard. Mise à jour le 2026-12-02. Chaque fichier est
+✔ = existe, ★ = à créer, ○ = plus tard. Mise à jour le 2026-12-03. Chaque fichier est
 créé à sa place, au moment où on l'écrit : pas de fichier vide en attente.
 
 ```
@@ -69,7 +70,8 @@ src/
 │
 ├── argos_mission/           autonomie
 │   ├── argos_mission/
-│   │   ├── repartiteur.py       ✔ aiguillage
+│   │   ├── repartiteur.py       ✔ aiguillage, file des commandes, santé du robot
+│   │   ├── protocole.py         ✔ format des commandes et des réponses, sans ROS
 │   │   ├── organes.py           ○ qui tient la tête (quand Suivi la prendra ; aujourd'hui
 │   │   │                          elle obéit à la page et à « aligner »)
 │   │   ├── cartes.py, cycle_de_vie.py  ✔
@@ -85,10 +87,19 @@ src/
     └── web/                 servi tel quel, sans étape de compilation
         ├── index.html           ✔ squelette de la page
         ├── style.css            ✔ apparence (thème jeu vidéo, PC, téléphone)
-        ├── app.js               ✔ connexion au robot, état, onglets, menu, journal
+        ├── app.js               ✔ démarrage, onglets, menu, panneau visible
+        ├── noyau/               ✔ liaison.js (seul à utiliser ROSLIB), robot.js (ce que la
+        │                          page sait du robot), commandes.js (envoi + suivi), textes.js
+        ├── ui/                  ✔ toasts.js, sante.js (témoins), dialogue.js, clavier.js, journal.js
         ├── panneaux/            ✔ un fichier par rôle : service.js, cartographie.js, manuel.js
-        ├── outils/              ✔ carte.js, croix.js (boutons et clavier), joystick.js
+        ├── outils/              ✔ carte.js, croix.js, joystick.js, flux.js, tete.js
         └── polices/             ✔ copies locales (la page marche sans Internet)
+    serveur_page.py          ✔ sert web/ (port 8080), fichiers revérifiés à chaque chargement
+    test/                    ✔ robot_factice.py (vrai code du robot sans ROS), test_page.py
+                               (navigateur) ; lancés par outils/verifier.py
+
+outils/                      ✔ verifier.py (tous les tests sans robot), recette_robot.py
+                               (vrai robot, depuis le PC, rapport dans essais/recettes/)
 
 firmware/tourelle/           ★ programme de l'ESP32 (repris de essais/tourelle/)
 ```
@@ -152,8 +163,23 @@ Règles :
 5. Après chaque action : si le rôle actif n'a plus d'état, retour en
    veille ; puis l'état est publié s'il a changé.
 
-Les commandes et le format de `/argos/etat` sont **les mêmes qu'avant** : la page
-web n'a pas été modifiée.
+Les commandes et le format de `/argos/etat` sont **les mêmes qu'avant**.
+
+## Réponse à chaque commande (2026-12-03)
+
+Format dans `protocole.py`. La page envoie `{"id", "texte"}` sur `/argos/commande`
+(le texte seul reste accepté, sans réponse : terminal, anciens scripts). Le
+répartiteur range la commande dans une file (50 au plus), répond `recu` aussitôt,
+puis `ok`, `refus` ou `erreur` avec un texte, sur `/argos/reponse`. `veille` passe
+devant et vide les déplacements en attente ; une commande de déplacement restée plus
+de 10 s dans la file est refusée (périmée). `placer x y θ` ne répond qu'une fois la
+position reprise par AMCL.
+
+Santé (`/argos/sante`, JSON, 1 fois/s, seulement si quelqu'un écoute) : rôle,
+commande en cours (et depuis quand), navigation (active / inactive / absente),
+placé, roues (odométrie fraîche), LiDAR (scan frais), tête (ok / muette / absente,
+d'après `/argos/tete/etat` publié par le nœud tourelle, qui sonde l'ESP32 quand il
+se tait).
 
 ## Décisions revues (et pourquoi)
 

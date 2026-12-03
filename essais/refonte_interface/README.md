@@ -83,3 +83,53 @@ La recette du matin le tranche en une minute : elle vérifie chaque maillon
 ## 2. Plan
 
 Voir [PLAN.md](PLAN.md) (relu par un agent de contrôle avant le code).
+
+## 3. Résultats (sans robot, 2026-12-03)
+
+Fait : protocole avec réponse et file d'attente, santé du robot, tête qui
+signale son ESP32, page refaite (noyau unique, toasts, témoins, dialogues,
+clavier), serveur de page sans cache périmé, robot factice, tests navigateur,
+recette et déploiement scriptés.
+
+Vérifié ici (`python outils/verifier.py`, tout vert, 5 passages de suite) :
+- 100 tests sans ROS (répartiteur, rôles, protocole, tourelle, carte moteurs) ;
+- 22 scénarios dans un vrai navigateur contre le robot factice : chaque bouton,
+  tête en Manuel et en Service, ESP32 muet, répartiteur muet puis réponse
+  tardive, robot muet après « reçu », conduite refusée robot muet, liaison coupée
+  puis reconnexion, page rechargée (aussi pendant une cartographie), page cachée
+  (flux coupés, pas d'abonnement en double), changement de carte, cartographie ;
+- les tests échouent bien quand on casse le code (6 essais de ce type faits).
+
+Relecture du code par un agent (après les tests) : 12 défauts, tous corrigés,
+les importants avec un test : commande « reçue » puis robot muet restée en cours ;
+deux placements de suite ; réponse tardive d'une commande abandonnée ; conduite
+possible robot muet (Wi-Fi qui décroche) ; abonnements roslib qui s'empilent ;
+« actualiser » refusé pendant la cartographie ; état non redemandé après un
+silence du robot ; plus 5 mineurs (minuterie à vide, touches bloquées par une
+case cochée, flux gardés page cachée, bouton occupé perdu, première commande
+annoncée trop tard).
+
+Défauts trouvés par ces tests, corrigés :
+- roslib 1.4.1 : l'option `reconnect_on_close: false` casse tout abonnement ;
+- nœud tourelle : sans position annoncée par l'ESP32, il publiait l'angle demandé
+  comme atteint, même ESP32 muet (la page montrait un regard qui n'avait pas eu lieu) ;
+- serveur `http.server` : le navigateur pouvait garder d'anciens fichiers après une
+  mise à jour (mélange ancienne / nouvelle page).
+
+**Non vérifié** : le vrai robot (éteint), le vrai rosbridge, Gazebo (PC Ubuntu
+éteint). C'est l'objet de la recette.
+
+## 4. Recette du matin (robot allumé, depuis le PC Windows)
+
+1. `python outils/deployer.py` : envoie la branche, fusionne sur le Pi (les points
+   ajoutés depuis la page restent), recompile, relance. Rien n'est forcé.
+2. `python outils/recette_robot.py --tete` : chaque maillon vert ou rouge, avec
+   quoi faire ; rapport dans `essais/recettes/`.
+3. À la main sur la page (http://argos-pi.local:8080) : Manuel, « Prendre les
+   commandes », I J K L et le joystick tête, Recentrer ; Service, « Voir l'image »,
+   tête. Chaque action doit afficher un toast.
+4. Si tout est vert : `python outils/recette_robot.py --tete --roues` (robot dégagé).
+
+Si la tête reste immobile en Manuel, la recette dit quel maillon manque : page
+(toast « Tête »), nœud (`/argos/tete/etat` absent), ESP32 (« muette »), ou ordres
+(viser OK mais vitesse non).

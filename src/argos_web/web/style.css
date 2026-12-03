@@ -132,17 +132,46 @@ label { cursor: pointer; }
 .etiquette[data-role=manuel] { background: var(--orange); color: var(--fond); }
 .etiquette[data-echec] { background: var(--danger); color: #FFFFFF; }
 .entete-droite { display: flex; align-items: center; gap: 14px; }
+.entete-droite { position: relative; }
 .liaison { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 14px; white-space: nowrap; color: var(--danger-texte); }
 .liaison::before { content: ""; width: 9px; height: 9px; background: var(--direct); }
 body:not(.deconnecte) .liaison { color: var(--texte); }
 body:not(.deconnecte) .liaison::before { background: var(--ok); }
 
-/* Bandeau sous les onglets, seulement sans liaison avec le robot */
+/* ===== Barre d'état du robot (ui/sante.js) ===================================== */
+/* Vert = bon, orange = à faire, rouge = en panne, gris = inconnu. */
+button.sante {
+  display: inline-flex; align-items: center; gap: 10px; padding: 0 12px;
+  font-family: var(--mono); font-weight: 400; font-size: 13px; letter-spacing: 0;
+  background: transparent;
+}
+button.sante[data-pire=panne] { border-color: #7A2A2E; }
+.temoin { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--texte-2); }
+.temoin::before { content: ""; width: 9px; height: 9px; background: var(--eteint); }
+.temoin[data-niveau=ok]::before { background: var(--ok); }
+.temoin[data-niveau=attention]::before { background: var(--orange); }
+.temoin[data-niveau=attention] { color: var(--orange-texte); }
+.temoin[data-niveau=panne]::before { background: var(--direct); }
+.temoin[data-niveau=panne] { color: var(--danger-texte); }
+.sante-detail {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 25;
+  width: min(380px, 92vw); max-height: 70vh; overflow-y: auto; padding: 6px 14px;
+  background: var(--surface); border: 1px solid var(--bord); box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+}
+.ligne-sante { padding: 8px 0; border-bottom: 1px solid var(--bord-doux); }
+.ligne-sante:last-child { border-bottom: none; }
+.ligne-sante .tete-ligne { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ligne-sante .valeur { font-family: var(--mono); font-size: 13px; }
+.ligne-sante[data-niveau=ok] .valeur { color: var(--ok); }
+.ligne-sante[data-niveau=attention] .valeur { color: var(--orange-texte); }
+.ligne-sante[data-niveau=panne] .valeur { color: var(--danger-texte); }
+.ligne-sante .aide { margin: 4px 0 0; }
+
+/* Bandeau sous les onglets : problème qui empêche toute commande (ui/sante.js) */
 .bandeau-liaison {
-  display: none; max-width: 1408px; margin: 0 auto 12px; padding: 10px 14px;
+  display: block; max-width: 1408px; margin: 0 auto 12px; padding: 10px 14px;
   background: #2A1213; border-left: 3px solid var(--danger); color: var(--danger-texte); font-size: 15px;
 }
-body.deconnecte .bandeau-liaison { display: block; }
 @media (max-width: 1440px) { .bandeau-liaison { margin: 0 16px 12px; } }
 
 /* ===== Onglets des rôles ======================================================= */
@@ -433,6 +462,9 @@ button.stop {
   .sans-lidar { top: 10px; right: 12px; padding: 2px 8px; font-size: 11px; letter-spacing: 1px; }
   .sans-lidar .long { display: none; }   /* écran étroit : « SANS LIDAR » suffit */
   .liaison { font-size: 12px; gap: 6px; }
+  /* Barre d'état : les témoins seuls (couleurs) ; les noms sont dans le détail. */
+  button.sante { gap: 5px; padding: 0 8px; font-size: 0; }
+  .temoin { gap: 0; }
   .regle { top: 34px; width: 66%; }
   .regle .titre-regle { display: none; }
   .inclinaison { right: 10px; height: 58%; }
@@ -483,5 +515,52 @@ body.tiroir-ouvert .tiroir { transform: none; }
 #tiroir-liaison { color: var(--danger-texte); }
 body:not(.deconnecte) #tiroir-liaison { color: var(--texte); }
 
-/* Sans connexion au robot, les commandes sont désactivées. */
-body.deconnecte .commande { opacity: .4; pointer-events: none; }
+/* Sans connexion au robot, ou avant son premier signe de vie, les commandes sont
+   désactivées. */
+body.deconnecte .commande, body.robot-attente .commande { opacity: .4; pointer-events: none; }
+
+/* Commande partie, réponse attendue : le bouton pulse et ne renvoie rien. */
+button[aria-busy=true] { cursor: progress; animation: occupe .8s ease-in-out infinite alternate; }
+@keyframes occupe { from { opacity: 1; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy=true] { animation: none; opacity: .7; } }
+
+/* ===== Toasts : ce que devient chaque commande (ui/toasts.js) ================== */
+.toasts {
+  position: fixed; right: 16px; bottom: 16px; z-index: 30;
+  display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 6px 10px 12px;
+  background: var(--surface); border: 1px solid var(--bord); border-left: 3px solid var(--eteint);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5); pointer-events: auto;
+}
+.toast .symbole { flex: none; width: 20px; font-family: var(--mono); font-size: 16px; text-align: center; }
+.toast .corps { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.toast .corps strong { font-size: 16px; }
+.toast .corps span { font-size: 15px; color: var(--texte-2); }
+.toast .fermer { flex: none; min-height: 28px; min-width: 28px; padding: 0; font-size: 13px; letter-spacing: 0; background: transparent; border: none; clip-path: none; color: var(--discret); }
+.toast[data-statut=en-cours] { border-left-color: var(--tete); }
+.toast[data-statut=en-cours] .symbole { color: var(--tete); }
+.toast[data-statut=ok] { border-left-color: var(--ok); }
+.toast[data-statut=ok] .symbole { color: var(--ok); }
+.toast[data-statut=info] { border-left-color: var(--tete); }
+.toast[data-statut=refus] { border-left-color: var(--orange); }
+.toast[data-statut=refus] .symbole { color: var(--orange-texte); }
+.toast[data-statut=erreur] { border-left-color: var(--danger); background: #1E1012; }
+.toast[data-statut=erreur] .symbole { color: var(--danger-texte); }
+@media (max-width: 600px) {
+  .toasts { top: 8px; bottom: auto; right: 8px; width: calc(100vw - 16px); }
+}
+
+/* ===== Dialogue de confirmation (ui/dialogue.js) =============================== */
+.dialogue-fond {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(0, 0, 0, .6);
+}
+.dialogue {
+  width: min(440px, 100%); padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  background: var(--surface); border: 1px solid var(--bord); clip-path: var(--coupe-large);
+}
+.dialogue h2 { margin: 0; font-size: 20px; letter-spacing: 1px; color: var(--texte); }
+.dialogue p { margin: 0; color: var(--texte-2); }

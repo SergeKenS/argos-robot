@@ -547,6 +547,26 @@ def test_placer_confirme_par_amcl(robot):
     assert robot.place
 
 
+def test_deux_placements_le_premier_recoit_une_reponse(robot):
+    robot.recevoir_commande(commande('placer 1 1 0', 'c1'))
+    robot.recevoir_commande(commande('placer 2 2 0', 'c2'))
+    robot.tour()
+    finales = [(r['id'], r['statut']) for r in reponses(robot) if r['statut'] != 'recu']
+    assert finales == [('c1', 'refus')]
+    robot.recevoir_pose(pose_amcl(2.0, 2.0))
+    assert (reponses(robot)[-1]['id'], reponses(robot)[-1]['statut']) == ('c2', 'ok')
+
+
+def test_actualiser_permis_pendant_la_cartographie(robot):
+    robot.recevoir_commande(commande('cartographier', 'c1'))
+    robot.tour()
+    robot.recevoir_commande(commande('actualiser', 'c2'))
+    robot.tour()
+    derniere = reponses(robot)[-1]
+    assert (derniere['id'], derniere['statut']) == ('c2', 'ok')
+    assert derniere['etat'].startswith('CARTOGRAPHIE')
+
+
 def test_placer_sans_reponse_d_amcl(robot, monkeypatch):
     robot.recevoir_commande(commande('placer 1 1 0', 'c1'))
     robot.tour()

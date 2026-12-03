@@ -1,0 +1,58 @@
+// noyau/textes.js : les phrases montrées à l'utilisateur (non-spécialiste).
+// Commandes du répartiteur et états du robot, traduits en français courant.
+
+export const lisible = (nom) => (nom || "").replace(/_/g, " ");
+
+// Commande → ce que l'utilisateur a demandé (titre du toast).
+export function commandeEnClair(texte) {
+  const [mot, ...args] = texte.trim().split(/\s+/);
+  const nom = lisible(args[0]);
+  switch (mot) {
+    case "appel": return `Aller à ${nom}`;
+    case "patrouille": return "Lancer la patrouille";
+    case "base": return "Retour à la base";
+    case "veille": return "Veille";
+    case "manuel": return "Prendre les commandes";
+    case "aligner": return "Aligner le corps sur la tête";
+    case "ajouter": return `Enregistrer le point ${nom}`;
+    case "supprimer": return `Supprimer le point ${nom}`;
+    case "definir_patrouille": return "Modifier la patrouille";
+    case "carte": return `Charger la carte ${nom}`;
+    case "redemarrer_navigation": return "Redémarrer la navigation";
+    case "cartographier": return "Commencer une nouvelle carte";
+    case "enregistrer": return `Enregistrer la carte ${nom}`;
+    case "abandonner": return "Abandonner la nouvelle carte";
+    case "placer": return "Placer le robot";
+    case "actualiser": return "Actualiser";
+    default: return texte;
+  }
+}
+
+// Commande acceptée sans message du robot → ce qui se passe maintenant.
+export function succesEnClair(texte) {
+  const [mot, ...args] = texte.trim().split(/\s+/);
+  const nom = lisible(args[0]);
+  switch (mot) {
+    case "appel": return `Le robot part vers ${nom}.`;
+    case "base": return "Le robot rentre à la base.";
+    case "patrouille": return "Patrouille lancée.";
+    case "veille": return "Le robot est au repos.";
+    case "manuel": return "Le robot obéit maintenant à la page.";
+    case "cartographier": return "Promenez le robot pour dessiner la carte.";
+    default: return "Fait.";
+  }
+}
+
+// État du robot (/argos/etat) → phrase.
+export function etatEnClair(mode, cible) {
+  const nom = lisible(cible);
+  switch (mode) {
+    case "VEILLE": return "Le robot est au repos (veille).";
+    case "APPEL": return `Le robot se rend à ${nom}.`;
+    case "PATROUILLE": return `Patrouille : en route vers ${nom}.`;
+    case "ECHEC": return `Le robot n'a pas pu atteindre ${nom}. Il attend une commande.`;
+    case "CARTOGRAPHIE": return "Cartographie : promenez le robot pour dessiner la carte.";
+    case "MANUEL": return "Commandes prises : le robot obéit à la page.";
+    default: return `État : ${[mode, cible].filter(Boolean).join(" ")}`;
+  }
+}

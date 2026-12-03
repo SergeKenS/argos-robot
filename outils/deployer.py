@@ -1,0 +1,95 @@
+"""Installe la branche courante sur le robot et le relance, en une commande.
+
+Étapes (chacune s'arrête net si elle échoue, rien n'est forcé) :
+  1. envoie la branche au Pi (git push par SSH, sans toucher à GitHub) ;
+  2. sur le Pi : fusion « fast-forward » seulement. Les changements locaux du Pi
+     (ex. points ajoutés depuis la page dans maps/) sont gardés ; si la fusion
+     devait les écraser, git refuse et le script s'arrête ;
+  3. arrête le robot, recompile argos_base, argos_mission, argos_web et relance
+     (essais/navigation/nav.sh) ;
+  4. attend que la page et le répartiteur répondent.
+Ensuite : python outils/recette_robot.py --tete
+
+Usage (depuis la racine du dépôt, robot allumé) :
+  python outils/deployer.py                  carte « maison »
+  python outils/deployer.py --carte atelier
+"""
+import argparse
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+HOTE = 'serge@argos-pi.local'
+DEPOT_PI = '/home/serge/Documents/Projet/argos_ws'
+CLE = os.path.expanduser('~/.ssh/id_ed25519_argos')
+SSH = ['ssh', '-i', CLE, '-o', 'ConnectTimeout=10', HOTE]
+
+
+def lancer(commande, **options):
+    print('$ ' + ' '.join(commande), flush=True)
+    return subprocess.run(commande, **options)
+
+
+def sur_le_pi(script):
+    """Exécute un script bash sur le Pi ; renvoie (code, sortie)."""
+    resultat = lancer(SSH + [f'bash -lc {quoter(script)}'], capture_output=True, text=True,
+                      encoding='utf-8', errors='replace')
+    sortie = (resultat.stdout + resultat.stderr).strip()
+    if sortie:
+        print(sortie)
+    return resultat.returncode, sortie
+
+
+def quoter(texte):
+    return "'" + texte.replace("'", "'\\''") + "'"
+
+
+def arreter(message):
+    print(f'\n✘ {message}')
+    sys.exit(1)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--carte', default='maison', help='carte chargée au démarrage')
+    options = parser.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    racine = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    os.chdir(racine)
+    branche = subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip()
+
+    # 1. Envoi de la branche.
+    env = dict(os.environ, GIT_SSH_COMMAND=f'ssh -i "{CLE}" -o ConnectTimeout=10')
+    if lancer(['git', 'push', f'ssh://{HOTE}{DEPOT_PI}',
+               f'{branche}:refs/remotes/windows/{branche}'], env=env).returncode:
+        arreter('Envoi impossible : robot éteint, autre Wi-Fi, ou clé SSH absente.')
+
+    # 2. Fusion sur le Pi (fast-forward seulement ; changements locaux gardés).
+    code, _ = sur_le_pi(f'cd {DEPOT_PI} && echo "Branche du Pi : $(git branch --show-current)" '
+                        f'&& git status --short && git merge --ff-only windows/{branche}')
+    if code:
+        arreter('Fusion refusée sur le Pi (voir ci-dessus) : rien n\'a été changé.')
+
+    # 3. Arrêt, compilation, relance.
+    code, sortie = sur_le_pi(f'cd {DEPOT_PI} && bash essais/navigation/nav.sh stop '
+                             f'&& bash essais/navigation/nav.sh start {options.carte}')
+    if code or 'Failed' in sortie:
+        arreter('Compilation ou lancement en échec : ~/argos_claude/nav/build.log sur le Pi.')
+
+    # 4. Attente : page servie et répartiteur qui publie.
+    hote = HOTE.split('@')[1]
+    for _ in range(60):
+        try:
+            with urllib.request.urlopen(f'http://{hote}:8080/noyau/commandes.js', timeout=2):
+                print(f'\n✔ Robot relancé. Page : http://{hote}:8080')
+                print('Ensuite : python outils/recette_robot.py --tete')
+                return
+        except OSError:
+            time.sleep(2)
+    arreter('La page ne répond pas après 2 min : ~/argos_claude/nav/robot.log sur le Pi.')
+
+
+if __name__ == '__main__':
+    main()

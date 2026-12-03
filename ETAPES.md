@@ -1,6 +1,6 @@
 # Feuille de route
 
-Mise à jour le 2026-12-02. Principe : un composant, un essai, une mesure. Peu de
+Mise à jour le 2026-12-03. Principe : un composant, un essai, une mesure. Peu de
 fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE.md`.
 
 | Phase | Contenu | État |
@@ -8,7 +8,7 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
 | 0. Simulation | Étapes 1 à 6 plus bas : clavier, SLAM, Nav2, points, répartiteur, page web | Fait |
 | 1. Base logicielle | Répartiteur en rôles (ex-fonctionnalités), tests automatiques, application web, rôle Manuel | Validé en simulation (2026-11-13) ; application (2026-11-20) ; lancement réel et rôle Manuel ✔ (2026-12-02) ; reste 3 (protéger la page) |
 | 2. Essais par composant | Tourelle, Pi 5, LiDAR, moteurs, alimentation | Tourelle, Pi, moteurs ✔ ; LiDAR seul ✔ (2026-11-28) ; robot monté, première carte réelle ✔ (2026-12-01, `maps/maison.yaml`) |
-| 3. Robot réel | Assemblage, pilotes, refaire les étapes 1 à 6 sur le vrai robot | Intégré et vérifié de bout en bout (2026-12-02) : aller, retour, patrouille, Manuel, tête en route, cartographie depuis le répartiteur ; reste : essais longs, autonomie de la batterie |
+| 3. Robot réel | Assemblage, pilotes, refaire les étapes 1 à 6 sur le vrai robot | Intégré (2026-12-02) : aller, retour, patrouille, Manuel, cartographie. Écart trouvé ensuite : tête muette en Manuel, d'où la refonte de l'interface (2026-12-03, testée sans robot, **recette du robot à faire**) ; reste : essais longs, autonomie de la batterie |
 | 4. Tête | Tourelle sur le robot, nœud « regard », rôle Suivi | À venir |
 | 5. Supervision | Claude comme superviseur, rôle Observation | À venir |
 
@@ -374,6 +374,34 @@ Si le robot n'a pas été placé dans les 5 min, Nav2 abandonne son démarrage e
 toute destination. Sans rien relancer : placer le robot, puis bouton **Redémarrer la
 navigation** (Réglages), ou commande `redemarrer_navigation`. Le répartiteur configure
 puis active un par un les serveurs de navigation restés arrêtés.
+
+## Commandes avec réponse, santé, page refaite, tests (2026-12-03) : recette à faire
+
+Pourquoi : une commande pouvait se perdre sans un mot, et la page ne disait pas
+si le robot l'avait reçue. Audit et plan : `essais/refonte_interface/`.
+- Chaque commande porte un identifiant ; le répartiteur répond sur `/argos/reponse`
+  (reçu, puis fait / refusé / erreur) ; file d'attente, plus de commande perdue.
+- Santé du robot sur `/argos/sante` (1 fois/s, seulement si une page écoute) :
+  répartiteur, navigation, placé, roues, LiDAR, tête. La tête signale son ESP32
+  sur `/argos/tete/etat`.
+- Page refaite : chaque commande suit un toast ; barre de témoins dans l'en-tête ;
+  dialogues dans la page ; un seul module parle à ROS (`web/noyau/liaison.js`).
+- Page servie par `serveur_page.py` (le navigateur revérifie chaque fichier : pas
+  de mélange ancienne / nouvelle page après une mise à jour).
+
+Vérifier sans robot (Windows ou Ubuntu, depuis la racine du dépôt) :
+```
+python -m pip install pytest flake8 playwright websockets pyyaml pillow
+python outils/verifier.py
+```
+Montrer la page sans robot : `python src/argos_web/test/robot_factice.py`, puis
+http://localhost:8080.
+
+Recette du vrai robot (depuis le PC, robot démarré) :
+```
+python outils/recette_robot.py --tete            # puis --roues, robot dégagé
+```
+Rapport écrit dans `essais/recettes/`.
 
 ## Monde plus grand : entrepôt (à tester)
 

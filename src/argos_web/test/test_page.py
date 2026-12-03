@@ -1,0 +1,494 @@
+"""Tests de la page web : un vrai navigateur contre le robot factice (sans ROS).
+
+Ce que l'utilisateur fait (cliquer, tenir une touche, recharger) et ce qu'il doit
+voir (toast, témoin de santé, étiquette, bandeau), y compris en panne : ESP32
+muet, répartiteur arrêté, liaison coupée. Chaque commande doit finir par dire ce
+qu'elle est devenue : jamais de silence.
+
+Lancement (depuis la racine du dépôt) :
+  python -m pip install playwright pytest websockets pyyaml pillow
+  python -m pytest src/argos_web/test/test_page.py
+Navigateur : Chrome ou Edge déjà installés (sinon : python -m playwright install chromium).
+À lancer seul (pas dans la même commande que les tests d'argos_mission : le robot
+factice remplace rclpy pour tout le processus).
+"""
+import os
+import re
+import sys
+import time
+
+import pytest
+
+sync_api = pytest.importorskip('playwright.sync_api')
+expect = sync_api.expect
+
+sys.path.insert(0, os.path.dirname(__file__))
+import robot_factice as rf  # noqa: E402
+
+PORT = 18080                  # la page ; rosbridge et caméra : 9090 et 8081 (fixés par la page)
+URL = f'http://localhost:{PORT}/'
+LONG = 15000                  # ms : attente d'un témoin de santé (sonde de la tête : ~8 s)
+
+
+# =============================================================================
+# Montage : un robot factice et un navigateur pour tout le fichier
+# =============================================================================
+
+@pytest.fixture(scope='module')
+def factice():
+    robot = rf.demarrer(port_page=PORT, silencieux=True)
+    yield robot
+    robot.arreter()
+
+
+@pytest.fixture(scope='module')
+def navigateur():
+    with sync_api.sync_playwright() as p:
+        nav = None
+        for canal in ('chrome', 'msedge', None):
+            try:
+                nav = p.chromium.launch(channel=canal) if canal else p.chromium.launch()
+                break
+            except Exception:  # navigateur absent : on essaie le suivant
+                continue
+        if nav is None:
+            pytest.skip('aucun navigateur Chromium (python -m playwright install chromium)')
+        yield nav
+        nav.close()
+
+
+def remettre_en_etat(factice):
+    """Plus aucune panne, robot en veille : chaque test part du même état."""
+    factice.esp32.muet = factice.esp32.bloque = False
+    factice.rosbridge.bloque = False
+    factice.corps.amcl_repond = True
+    factice.repartiteur_suspendu.clear()
+    factice.bus.publier('/argos/commande', rf.Msg(data='veille'))
+
+
+@pytest.fixture
+def page(factice, navigateur):
+    remettre_en_etat(factice)
+    contexte = navigateur.new_context(viewport={'width': 1400, 'height': 900})
+    onglet = contexte.new_page()
+    erreurs = []
+    onglet.on('pageerror', lambda e: erreurs.append(f'{e}\n{e.stack}'))
+    onglet.on('console', lambda m: erreurs.append(m.text) if m.type == 'error' else None)
+    onglet.goto(URL + '#service')
+    attendre_robot(onglet)
+    expect(onglet.locator('#etiquette-etat')).to_have_text('VEILLE')
+    yield onglet
+    contexte.close()
+    assert erreurs == [], 'erreurs JavaScript dans la page :\n' + '\n'.join(erreurs)
+
+
+# =============================================================================
+# Outils
+# =============================================================================
+
+def attendre_robot(page):
+    """Page reliée et robot qui répond (santé reçue récemment)."""
+    expect(page.locator('body')).not_to_have_class(re.compile('deconnecte|robot-attente|robot-muet'),
+                                                   timeout=8000)
+
+
+def toast(page, titre):
+    """Le dernier toast de cette commande."""
+    return page.locator('.toast', has=page.locator('strong', has_text=titre)).last
+
+
+def attendre_toast(page, titre, statut, texte=None, timeout=8000):
+    t = toast(page, titre)
+    expect(t).to_have_attribute('data-statut', statut, timeout=timeout)
+    if texte:
+        expect(t).to_contain_text(texte)
+    return t
+
+
+def temoin(page, nom):
+    return page.locator(f'#sante .temoin[data-nom="{nom}"]')
+
+
+def montrer(page, role):
+    page.locator('#onglets button', has_text=re.compile(role, re.I)).click()
+
+
+def ouvrir_details(page, titre):
+    """Ouvre un bloc repliable (« Points », « Réglages ») s'il est fermé."""
+    bloc = page.locator('details', has=page.locator('summary', has_text=re.compile(titre, re.I)))
+    if not bloc.evaluate('b => b.open'):
+        bloc.locator('summary').click()
+    return bloc
+
+
+def confirmer(page, bouton):
+    dialogue = page.locator('.dialogue')
+    expect(dialogue).to_be_visible()
+    dialogue.locator('button', has_text=bouton).click()
+    expect(dialogue).to_have_count(0)
+
+
+def ecran(page, canvas, x, y):
+    """Coordonnées dans la fenêtre d'un point de la carte (mètres), même calcul que carte.js."""
+    return page.evaluate("""async ([id, x, y]) => {
+      const { robot } = await import('/noyau/robot.js');
+      const c = document.getElementById(id), i = robot.carte.info;
+      const e = Math.min(c.width / i.width, c.height / i.height);
+      const dx = (c.width - i.width * e) / 2, dy = (c.height - i.height * e) / 2;
+      const px = dx + ((x - i.origin.position.x) / i.resolution) * e;
+      const py = dy + (i.height - (y - i.origin.position.y) / i.resolution) * e;
+      const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      return [r.left + px / dpr, r.top + py / dpr];
+    }""", [canvas, x, y])
+
+
+def placer(page):
+    """Place le robot sur le point « base », regard vers +x."""
+    base = page.evaluate("async () => (await import('/noyau/robot.js')).robot.points.base")
+    page.click('#btn-placer')
+    x0, y0 = ecran(page, 'service-canvas', base['x'], base['y'])
+    x1, y1 = ecran(page, 'service-canvas', base['x'] + 1.0, base['y'])
+    page.mouse.move(x0, y0)
+    page.mouse.down()
+    page.mouse.move(x1, y1, steps=5)
+    page.mouse.up()
+    attendre_toast(page, 'Placer le robot', 'ok')
+    expect(temoin(page, 'Placé')).to_have_attribute('data-niveau', 'ok', timeout=5000)
+
+
+def tenir(page, touche, duree=0.6):
+    page.keyboard.down(touche)
+    time.sleep(duree)
+    page.keyboard.up(touche)
+
+
+def prendre_les_commandes(page):
+    montrer(page, 'manuel')
+    page.click('#btn-prendre')
+    attendre_toast(page, 'Prendre les commandes', 'ok')
+    expect(page.locator('#voile-manuel')).to_be_hidden()
+
+
+# =============================================================================
+# Tests (dans l'ordre : sans placement d'abord, puis robot placé)
+# =============================================================================
+
+def test_sante_au_chargement(page):
+    for nom in ('Liaison', 'Robot', 'Roues', 'LiDAR', 'Tête'):
+        expect(temoin(page, nom)).to_have_attribute('data-niveau', 'ok', timeout=LONG)
+    expect(page.locator('#bandeau-liaison')).to_be_hidden()
+    # Le détail s'ouvre et dit quoi faire.
+    page.click('#sante')
+    expect(page.locator('#sante-detail')).to_be_visible()
+    expect(page.locator('#sante-detail')).to_contain_text('ESP32 de la tête répond')
+    page.keyboard.press('Escape')
+    expect(page.locator('#sante-detail')).to_be_hidden()
+
+
+def test_destination_refusee_sans_placement_est_dite(page):
+    page.click('#btn-base')
+    t = toast(page, 'Retour à la base')
+    expect(t).to_have_attribute('data-statut', re.compile('refus|erreur'), timeout=8000)
+    expect(t).to_contain_text('placer')
+
+
+def test_dialogue_annule_par_echap(page, factice):
+    commandes = factice.bus.espionner('/argos/commande')
+    avant = len(commandes)
+    montrer(page, 'cartographie')
+    page.click('#btn-cartographier')
+    expect(page.locator('.dialogue')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('.dialogue')).to_have_count(0)
+    time.sleep(0.5)
+    assert len(commandes) == avant, 'une commande est partie malgré « Annuler »'
+    expect(page.locator('.toast')).to_have_count(0)
+
+
+def test_placer_le_robot(page, factice):
+    placer(page)
+    assert factice.corps.place
+
+
+def test_appel_puis_arrivee(page, factice):
+    page.locator('#points-appel button', has_text='couloir').click()
+    attendre_toast(page, 'Aller à couloir', 'ok', 'part vers couloir')
+    expect(page.locator('#etiquette-etat')).to_have_text('APPEL')
+    expect(page.locator('#bloc-en-cours')).to_be_visible()
+    # Le corps simulé roule à 1 m/s : arrivée en quelques secondes.
+    expect(page.locator('#etiquette-etat')).not_to_have_text('APPEL', timeout=30000)
+    expect(page.locator('#journal')).to_contain_text('couloir')
+
+
+def ramener_a_la_base(page, factice):
+    """Robot posé sur « base » : les appels suivants ont un vrai trajet à faire."""
+    base = page.evaluate("async () => (await import('/noyau/robot.js')).robot.points.base")
+    with factice.corps.verrou:
+        factice.corps.x, factice.corps.y = base['x'], base['y']
+
+
+def test_commandes_rapprochees_aucune_perdue(page, factice):
+    ramener_a_la_base(page, factice)
+    # Deux appels dans le même instant : avant, le premier était perdu sans un mot.
+    page.evaluate("""() => {
+      const boutons = [...document.querySelectorAll('#points-appel button')];
+      boutons.find(b => b.textContent === 'salon').click();
+      boutons.find(b => b.textContent === 'couloir').click();
+    }""")
+    attendre_toast(page, 'Aller à salon', 'ok')
+    attendre_toast(page, 'Aller à couloir', 'ok')
+    expect(page.locator('#etiquette-etat')).to_have_text('APPEL')
+    expect(page.locator('#en-cours-titre')).to_contain_text('couloir')
+
+
+def test_veille_depuis_l_entete(page, factice):
+    ramener_a_la_base(page, factice)
+    page.locator('#points-appel button', has_text='salon').click()
+    attendre_toast(page, 'Aller à salon', 'ok')
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'ok')
+    expect(page.locator('#etiquette-etat')).to_have_text('VEILLE')
+
+
+def test_points_ajout_patrouille_suppression(page):
+    ouvrir_details(page, 'points')
+    page.fill('#nom-point', 'essai page')            # espace remplacé par « _ »
+    expect(page.locator('#nom-point')).to_have_value('essai_page')
+    page.click('#btn-ajout-robot')
+    attendre_toast(page, 'Enregistrer le point essai page', 'ok')
+    expect(page.locator('#nom-point')).to_have_value('')
+    ligne = page.locator('#liste-points li', has=page.locator('.nom', has_text='essai_page'))
+    expect(ligne).to_have_count(1)
+
+    ligne.locator('input[type=checkbox]').check()
+    attendre_toast(page, 'Modifier la patrouille', 'ok')
+    expect(page.locator('#ordre-patrouille')).to_contain_text('essai_page')
+    ligne.locator('input[type=checkbox]').uncheck()
+    attendre_toast(page, 'Modifier la patrouille', 'ok')
+    expect(page.locator('#ordre-patrouille')).not_to_contain_text('essai_page')
+
+    ligne.locator('button').click()
+    confirmer(page, 'Supprimer')
+    attendre_toast(page, 'Supprimer le point essai page', 'ok')
+    expect(ligne).to_have_count(0)
+
+
+def test_marge_de_securite(page):
+    ouvrir_details(page, 'réglages')
+    page.evaluate("""() => {
+      const c = document.getElementById('curseur-marge');
+      c.value = '0.3'; c.dispatchEvent(new Event('input'));
+    }""")
+    page.click('#btn-marge')
+    attendre_toast(page, 'Marge de sécurité 0,30 m', 'ok')
+    assert abs(rf.MARGE['valeur'] - 0.30) < 1e-6
+
+
+def test_redemarrer_la_navigation(page):
+    ouvrir_details(page, 'réglages')
+    page.click('#btn-redemarrer')
+    attendre_toast(page, 'Redémarrer la navigation', 'ok', timeout=10000)
+
+
+def test_tete_depuis_service(page, factice):
+    page.click('#btn-camera')
+    expect(page.locator('#camera-contenu')).to_be_visible()
+    depart = list(factice.esp32.position)
+    tenir(page, 'l')
+    assert factice.esp32.position[0] != pytest.approx(depart[0], abs=2), 'la tête n\'a pas tourné'
+    expect(page.locator('#service-tete-lacet')).to_contain_text('droite')
+    page.keyboard.press('r')
+    attendre_toast(page, 'Recentrer la tête', 'ok', 'droit devant')
+
+
+def test_manuel_tete_conduite_et_stop(page, factice):
+    prendre_les_commandes(page)
+    # Tête : I = regarder vers le haut.
+    depart = list(factice.esp32.position)
+    tenir(page, 'i')
+    assert factice.esp32.position[1] != pytest.approx(depart[1], abs=2), 'la tête n\'a pas bougé'
+    expect(page.locator('#tete-tangage')).to_contain_text('haut')
+    # Corps : W = avancer ; les ordres arrivent au robot (cmd_vel).
+    vitesses = factice.bus.espionner('/cmd_vel')
+    avant = len(vitesses)
+    tenir(page, 'w', 0.5)
+    assert any(v['linear']['x'] > 0 for v in vitesses[avant:]), 'aucun ordre d\'avancer'
+    # Espace = STOP : ordres « vitesse 0 » répétés (un ordre d'avancer encore en
+    # route peut arriver juste avant ; seuls les derniers comptent).
+    page.keyboard.press('Space')
+    time.sleep(0.6)
+    assert len(vitesses) >= 3 and all(v['linear']['x'] == 0 for v in vitesses[-3:])
+    assert factice.corps.v == 0
+    page.click('#btn-recentrer')
+    attendre_toast(page, 'Recentrer la tête', 'ok')
+    page.click('#btn-aligner')
+    t = toast(page, 'Aligner le corps sur la tête')
+    expect(t).not_to_have_attribute('data-statut', 'en-cours', timeout=10000)
+
+
+def test_tete_muette_signalee(page, factice):
+    prendre_les_commandes(page)
+    factice.esp32.muet = True
+    expect(temoin(page, 'Tête')).to_have_attribute('data-niveau', 'panne', timeout=LONG)
+    tenir(page, 'i', 0.3)
+    attendre_toast(page, 'Tête', 'erreur', 'ESP32')
+    page.click('#btn-recentrer')
+    attendre_toast(page, 'Recentrer la tête', 'erreur')
+    factice.esp32.muet = False
+    expect(temoin(page, 'Tête')).to_have_attribute('data-niveau', 'ok', timeout=LONG)
+
+
+def test_repartiteur_muet_puis_reponse_tardive(page, factice):
+    factice.repartiteur_suspendu.set()
+    expect(page.locator('body')).to_have_class(re.compile('robot-muet'), timeout=6000)
+    expect(page.locator('#bandeau-liaison')).to_be_visible()
+    expect(page.locator('#bandeau-liaison')).to_contain_text('ne répond pas')
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'erreur', 'ne répond pas', timeout=6000)
+    # Le robot repart : la commande attendait dans la file, le toast se met à jour.
+    factice.repartiteur_suspendu.clear()
+    attendre_toast(page, 'Veille', 'ok', timeout=8000)
+    expect(page.locator('#bandeau-liaison')).to_be_hidden(timeout=5000)
+
+
+def test_liaison_coupee_resultat_inconnu_puis_reconnexion(page, factice):
+    # Une commande attend sa réponse quand la liaison tombe. Le répartiteur doit
+    # être vraiment arrêté (robot muet), sinon il traite la commande avant la coupure.
+    factice.repartiteur_suspendu.set()
+    expect(page.locator('body')).to_have_class(re.compile('robot-muet'), timeout=6000)
+    page.click('#btn-veille')
+    expect(toast(page, 'Veille')).to_be_visible()
+    factice.rosbridge.couper_clients()
+    attendre_toast(page, 'Veille', 'erreur', 'résultat inconnu', timeout=5000)
+    expect(temoin(page, 'Liaison')).to_have_attribute('data-niveau', 'panne')
+    factice.repartiteur_suspendu.clear()
+    # Reconnexion seule (essai toutes les 3 s), puis état retrouvé.
+    attendre_robot(page)
+    expect(page.locator('#etiquette-etat')).to_have_text('VEILLE')
+    expect(page.locator('#bandeau-liaison')).to_be_hidden()
+
+
+def test_recue_puis_robot_muet_ne_reste_pas_en_cours(page, factice):
+    # Le robot accuse réception puis se tait (répartiteur planté) : le toast ne
+    # doit pas rester « en cours » pour toujours.
+    factice.corps.amcl_repond = False            # « placer » attend AMCL : réponse reportée
+    page.click('#btn-placer')
+    x0, y0 = ecran(page, 'service-canvas', 9.0, -10.0)
+    page.mouse.move(x0, y0)
+    page.mouse.down()
+    page.mouse.move(x0 + 30, y0, steps=3)
+    page.mouse.up()
+    expect(toast(page, 'Placer le robot')).to_contain_text('Reçue')
+    factice.repartiteur_suspendu.set()
+    attendre_toast(page, 'Placer le robot', 'erreur', 'ne répond plus', timeout=8000)
+    factice.repartiteur_suspendu.clear()
+    attendre_robot(page)
+    # AMCL toujours muet : le robot finit par répondre « erreur » ; le toast le dit.
+    attendre_toast(page, 'Placer le robot', 'erreur', timeout=10000)
+    factice.corps.amcl_repond = True
+    placer(page)                                 # pour les tests suivants
+
+
+def test_conduite_refusee_quand_le_robot_est_muet(page, factice):
+    prendre_les_commandes(page)
+    corps = factice.bus.espionner('/argos/manuel/corps')
+    factice.repartiteur_suspendu.set()
+    expect(page.locator('body')).to_have_class(re.compile('robot-muet'), timeout=6000)
+    avant = len(corps)
+    tenir(page, 'w', 0.5)
+    assert all(m['linear']['x'] <= 0 for m in corps[avant:]), "ordre d'avancer envoyé à un robot muet"
+    factice.repartiteur_suspendu.clear()
+    attendre_robot(page)
+    tenir(page, 'w', 0.3)                         # le robot répond de nouveau : on peut rouler
+    assert any(m['linear']['x'] > 0 for m in corps[avant:])
+    page.keyboard.press('Space')
+
+
+def test_page_cachee_coupe_les_flux_sans_doublon(page, factice):
+    cacher = """(oui) => {
+      Object.defineProperty(document, 'hidden', { value: oui, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }"""
+
+    def abonnes(topic):
+        return factice.bus.compteurs_ponts.get(topic, 0)
+
+    # Les pages des tests précédents finissent de se fermer.
+    fin = time.monotonic() + 5
+    while abonnes('/odom') != 1 and time.monotonic() < fin:
+        time.sleep(0.1)
+    assert abonnes('/odom') == 1 and abonnes('/argos/sante') == 1
+    for _ in range(5):
+        page.evaluate(cacher, True)
+        time.sleep(0.3)
+        assert abonnes('/odom') == 0 and abonnes('/argos/sante') == 0
+        assert abonnes('/argos/reponse') == 1           # les réponses restent écoutées
+        page.evaluate(cacher, False)
+        time.sleep(0.3)
+    assert abonnes('/odom') == 1 and abonnes('/argos/sante') == 1
+    # Côté navigateur aussi, un seul écouteur (roslib les empilait sans le rappel).
+    ecouteurs = page.evaluate("""async () => {
+      const { liaison } = await import('/noyau/liaison.js');
+      return liaison.topic('/odom').ros.listeners('message').length;
+    }""")
+    assert ecouteurs == 1
+    attendre_robot(page)                                  # santé revenue, actualisation faite
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'ok')
+
+
+def test_rechargement_retrouve_l_etat(page, factice):
+    ramener_a_la_base(page, factice)
+    page.locator('#points-appel button', has_text='salon').click()
+    attendre_toast(page, 'Aller à salon', 'ok')
+    page.reload()
+    attendre_robot(page)
+    expect(page.locator('#etiquette-etat')).to_have_text('APPEL')
+    expect(page.locator('#points-appel button', has_text='couloir')).to_be_visible()
+    expect(page.locator('#service-message-carte')).to_be_hidden()   # carte reçue
+
+
+def test_commande_sans_liaison_dite(page, factice):
+    factice.rosbridge.bloque = True        # la page croit être reliée, rien ne passe
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'erreur', 'ne répond pas', timeout=6000)
+    factice.rosbridge.bloque = False
+
+
+def test_changer_de_carte(page):
+    page.select_option('#choix-carte', 'atelier')
+    page.click('#btn-charger-carte')
+    confirmer(page, 'Charger')
+    attendre_toast(page, 'Charger la carte atelier', 'ok', timeout=15000)
+    expect(page.locator('#service-titre-carte')).to_contain_text('atelier')
+    expect(temoin(page, 'Placé')).to_have_attribute('data-niveau', 'attention', timeout=5000)
+    # Retour à la carte de départ, pour les tests suivants.
+    page.select_option('#choix-carte', 'maison')
+    page.click('#btn-charger-carte')
+    confirmer(page, 'Charger')
+    attendre_toast(page, 'Charger la carte maison', 'ok', timeout=15000)
+
+
+def test_cartographie_complete(page, factice):
+    montrer(page, 'cartographie')
+    page.click('#btn-cartographier')
+    confirmer(page, 'Commencer')
+    attendre_toast(page, 'Commencer une nouvelle carte', 'ok', timeout=10000)
+    expect(page.locator('#etiquette-etat')).to_have_text('CARTOGRAPHIE')
+    # Promener le robot : W part sur /cmd_vel_nav (lisseur puis collision_monitor).
+    vitesses = factice.bus.espionner('/cmd_vel_nav')
+    avant = len(vitesses)
+    tenir(page, 'w', 0.4)
+    assert any(v['linear']['x'] > 0 for v in vitesses[avant:])
+    # Un nom déjà pris est refusé avant l'envoi.
+    page.fill('#nom-carte', 'maison')
+    expect(page.locator('#btn-enregistrer')).to_be_disabled()
+    # Page rechargée pendant la cartographie : l'état revient, sans refus.
+    page.reload()
+    attendre_robot(page)
+    expect(page.locator('#etiquette-etat')).to_have_text('CARTOGRAPHIE')
+    expect(page.locator('#journal')).not_to_contain_text('Cartographie en cours : enregistrer')
+    page.fill('#nom-carte', 'essai_page')
+    page.click('#btn-enregistrer')
+    attendre_toast(page, 'Enregistrer la carte essai page', 'ok', timeout=15000)
+    expect(page.locator('#etiquette-etat')).not_to_have_text('CARTOGRAPHIE')

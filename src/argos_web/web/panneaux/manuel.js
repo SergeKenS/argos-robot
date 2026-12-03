@@ -9,13 +9,17 @@
 import { Croix } from "../outils/croix.js";
 import { Joystick } from "../outils/joystick.js";
 import { Flux } from "../outils/flux.js";
-import { teteDuRobot, texteAngle } from "../outils/tete.js";
+import { teteDuRobot, PiloteTete, texteAngle } from "../outils/tete.js";
+import { liaison } from "../noyau/liaison.js";
+import { brancher } from "../noyau/commandes.js";
+import { clavier } from "../ui/clavier.js";
 
 // ----- Liaison avec le robot --------------------------------------------------
 const COMMANDE_ENTRER = "manuel";              // commande au répartiteur
 const COMMANDE_ALIGNER = "aligner";            // le corps pivote vers le regard de la tête
 const TOPIC_CORPS = "/argos/manuel/corps";     // geometry_msgs/Twist : avance m/s, rotation rad/s
 // La tête (vitesse, recentrage, angles) passe par outils/tete.js.
+// Toutes les commandes au répartiteur passent par noyau/commandes.js (toast de suivi).
 
 // ----- Vitesses ---------------------------------------------------------------
 const AVANCE_MAX = 0.70;                       // m/s (vitesse_max de base.yaml, mesurée)
@@ -25,7 +29,9 @@ const DUREE_FREINAGE = 1500;                   // ms : STOP envoie « vitesse 0 
 // Débattement de la tourelle autour de son centre (AMPLITUDE dans suivi_fluide.ino).
 const LACET_MAX = 45, TANGAGE_MAX = 45;        // degrés
 
-let robot, tete, flux, croixCorps, croixTete, joyCorps, joyTete;
+const TOUCHES_CORPS = { KeyW: "haut", KeyS: "bas", KeyA: "gauche", KeyD: "droite" };
+
+let robot, flux, croixCorps, joyCorps, piloteTete;
 let corps = { x: 0, y: 0 };
 let minuterie = null, freinageJusqua = 0;
 let topicCorps = null;
@@ -34,72 +40,71 @@ const virgule = (v, n) => v.toFixed(n).replace(".", ",");
 
 function initialiser(r) {
   robot = r;
-  tete = teteDuRobot(robot);
   flux = new Flux($("video"), afficherFlux);
+  topicCorps = liaison.topic(TOPIC_CORPS, "geometry_msgs/msg/Twist");
+  topicCorps.annoncer();
   construireGraduations();
 
-  const touchesCorps = { KeyW: "haut", KeyS: "bas", KeyA: "gauche", KeyD: "droite" };
-  const touchesTete = { KeyI: "haut", KeyK: "bas", KeyJ: "gauche", KeyL: "droite" };
-  croixCorps = new Croix($("croix-corps"), touchesCorps, (d) => { corps = d; ordres(); });
-  croixTete = new Croix($("croix-tete"), touchesTete, piloterTete);
+  croixCorps = new Croix($("croix-corps"), TOUCHES_CORPS, (d) => { corps = d; ordres(); });
   joyCorps = new Joystick($("joystick-corps"), (d) => { corps = d; ordres(); });
-  joyTete = new Joystick($("joystick-tete"), piloterTete);
-  nommerTouches(touchesCorps, $("croix-corps"));
-  nommerTouches(touchesTete, $("croix-tete"));
+  piloteTete = new PiloteTete({
+    elementCroix: $("croix-tete"),
+    elementJoystick: $("joystick-tete"),
+    permis: commandesPermises,
+  });
+  nommerTouches(TOUCHES_CORPS, $("croix-corps"));
+  nommerTouches(piloteTete.croix.touches, $("croix-tete"));
 
-  $("btn-prendre").addEventListener("click", () => robot.envoyer(COMMANDE_ENTRER));
+  brancher($("btn-prendre"), () => COMMANDE_ENTRER);
   $("btn-stop").addEventListener("click", stop);
   for (const id of ["btn-recentrer", "btn-recentrer-hud"]) {
     $(id).addEventListener("click", recentrer);
   }
   for (const id of ["btn-aligner", "btn-aligner-hud"]) {
-    $(id).addEventListener("click", () => robot.envoyer(COMMANDE_ALIGNER));
+    brancher($(id), () => commandesPermises() && COMMANDE_ALIGNER);
   }
   $("btn-menu").addEventListener("click", () => document.dispatchEvent(new Event("ouvrir-menu")));
 
-  robot.ecouter("connexion", () => {
-    topicCorps = robot.topic(TOPIC_CORPS, "geometry_msgs/msg/Twist");
-    topicCorps.advertise();
-    majVoile();
-  });
-  robot.ecouter("deconnexion", () => { stop(); topicCorps = null; majVoile(); });
+  robot.ecouter("connexion", majVoile);
+  robot.ecouter("deconnexion", () => { stop(); majVoile(); });
   robot.ecouter("etat", () => { if (!commandesPermises()) stop(); majVoile(); });
+  // Robot muet (Wi-Fi qui décroche sans couper la liaison...) : on freine et on
+  // n'accepte plus d'ordre de mouvement jusqu'à son retour.
+  robot.ecouter("vivant", (vivant) => { if (!vivant && robot.visible === "manuel") stop(); });
   robot.ecouter("vitesse", afficherVitesse);
   // Le cadre des règles suit l'image quand la fenêtre change de taille (ou de sens).
   new ResizeObserver(placerCadre).observe($("ecran"));
 
-  // ----- Clavier -----
-  document.addEventListener("keydown", (e) => {
-    if (!clavierPermis()) return;
-    if (e.repeat) { if (croixCorps.touches[e.code] || croixTete.touches[e.code] || e.code === "Space") e.preventDefault(); return; }
-    if (e.code === "Space") { e.preventDefault(); stop(); return; }
-    if (e.code === "KeyR") { recentrer(); return; }
-    if (e.code === "KeyC") { robot.envoyer(COMMANDE_ALIGNER); return; }
-    if (croixCorps.touche(e.code, true) || croixTete.touche(e.code, true)) e.preventDefault();
+  // ----- Clavier (ui/clavier.js) : reçu seulement quand ce panneau est visible -----
+  clavier.enregistrer("manuel", {
+    appuyer(code) {
+      if (code === "Space" && enManuelVisible()) { stop(); return true; }   // STOP passe toujours
+      if (!commandesPermises()) return false;
+      if (code === "KeyR") { recentrer(); return true; }
+      if (code === "KeyC") { $("btn-aligner").click(); return true; }
+      return croixCorps.touche(code, true) || piloteTete.touche(code, true);
+    },
+    prend: (code) => (code === "Space" && enManuelVisible())
+      || (commandesPermises() && (Boolean(TOUCHES_CORPS[code]) || piloteTete.prend(code))),
+    relacher(code) { croixCorps.touche(code, false); piloteTete.touche(code, false); },
+    // Fenêtre quittée ou onglet caché : tout s'arrête (sur téléphone, « blur » ne
+    // vient pas toujours au verrouillage).
+    toutRelacher: () => { if (robot.visible === "manuel") stop(); },
   });
-  document.addEventListener("keyup", (e) => {
-    croixCorps.touche(e.code, false);
-    croixTete.touche(e.code, false);
-  });
-  window.addEventListener("blur", stop);   // fenêtre quittée : tout s'arrête
-  // Onglet caché ou écran éteint : le robot s'arrête (sur téléphone, « blur » ne
-  // vient pas toujours au verrouillage) et on coupe le flux : la caméra se ferme.
-  document.addEventListener("visibilitychange", () => {
-    if (robot.visible !== "manuel") return;
-    if (document.hidden) stop();
-    majVoile();
-  });
+  // Onglet caché ou écran éteint : on coupe aussi le flux, la caméra se ferme.
+  document.addEventListener("visibilitychange", () => { if (robot.visible === "manuel") majVoile(); });
 
   majVoile();
 }
 
 // ===== Permissions ===============================================================
-function commandesPermises() {
+// Mode Manuel, panneau visible : assez pour freiner (STOP passe toujours).
+function enManuelVisible() {
   return robot.connecte && robot.etat.mode === "MANUEL" && robot.visible === "manuel";
 }
-function clavierPermis() {
-  const saisie = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
-  return commandesPermises() && !saisie;
+// Pour faire bouger : en plus, le robot doit répondre (santé reçue récemment).
+function commandesPermises() {
+  return enManuelVisible() && robot.vivant === true;
 }
 
 // Voile posé sur l'image tant que le robot n'est pas en mode Manuel. Décide aussi
@@ -107,14 +112,15 @@ function clavierPermis() {
 function majVoile() {
   const enManuel = robot.connecte && robot.etat.mode === "MANUEL";
   const regarde = enManuel && robot.visible === "manuel" && !document.hidden;
-  if (regarde) { flux.demarrer(); tete.suivreAngles(afficherTete); }
-  else { flux.arreter(); if (robot.visible === "manuel") tete.suivreAngles(null); }
+  if (regarde) { flux.demarrer(); teteDuRobot().suivreAngles(afficherTete); }
+  else { flux.arreter(); if (robot.visible === "manuel") teteDuRobot().suivreAngles(null); }
   $("voile-manuel").hidden = enManuel;
   $("btn-prendre").hidden = !robot.connecte;
   for (const id of ["btn-recentrer", "btn-aligner", "btn-recentrer-hud", "btn-aligner-hud"]) {
     $(id).disabled = !enManuel;
   }
-  for (const c of [croixCorps, croixTete, joyCorps, joyTete]) c.actif = enManuel;
+  croixCorps.actif = joyCorps.actif = enManuel;
+  piloteTete.actif = enManuel;
   if (enManuel) return;
   const mode = robot.etat.mode;
   if (!robot.connecte) {
@@ -143,38 +149,38 @@ function enCours() {
 }
 
 function envoyer() {
-  if (!commandesPermises() || !topicCorps) return;
+  if (!enManuelVisible()) {
+    if (minuterie) { clearInterval(minuterie); minuterie = null; }
+    return;
+  }
   // Joystick : proportionnel. Touche tenue : le maximum est demandé, et c'est la
   // rampe du robot (pont_moteurs) qui fait monter la vitesse peu à peu.
-  const avance = corps.y * AVANCE_MAX;
-  const rotation = -corps.x * ROTATION_MAX;
+  // Robot muet : seulement des « 0 » (freinage).
+  const permis = commandesPermises();
+  const avance = permis ? corps.y * AVANCE_MAX : 0;
+  const rotation = permis ? -corps.x * ROTATION_MAX : 0;
   // Un ordre pour le corps seulement si une direction est tenue, ou pendant un freinage.
   if (avance || rotation || Date.now() < freinageJusqua) {
-    topicCorps.publish({ linear: { x: avance, y: 0, z: 0 }, angular: { x: 0, y: 0, z: rotation } });
+    topicCorps.publier({ linear: { x: avance, y: 0, z: 0 }, angular: { x: 0, y: 0, z: rotation } });
   }
   if (!enCours() && minuterie) { clearInterval(minuterie); minuterie = null; }
 }
 
 function stop() {
   croixCorps.toutRelacher();
-  croixTete.toutRelacher();
   if (joyCorps.doigt !== null) joyCorps.relacher();
-  if (joyTete.doigt !== null) joyTete.relacher();
   corps = { x: 0, y: 0 };
   // La tête est aussi commandée depuis Service : on ne l'arrête que d'ici.
-  if (robot.visible === "manuel") tete.arreter();
+  if (robot.visible === "manuel") piloteTete.relacher();
   // Freinage : « vitesse 0 » répété un moment, sinon le robot passerait en roue libre.
   freinageJusqua = Date.now() + DUREE_FREINAGE;
   ordres();
 }
 
-// Tête : seulement en MANUEL, panneau visible (outils/tete.js répète l'ordre).
-// Un relâchement passe toujours, pour que la tête s'arrête.
-function piloterTete(direction) {
-  if (commandesPermises() || !(direction.x || direction.y)) tete.piloter(direction);
-}
+// Tête : seulement en MANUEL, panneau visible (règle « permis » de PiloteTete).
+// Recentrer vérifie que la tête revient bien au centre (toast).
 function recentrer() {
-  if (commandesPermises() && tete.recentrer()) robot.journal("→ Tête : retour au centre");
+  if (commandesPermises()) teteDuRobot().recentrer();
 }
 
 // ===== Instruments ===============================================================
@@ -262,5 +268,5 @@ export default {
   modes: ["MANUEL"],
   initialiser,
   montrer: majVoile,   // le flux ne démarre qu'en MANUEL (voir majVoile)
-  cacher() { stop(); flux.arreter(); tete.suivreAngles(null); },
+  cacher() { stop(); flux.arreter(); teteDuRobot().suivreAngles(null); },
 };

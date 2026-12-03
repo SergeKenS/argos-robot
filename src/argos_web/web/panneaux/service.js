@@ -1,15 +1,18 @@
 // panneaux/service.js : rôle Service (appel vers un point, patrouille, retour à la base).
 // Aussi : placer le robot sur la carte, gérer les points, changer de carte, réglages.
-// Commandes envoyées au répartiteur : appel <point>, patrouille, base, veille,
-// ajouter, supprimer, definir_patrouille, carte <nom>, redemarrer_navigation.
+// Commandes envoyées au répartiteur (toutes suivies d'un toast, noyau/commandes.js) :
+// appel <point>, patrouille, base, veille, placer x y θ, ajouter, supprimer,
+// definir_patrouille, carte <nom>, redemarrer_navigation.
 // Bloc Caméra : regarder par les yeux du robot et tourner sa tête pendant qu'il
 // roule seul. Rien dans ce bloc ne commande les roues (elles restent à Nav2).
 
 import { Carte } from "../outils/carte.js";
-import { Croix } from "../outils/croix.js";
-import { Joystick } from "../outils/joystick.js";
 import { Flux } from "../outils/flux.js";
-import { teteDuRobot, texteAngle } from "../outils/tete.js";
+import { teteDuRobot, PiloteTete, texteAngle } from "../outils/tete.js";
+import { liaison } from "../noyau/liaison.js";
+import { envoyer, brancher, appelerService } from "../noyau/commandes.js";
+import { confirmer } from "../ui/dialogue.js";
+import { clavier } from "../ui/clavier.js";
 
 const FORMAT_NOM = /^[a-z0-9_]+$/;   // même règle que le répartiteur
 const NOEUDS_COSTMAP = ["/global_costmap/global_costmap", "/local_costmap/local_costmap"];
@@ -17,7 +20,9 @@ const PARAM_MARGE = "inflation_layer.inflation_radius";
 const RAYON_ROBOT = 0.22;            // mètres : la marge ne descend pas en dessous
 
 let robot, carte;
-let tete, flux, croixTete, joyTete, cameraOuverte = false;
+let flux, piloteTete, cameraOuverte = false;
+let patrouilleEnAttente = false;     // une modification de la patrouille attend sa réponse
+const appelsEnCours = new Set();     // points dont l'appel attend sa réponse (boutons refaits souvent)
 const $ = (id) => document.getElementById(id);
 const metres = (v) => `${Number(v).toFixed(2).replace(".", ",")} m`;
 
@@ -37,44 +42,46 @@ function initialiser(r) {
   robot.ecouter("pose", () => { majEnCours(); majBoutonsAjout(); });
   robot.ecouter("points", () => { afficherPoints(); majEnCours(); afficherCartes(); });
   robot.ecouter("carte", majBoutonPlacer);
-  robot.ecouter("connexion", () => { lireMarge(); majCamera(); });
+  robot.ecouter("vivant", (vivant) => { if (vivant) lireMarge(); });
+  robot.ecouter("connexion", majCamera);
   robot.ecouter("deconnexion", majCamera);
 
   // ----- Carte : placer le robot, changer de carte -----
   $("btn-placer").addEventListener("click", basculerPlacement);
   $("choix-carte").addEventListener("change", majBoutonCarte);
-  $("btn-charger-carte").addEventListener("click", () => {
+  brancher($("btn-charger-carte"), async () => {
     const nom = $("choix-carte").value;
-    if (!nom || nom === robot.carteNom) return;
-    if (confirm(`Charger la carte « ${nom} » ? Le robot s'arrête et devra être replacé.`)) {
-      carte.oublierSelection();
-      robot.envoyer(`carte ${nom}`);
-    }
+    if (!nom || nom === robot.carteNom) return null;
+    const oui = await confirmer({ titre: `Charger la carte « ${nom} » ?`,
+      texte: "Le robot s'arrête et devra être replacé sur la nouvelle carte.", bouton: "Charger" });
+    if (!oui) return null;
+    carte.oublierSelection();
+    return `carte ${nom}`;
   });
 
   // ----- Mission -----
-  $("btn-annuler").addEventListener("click", () => robot.envoyer("veille"));
-  $("btn-patrouille").addEventListener("click", () => robot.envoyer("patrouille"));
-  $("btn-base").addEventListener("click", () => robot.envoyer("base"));
+  brancher($("btn-annuler"), () => "veille");
+  brancher($("btn-patrouille"), () => "patrouille");
+  brancher($("btn-base"), () => "base");
 
   // ----- Ajout d'un point -----
   $("nom-point").addEventListener("input", (e) => {
     e.target.value = e.target.value.toLowerCase().replace(/[\s-]/g, "_");
     majBoutonsAjout();
   });
-  $("btn-ajout-robot").addEventListener("click", () => {
-    robot.envoyer(`ajouter ${nomValide()}`);
-    $("nom-point").value = ""; majBoutonsAjout();
-  });
-  $("btn-ajout-clic").addEventListener("click", () => {
-    robot.envoyer(`ajouter ${nomValide()} ${carte.selection.x} ${carte.selection.y}`);
-    $("nom-point").value = ""; majBoutonsAjout();
-  });
+  // Le nom n'est effacé que si le robot a bien enregistré le point.
+  const viderNom = (reponse) => {
+    if (reponse.statut === "ok") { $("nom-point").value = ""; majBoutonsAjout(); }
+  };
+  brancher($("btn-ajout-robot"), () => nomValide() && `ajouter ${nomValide()}`, viderNom);
+  brancher($("btn-ajout-clic"),
+    () => nomValide() && carte.selection && `ajouter ${nomValide()} ${carte.selection.x} ${carte.selection.y}`,
+    viderNom);
 
   // ----- Réglages -----
   $("curseur-marge").addEventListener("input", (e) => { $("valeur-marge").textContent = metres(e.target.value); });
   $("btn-marge").addEventListener("click", appliquerMarge);
-  $("btn-redemarrer").addEventListener("click", () => robot.envoyer("redemarrer_navigation"));
+  brancher($("btn-redemarrer"), () => "redemarrer_navigation");
 
   initialiserCamera();
   afficherPoints();
@@ -84,6 +91,8 @@ function initialiser(r) {
 }
 
 // ===== Placement du robot ======================================================
+// Le robot publie lui-même la position pour AMCL et ne répond « fait » qu'une fois
+// qu'AMCL l'a reprise (commande « placer », voir repartiteur.py).
 function basculerPlacement() {
   if (carte.placement) {
     carte.annulerPlacement();
@@ -91,8 +100,8 @@ function basculerPlacement() {
     return;
   }
   carte.commencerPlacement((x, y, t) => {
-    publierPositionInitiale(x, y, t);
     finPlacement("Position envoyée : le robot se recale sur la carte en quelques secondes.");
+    envoyer(`placer ${x.toFixed(3)} ${y.toFixed(3)} ${t.toFixed(3)}`);
   });
   $("btn-placer").textContent = "Annuler le placement";
   $("btn-placer").classList.add("orange");
@@ -106,22 +115,6 @@ function finPlacement(texte = "Touchez la carte pour choisir un emplacement (pou
 // Placer le robot n'a de sens qu'avec une carte affichée.
 function majBoutonPlacer() {
   $("btn-placer").disabled = !robot.carte;
-}
-
-function publierPositionInitiale(x, y, t) {
-  if (!robot.connecte) return;
-  const covariance = new Array(36).fill(0);
-  // Incertitude de départ, mêmes valeurs que RViz : 0,25 m² en x et y, ~0,07 rad² en angle.
-  covariance[0] = 0.25; covariance[7] = 0.25; covariance[35] = 0.06853891945200942;
-  robot.topic("/initialpose", "geometry_msgs/msg/PoseWithCovarianceStamped").publish({
-    // AMCL n'accepte une position que dans le repère de la carte (« map »).
-    header: { frame_id: "map", stamp: { sec: 0, nanosec: 0 } },
-    pose: {
-      pose: { position: { x, y, z: 0 }, orientation: { x: 0, y: 0, z: Math.sin(t / 2), w: Math.cos(t / 2) } },
-      covariance,
-    },
-  });
-  robot.journal(`Robot placé : x ${x.toFixed(2)} · y ${y.toFixed(2)} · θ ${t.toFixed(2)}`);
 }
 
 // ===== Mission en cours ========================================================
@@ -156,7 +149,11 @@ function afficherPoints() {
     bouton.type = "button";
     bouton.textContent = nom.replace(/_/g, " ");
     if (nom === robot.etat.cible && robot.etat.mode === "APPEL") bouton.dataset.cible = "";
-    bouton.addEventListener("click", () => robot.envoyer(`appel ${nom}`));
+    bouton.dataset.nom = nom;
+    // Pas brancher() : la liste est refaite à chaque changement d'état, et un bouton
+    // neuf perdrait la marque « occupé ». Elle est gardée ici, par nom de point.
+    if (appelsEnCours.has(nom)) marquerOccupe(bouton, true);
+    bouton.addEventListener("click", () => appeler(nom));
     return bouton;
   });
   if (appels.length === 0) {
@@ -180,13 +177,14 @@ function afficherPoints() {
     infos.append(titre, coord);
 
     // Case « patrouille » : ajoute le point à la fin de la boucle, ou l'en retire.
+    // Toutes les cases restent grisées jusqu'à la réponse : deux clics rapides
+    // partiraient de la même liste et le second effacerait le premier.
     const label = document.createElement("label");
     const caseP = document.createElement("input");
-    caseP.type = "checkbox"; caseP.checked = robot.patrouille.includes(nom);
-    caseP.addEventListener("change", () => {
-      const nouvelle = caseP.checked ? [...robot.patrouille, nom] : robot.patrouille.filter((n) => n !== nom);
-      robot.envoyer(`definir_patrouille ${nouvelle.join(" ")}`.trim());
-    });
+    caseP.type = "checkbox";
+    caseP.checked = robot.patrouille.includes(nom);
+    caseP.disabled = patrouilleEnAttente;
+    caseP.addEventListener("change", () => modifierPatrouille(nom, caseP.checked));
     label.append(caseP, "Patrouille");
 
     const supprimer = document.createElement("button");
@@ -194,9 +192,9 @@ function afficherPoints() {
     supprimer.className = "icone petit discret";
     supprimer.setAttribute("aria-label", `Supprimer le point ${nom}`);
     supprimer.textContent = "✕";
-    supprimer.addEventListener("click", () => {
-      if (confirm(`Supprimer le point « ${nom} » ?`)) robot.envoyer(`supprimer ${nom}`);
-    });
+    brancher(supprimer, async () => (await confirmer({
+      titre: `Supprimer le point « ${nom} » ?`, bouton: "Supprimer", danger: true,
+    })) && `supprimer ${nom}`);
 
     li.append(infos, label, supprimer);
     return li;
@@ -214,6 +212,34 @@ function afficherPoints() {
   if (sansBase && noms.length) raisons.push("Retour base : créez un point nommé « base ».");
   $("aide-ronde-base").textContent = raisons.join(" ");
   $("aide-ronde-base").hidden = raisons.length === 0;
+}
+
+function marquerOccupe(bouton, oui) {
+  if (!bouton) return;
+  if (oui) { bouton.dataset.attente = ""; bouton.setAttribute("aria-busy", "true"); }
+  else { delete bouton.dataset.attente; bouton.removeAttribute("aria-busy"); }
+}
+async function appeler(nom) {
+  if (appelsEnCours.has(nom)) return;
+  const trouver = () => $("points-appel").querySelector(`button[data-nom="${nom}"]`);
+  appelsEnCours.add(nom);
+  marquerOccupe(trouver(), true);
+  try {
+    await envoyer(`appel ${nom}`);
+  } finally {
+    appelsEnCours.delete(nom);
+    marquerOccupe(trouver(), false);
+  }
+}
+
+async function modifierPatrouille(nom, coche) {
+  const nouvelle = coche ? [...robot.patrouille, nom] : robot.patrouille.filter((n) => n !== nom);
+  patrouilleEnAttente = true;
+  for (const c of $("liste-points").querySelectorAll("input[type=checkbox]")) c.disabled = true;
+  await envoyer(`definir_patrouille ${nouvelle.join(" ")}`.trim());
+  patrouilleEnAttente = false;
+  // Refait la liste d'après ce que le robot a gardé (une case refusée se décoche).
+  afficherPoints();
 }
 
 // Nom du nouveau point : vérifié ici avant l'envoi (le répartiteur revérifie).
@@ -254,62 +280,64 @@ function majBoutonCarte() {
 
 // ===== Marge de sécurité (paramètre de Nav2 modifié en direct) ==================
 // Lecture par le service standard « get_parameters » de chaque nœud ROS 2.
-function lireMarge() {
-  robot.service(`${NOEUDS_COSTMAP[0]}/get_parameters`, "rcl_interfaces/srv/GetParameters")
-    .callService({ names: [PARAM_MARGE] }, (reponse) => {
-      const v = reponse.values && reponse.values[0] && reponse.values[0].double_value;
-      if (v) { $("curseur-marge").value = v; $("valeur-marge").textContent = metres(v); }
-    }, () => { /* Nav2 absent (robot sans LiDAR) : le réglage garde sa valeur */ });
+// Silencieuse : Nav2 peut ne pas être encore démarré.
+async function lireMarge() {
+  try {
+    const reponse = await liaison.service(`${NOEUDS_COSTMAP[0]}/get_parameters`,
+      "rcl_interfaces/srv/GetParameters", { names: [PARAM_MARGE] });
+    const v = reponse.values && reponse.values[0] && reponse.values[0].double_value;
+    if (v) { $("curseur-marge").value = v; $("valeur-marge").textContent = metres(v); }
+  } catch { /* Nav2 absent : le réglage garde sa valeur */ }
 }
 
-// Applique la valeur aux deux cartes de coûts (globale et locale).
-function appliquerMarge() {
+// Applique la valeur aux deux cartes de coûts (globale et locale) ; un seul toast.
+async function appliquerMarge() {
+  const bouton = $("btn-marge");
+  if (bouton.dataset.attente !== undefined) return;
+  bouton.dataset.attente = "";
   const v = Math.max(RAYON_ROBOT, parseFloat($("curseur-marge").value));
+  const titre = `Marge de sécurité ${metres(v)}`;
+  const echecs = [];
+  let toast = null;
   for (const noeud of NOEUDS_COSTMAP) {
-    robot.service(`${noeud}/set_parameters`, "rcl_interfaces/srv/SetParameters").callService(
+    const appel = await appelerService(titre, `${noeud}/set_parameters`, "rcl_interfaces/srv/SetParameters",
       // type 3 = nombre décimal (rcl_interfaces/msg/ParameterType.PARAMETER_DOUBLE)
-      { parameters: [{ name: PARAM_MARGE, value: { type: 3, double_value: v } }] },
-      (reponse) => {
-        const r = reponse.results && reponse.results[0];
-        if (r && r.successful) robot.journal(`Marge ${metres(v)} appliquée (${noeud.split("/")[1]}).`);
-        else robot.journal(`Marge refusée (${noeud}) : ${r ? r.reason : "?"}`, "erreur");
-      },
-      (erreur) => robot.journal(`Marge : échec (${erreur}).`, "erreur"));
+      { parameters: [{ name: PARAM_MARGE, value: { type: 3, double_value: v } }] });
+    if (toast) appel.toast.fermer(); else toast = appel.toast;
+    const r = appel.reponse && appel.reponse.results && appel.reponse.results[0];
+    if (!r || !r.successful) echecs.push(`${noeud.split("/")[1]} : ${r ? r.reason || "refusé" : "pas de réponse"}`);
   }
+  if (echecs.length) toast.changer("erreur", titre, `Non appliquée (${echecs.join(" ; ")}).`);
+  else toast.changer("ok", titre, "Appliquée aux deux cartes de coûts.");
+  delete bouton.dataset.attente;
 }
 
 // ===== Caméra : regard du robot ================================================
 // Le flux et les angles ne tournent que si le bloc est ouvert, ce panneau visible
 // et l'onglet affiché. Changer de panneau referme le bloc.
 function initialiserCamera() {
-  tete = teteDuRobot(robot);
   flux = new Flux($("service-video"), afficherFlux);
-  croixTete = new Croix($("service-croix-tete"),
-    { KeyI: "haut", KeyK: "bas", KeyJ: "gauche", KeyL: "droite" }, piloterTete);
-  joyTete = new Joystick($("service-joystick-tete"), piloterTete);
+  piloteTete = new PiloteTete({
+    elementCroix: $("service-croix-tete"),
+    elementJoystick: $("service-joystick-tete"),
+    permis: () => cameraOuverte && robot.connecte && robot.vivant === true && robot.visible === "service",
+  });
 
   $("btn-camera").addEventListener("click", () => ouvrirCamera(!cameraOuverte));
-  $("btn-service-recentrer").addEventListener("click", recentrer);
+  $("btn-service-recentrer").addEventListener("click", () => teteDuRobot().recentrer());
 
-  // Clavier : I J K L et R, seulement bloc ouvert, panneau visible, hors saisie.
-  document.addEventListener("keydown", (e) => {
-    if (!clavierCamera() || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.repeat) { if (croixTete.touches[e.code]) e.preventDefault(); return; }
-    if (e.code === "KeyR") { recentrer(); return; }
-    if (croixTete.touche(e.code, true)) e.preventDefault();
+  // Clavier (ui/clavier.js) : I J K L et R, seulement bloc ouvert.
+  clavier.enregistrer("service", {
+    appuyer(code) {
+      if (!cameraOuverte) return false;
+      if (code === "KeyR") { teteDuRobot().recentrer(); return true; }
+      return piloteTete.touche(code, true);
+    },
+    prend: (code) => cameraOuverte && piloteTete.prend(code),
+    relacher: (code) => piloteTete.touche(code, false),
+    toutRelacher: relacherTete,
   });
-  document.addEventListener("keyup", (e) => { croixTete.touche(e.code, false); });
-  window.addEventListener("blur", relacherTete);   // fenêtre quittée : la tête s'arrête
-  document.addEventListener("visibilitychange", () => {
-    if (robot.visible !== "service") return;
-    if (document.hidden) relacherTete();
-    majCamera();
-  });
-}
-
-function clavierCamera() {
-  const saisie = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
-  return cameraOuverte && robot.connecte && robot.visible === "service" && !document.hidden && !saisie;
+  document.addEventListener("visibilitychange", () => { if (robot.visible === "service") majCamera(); });
 }
 
 function ouvrirCamera(ouvrir) {
@@ -325,28 +353,22 @@ function ouvrirCamera(ouvrir) {
 function majCamera() {
   if (robot.visible !== "service") return;   // l'autre panneau gère la tête
   const regarde = cameraOuverte && robot.connecte && !document.hidden;
-  croixTete.actif = joyTete.actif = regarde;
-  if (regarde) { flux.demarrer(); tete.suivreAngles(afficherAngles); return; }
+  piloteTete.actif = regarde;
+  if (regarde) {
+    flux.demarrer();
+    teteDuRobot().suivreAngles(afficherAngles);
+    return;
+  }
   flux.arreter();
-  tete.suivreAngles(null);
+  teteDuRobot().suivreAngles(null);
   afficherAngles(null);
   if (cameraOuverte && !robot.connecte) {
     $("service-message-video").textContent = "ROBOT HORS LIGNE";
   }
 }
 
-// Direction {x, y} de la croix ou du joystick ; un relâchement passe toujours.
-function piloterTete(direction) {
-  const tenue = direction.x || direction.y;
-  if (!tenue || (cameraOuverte && robot.connecte && robot.visible === "service")) tete.piloter(direction);
-}
 function relacherTete() {
-  croixTete.toutRelacher();
-  if (joyTete.doigt !== null) joyTete.relacher();
-  if (robot.visible === "service") tete.arreter();
-}
-function recentrer() {
-  if (tete.recentrer()) robot.journal("→ Tête : retour au centre");
+  if (robot.visible === "service") piloteTete.relacher();
 }
 
 function afficherFlux(etat) {

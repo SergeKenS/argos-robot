@@ -145,7 +145,13 @@ class Tourelle(Node):
     def publier(self, maintenant):
         """Angles annoncés par l'ESP32 : à chaque changement, ou une fois par seconde."""
         position = self.liaison.derniere_position()
-        if position is None:             # l'ESP32 n'annonce rien tant qu'il ne bouge pas
+        if position is None:
+            # L'ESP32 n'annonce rien tant qu'il ne bouge pas : s'il répond (sonde),
+            # la tête est à la cible (le centre au démarrage). S'il ne répond pas,
+            # rien n'est annoncé : la page ne doit pas montrer un regard qui n'a
+            # pas eu lieu.
+            if self.etat != 'ok':
+                return
             angles = tuple(self.cible)
         else:
             angles = (position[0] - self.centre[0], position[1] - self.centre[1])

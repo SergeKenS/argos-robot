@@ -198,6 +198,25 @@ def test_angles_annonces_par_l_esp32(tete):
     assert (dernier.x, dernier.y) == (10.0, 5.0)
 
 
+def test_esp32_muet_n_annonce_pas_la_cible(tete):
+    # ESP32 qui n'a jamais annoncé de position et ne répond pas : l'angle demandé
+    # ne doit pas être publié comme s'il était atteint.
+    assert attendre(lambda: tete.liaison.derniere_ligne() is not None)
+    tete.esp32.muet = True
+    with tete.liaison.verrou:
+        tete.liaison.position = None
+    tete.liaison.heure_ligne = None
+    for _ in range(7):
+        tour(tete, 1.0)
+    assert etats(tete)[-1] == 'muette'
+    angles = tete.editeurs['/argos/tete/angles'].messages
+    avant = len(angles)
+    tete.abonnements['/argos/tete/viser'](message(x=15.0, y=0.0))
+    for _ in range(3):
+        tour(tete, 1.0)
+    assert all(m.x != 15.0 for m in angles[avant:])
+
+
 def test_esp32_sonde_au_repos_puis_ok(tete):
     assert attendre(lambda: tete.liaison.derniere_ligne() is not None)   # réponse au centrage
     tour(tete, 3.0)                                    # 3 s de silence : sonde envoyée

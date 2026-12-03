@@ -103,10 +103,10 @@ caméra, carte) ; tête avec `--tete` (petits angles, regard vérifié par les
 lignes P de l'ESP32) ; roues avec `--roues` seulement (robot sur cales ou
 espace dégagé). Résultat vert / rouge par maillon, écrit dans un fichier.
 
-**Déclencheur** : `outils/verifier.py` lance les niveaux 1 et 2 ; un crochet
-Claude Code (`.claude/settings.json`) l'exécute avant tout `git push` et bloque
-si c'est rouge. Règle ajoutée à CLAUDE.md : un ✔ « sur le robot » dans
-ETAPES.md exige un rapport de recette.
+**Déclencheur** : `outils/verifier.py` lance les niveaux 1 et 2. Proposé, à
+décider par l'utilisateur (non installé) : un crochet Claude Code
+(`.claude/settings.json`) qui l'exécute avant tout `git push`, et une règle dans
+CLAUDE.md : un ✔ « sur le robot » dans ETAPES.md exige un rapport de recette.
 
 ## 5. Hors de ce travail
 
@@ -122,3 +122,19 @@ nouveau croquis de l'ESP32 (le ping utilise le croquis actuel).
   messages). Parade : la recette du matin passe par le vrai.
 - `Q,0` suppose que l'ESP32 porte `suivi_fluide.ino`. Sinon la tête est déclarée
   « muette » à tort au repos : la recette le montre tout de suite.
+
+## 7. Revue du plan par un agent (adoptée en entier)
+
+- Attentes sans blocage : le répartiteur continue de lire ses messages pendant
+  qu'il attend Nav2, un service ou `map_saver_cli` (lancé en sous-processus).
+- Statut final : erreur > refus (avertissement sans info) > ok ; toute exception
+  dans une commande devient une réponse `erreur` au lieu d'arrêter le nœud.
+- Déplacement resté plus de 10 s dans la file : refusé (périmé). `veille` passe
+  devant et retire les déplacements en attente.
+- Santé publiée par une minuterie, avec la commande en cours ; navigation lue par
+  `GetState` sans attendre ; LiDAR par un abonnement brut (pas de décodage).
+- `placer` : la position part du robot avec l'incertitude de RViz, réponse sur la
+  pose d'AMCL (5 s au plus).
+- Page : commandes actives après la première santé ; bouton occupé pendant
+  l'attente ; « résultat inconnu » si la liaison tombe ; cases de patrouille
+  grisées pendant une modification.

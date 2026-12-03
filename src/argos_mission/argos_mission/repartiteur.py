@@ -381,7 +381,10 @@ class Repartiteur(BasicNavigator):
         action = mots[0]
         active = self.active
 
-        if active is not None and active.exclusive and action not in active.commandes:
+        # « actualiser » ne change rien au robot : permis même dans un rôle exclusif
+        # (une page rechargée pendant une cartographie doit retrouver l'état).
+        if (active is not None and active.exclusive and action not in active.commandes
+                and action != 'actualiser'):
             self.signaler('avertissement', active.exclusive)
         elif action == 'veille':
             self.basculer(None)
@@ -653,6 +656,9 @@ class Repartiteur(BasicNavigator):
         self.place = False
         self.signaler('info', f'Placement demandé : x {x:.2f}, y {y:.2f}.')
         if self.identifiant_courant is not None:
+            if self.attente_placement is not None:      # placement précédent pas encore confirmé
+                self.repondre(self.attente_placement[0], 'refus',
+                              'Remplacé par un placement plus récent.')
             self.attente_placement = (self.identifiant_courant, x, y, time.monotonic())
             self.reponse_reportee = True
 
