@@ -420,7 +420,19 @@ python outils/essai_navigation.py --tours 2 --note "contour réel"
 ```
 Rapport : `essais/recettes/navigation_<date>_<heure>.md`.
 Résultat (2026-12-03, carte maison, 3 tours) : 21 / 21, écart à l'arrivée 2 à 20 cm
-(Nav2 accepte 25 cm). Reste : passage de 20 cm à essayer au sol.
+(Nav2 accepte 25 cm). Passage étroit franchi ensuite (constat de l'utilisateur,
+largeur non mesurée).
+
+## Mesures du processeur (2026-12-03)
+
+Chaque optimisation est mesurée avant et après, dans 3 situations fixes (repos,
+navigation, Manuel avec caméra) : `essais/processeur/MESURES.md`.
+```
+python outils/mesure_processeur.py repos navigation manuel --note "changement essayé"
+```
+État de départ : 19 % du Pi au repos, 29 % en navigation, 21 % en Manuel.
+Plus gros postes : Nav2 (35 à 48 % d'un cœur), répartiteur (12 %, 42 % en navigation).
+À faire ensuite : même principe pour la batterie.
 
 ## Monde plus grand : entrepôt (à tester)
 
