@@ -178,10 +178,13 @@ def test_sante_au_chargement(page):
     for nom in ('Liaison', 'Robot', 'Roues', 'LiDAR', 'Tête'):
         expect(temoin(page, nom)).to_have_attribute('data-niveau', 'ok', timeout=LONG)
     expect(page.locator('#bandeau-liaison')).to_be_hidden()
+    # Processeur et température, en petit à côté des témoins.
+    expect(page.locator('#sante .mesures')).to_have_text('CPU 23 % · 51 °C')
     # Le détail s'ouvre et dit quoi faire.
     page.click('#sante')
     expect(page.locator('#sante-detail')).to_be_visible()
     expect(page.locator('#sante-detail')).to_contain_text('ESP32 de la tête répond')
+    expect(page.locator('#sante-detail')).to_contain_text('Part du Pi utilisée')
     page.keyboard.press('Escape')
     expect(page.locator('#sante-detail')).to_be_hidden()
 

@@ -433,6 +433,9 @@ python outils/mesure_processeur.py repos navigation manuel --note "changement es
 État de départ : 19 % du Pi au repos, 29 % en navigation, 21 % en Manuel.
 Plus gros postes : Nav2 (35 à 48 % d'un cœur), répartiteur (12 %, 42 % en navigation).
 À faire ensuite : même principe pour la batterie.
+Affichés aussi dans l'en-tête de la page, en petit : « CPU 19 % · 57 °C » (santé du
+robot, `argos_mission/processeur.py`) ; orange dès 80 °C ou 90 %. Caché sur téléphone
+(détail au toucher).
 
 ## Monde plus grand : entrepôt (à tester)
 

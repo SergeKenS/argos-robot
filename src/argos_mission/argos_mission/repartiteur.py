@@ -65,6 +65,7 @@ from std_msgs.msg import String
 from argos_mission import cycle_de_vie
 from argos_mission import protocole
 from argos_mission.cartes import Cartes, ORIGINE
+from argos_mission.processeur import Processeur
 from argos_mission.roles.cartographie import Cartographie
 from argos_mission.roles.manuel import Manuel
 from argos_mission.roles.service import Service
@@ -191,6 +192,7 @@ class Repartiteur(BasicNavigator):
                                  lambda msg: setattr(self, 'message_carte', msg), qos_dernier)
         self.pub_reponse = self.create_publisher(String, '/argos/reponse', 50)
         self.pub_sante = self.create_publisher(String, '/argos/sante', 1)
+        self.processeur = Processeur()   # charge et température, affichées par la page
         self.pub_placement = self.create_publisher(PoseWithCovarianceStamped, 'initialpose', 10)
         # Profondeur 50 : des commandes envoyées d'affilée ne sont pas perdues par ROS.
         self.create_subscription(String, '/argos/commande', self.recevoir_commande, 50)
@@ -721,6 +723,8 @@ class Repartiteur(BasicNavigator):
             'lidar': self.heure_scan is not None and maintenant - self.heure_scan < LIDAR_MUET,
             'tete': tete,
             'file': len(self.file),
+            'processeur': self.processeur.charge(),        # % du Pi entier, None hors Linux
+            'temperature': self.processeur.temperature(),  # °C
         }
         self.pub_sante.publish(String(data=json.dumps(sante, ensure_ascii=False)))
 

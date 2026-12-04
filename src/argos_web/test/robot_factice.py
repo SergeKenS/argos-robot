@@ -841,6 +841,8 @@ def demarrer(port_page=8080, port_rosbridge=9090, port_camera=8081, place=False,
 
     repartiteur = repartiteur_module.Repartiteur()
     repartiteur.journal.silencieux = silencieux
+    # Processeur factice (pas de /proc sous Windows) : valeurs fixes, vérifiées par les tests.
+    repartiteur.processeur = types.SimpleNamespace(charge=lambda: 23, temperature=lambda: 51)
     # Comme map_server (carte gardée pour les nouveaux abonnés) : publiée une fois
     # que le répartiteur existe.
     publier_carte(os.path.join(DOSSIER_CARTES, 'maison.yaml'))

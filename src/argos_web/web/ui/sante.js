@@ -3,6 +3,7 @@
 // Placé, Roues, LiDAR, Tête. Vert = bon, orange = à faire, rouge = en panne,
 // gris = inconnu. Un appui ouvre le détail : ce qui ne va pas et quoi faire.
 // Le bandeau sous les onglets répète le problème le plus grave.
+// En petit à droite des témoins : processeur du Pi (part des 4 cœurs) et température.
 
 import { robot } from "../noyau/robot.js";
 import { lisible } from "../noyau/textes.js";
@@ -61,6 +62,22 @@ const TEMOINS = [
   } },
 ];
 
+// Au-delà de 85 °C, le Pi 5 ralentit de lui-même : on prévient dès 80 °C.
+const TEMPERATURE_CHAUDE = 80;   // °C
+const CHARGE_HAUTE = 90;         // % du Pi entier
+
+// Processeur et température : null si le robot ne les donne pas (robot muet, ou
+// ancien répartiteur). Pas un témoin : une mesure, en orange seulement si trop haute.
+function lireProcesseur(s) {
+  if (!robot.vivant || s.processeur == null) return null;
+  const chaud = s.temperature != null && s.temperature >= TEMPERATURE_CHAUDE;
+  const niveau = chaud || s.processeur >= CHARGE_HAUTE ? "attention" : "ok";
+  const court = `CPU ${s.processeur} %` + (s.temperature != null ? ` · ${s.temperature} °C` : "");
+  return { nom: "Processeur", court, niveau, valeur: court.replace("CPU ", ""),
+    aide: chaud ? "Le Pi chauffe : au-delà de 85 °C il ralentit, et la navigation avec. Vérifier son "
+      + "ventilateur et l'aération." : "Part du Pi utilisée (ses 4 cœurs) et température du processeur." };
+}
+
 function inconnu() {
   return { niveau: "inconnu", valeur: "?", aide: "Inconnu tant que le robot ne répond pas." };
 }
@@ -95,6 +112,7 @@ export function ouvrir(oui) {
 function afficher() {
   const sante = robot.sante || {};
   const lus = TEMOINS.map((t) => ({ ...t, ...t.lire(sante) }));
+  const processeur = lireProcesseur(sante);
   barre.replaceChildren(...lus.map((t) => {
     const temoin = document.createElement("span");
     temoin.className = "temoin";
@@ -104,10 +122,18 @@ function afficher() {
     temoin.title = `${t.nom} : ${t.valeur}`;
     return temoin;
   }));
+  if (processeur) {
+    const mesure = document.createElement("span");
+    mesure.className = "mesures";
+    mesure.dataset.niveau = processeur.niveau;
+    mesure.textContent = processeur.court;
+    mesure.title = processeur.aide;
+    barre.append(mesure);
+  }
   barre.dataset.pire = ["panne", "attention", "inconnu", "ok"].find((n) => lus.some((t) => t.niveau === n));
   barre.setAttribute("aria-label", "État du robot : " + lus.map((t) => `${t.nom} ${t.valeur}`).join(", "));
 
-  detail.replaceChildren(...lus.map((t) => {
+  detail.replaceChildren(...[...lus, ...(processeur ? [processeur] : [])].map((t) => {
     const ligne = document.createElement("div");
     ligne.className = "ligne-sante";
     ligne.dataset.niveau = t.niveau;

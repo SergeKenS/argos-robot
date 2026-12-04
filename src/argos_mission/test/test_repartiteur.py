@@ -623,9 +623,13 @@ def test_sante_seulement_si_quelqu_un_ecoute(robot):
     assert robot.editeurs['/argos/sante'].messages == []
     robot.editeurs['/argos/sante'].abonnes = 1
     robot.surveiller()
-    assert sante(robot) == {'role': 'VEILLE', 'occupe': None, 'navigation': 'absente',
-                            'place': False, 'roues': False, 'lidar': False,
-                            'tete': 'absente', 'file': 0}
+    recue = sante(robot)
+    # Processeur et température : valeurs selon la machine (testées dans test_processeur.py).
+    assert 'processeur' in recue and 'temperature' in recue
+    del recue['processeur'], recue['temperature']
+    assert recue == {'role': 'VEILLE', 'occupe': None, 'navigation': 'absente',
+                     'place': False, 'roues': False, 'lidar': False,
+                     'tete': 'absente', 'file': 0}
     assert robot.minuteries == [robot.surveiller]     # elle tourne aussi pendant les attentes
 
 
