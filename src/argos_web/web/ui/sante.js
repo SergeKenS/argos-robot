@@ -1,5 +1,6 @@
 // ui/sante.js : barre d'état du robot, dans l'en-tête. Un témoin par maillon :
 // Liaison (la page atteint le robot), Robot (le répartiteur répond), Navigation,
+// Localisation (le LiDAR colle à la carte),
 // Placé, Roues, LiDAR, Tête. Vert = bon, orange = à faire, rouge = en panne,
 // gris = inconnu. Un appui ouvre le détail : ce qui ne va pas et quoi faire.
 // Le bandeau sous les onglets répète le problème le plus grave.
@@ -7,6 +8,9 @@
 
 import { robot } from "../noyau/robot.js";
 import { lisible } from "../noyau/textes.js";
+
+// En dessous, le robot est peut-être perdu (bien placé : environ 90 %).
+const LOCALISATION_SURE = 70;    // %
 
 // Chaque témoin : (santé) → {niveau: ok|attention|panne|inconnu, valeur, aide}.
 const TEMOINS = [
@@ -39,6 +43,21 @@ const TEMOINS = [
     return s.place ? { niveau: "ok", valeur: "oui", aide: "Le robot sait où il est sur la carte." }
       : { niveau: "attention", valeur: "non", aide: "Le robot ne sait pas où il est : Service, « Placer le "
         + "robot », puis appuyer sur la carte là où il se trouve et glisser vers où il regarde." };
+  } },
+  // Localisation : part des points du LiDAR qui tombent sur les murs de la carte, à
+  // la position où le robot se croit (mesurée robot à l'arrêt). Bien placé : environ
+  // 90 % ; perdu : environ 50 % (mesuré, essais/navigation/README.md, problème 8).
+  { nom: "Localisation", court: "LOC", lire: (s) => {
+    if (!robot.vivant) return inconnu();
+    if (robot.etat.mode === "CARTOGRAPHIE") return { niveau: "ok", valeur: "carte en cours", aide: "En "
+      + "cartographie, la carte se dessine autour du robot." };
+    if (!s.place || s.localisation == null) return { niveau: "inconnu", valeur: "?", aide: "Mesurée "
+      + "quand le robot est placé et à l'arrêt (toutes les 5 s)." };
+    if (s.localisation >= LOCALISATION_SURE) return { niveau: "ok", valeur: `${s.localisation} %`,
+      aide: `Le LiDAR colle à la carte : ${s.localisation} % de ses points tombent sur les murs.` };
+    return { niveau: "attention", valeur: `${s.localisation} %`, aide: `Seulement ${s.localisation} % `
+      + "des points du LiDAR tombent sur les murs : le robot se croit peut-être ailleurs. "
+      + "Service, « Placer le robot » là où il est vraiment." };
   } },
   { nom: "Roues", court: "ROUES", lire: (s) => {
     if (!robot.vivant) return inconnu();

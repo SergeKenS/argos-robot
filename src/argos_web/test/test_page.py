@@ -219,6 +219,24 @@ def test_placer_le_robot(page, factice):
     assert factice.corps.place
 
 
+def test_robot_perdu_dit_par_le_temoin_localisation(page, factice):
+    r = factice.repartiteur
+    mesurer = r.mesurer_localisation
+    try:
+        # Mesures factices (pas de vrai LiDAR) : bien placé, puis perdu.
+        r.mesurer_localisation = lambda _m: setattr(r, 'localisation', 91)
+        expect(temoin(page, 'Localisation')).to_have_attribute('data-niveau', 'ok', timeout=LONG)
+        r.mesurer_localisation = lambda _m: setattr(r, 'localisation', 48)
+        expect(temoin(page, 'Localisation')).to_have_attribute('data-niveau', 'attention',
+                                                               timeout=LONG)
+        page.click('#sante')
+        expect(page.locator('#sante-detail')).to_contain_text('se croit peut-être ailleurs')
+        page.keyboard.press('Escape')
+    finally:
+        r.mesurer_localisation = mesurer
+        r.localisation = None
+
+
 def test_navigation_inactive_redemarree_depuis_le_toast(page, factice):
     # Robot placé, mais Nav2 resté inactif (vu sur le vrai robot le 2026-12-03).
     factice.corps.nav_active = False

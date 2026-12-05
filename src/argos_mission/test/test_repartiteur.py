@@ -175,6 +175,8 @@ def robot(tmp_path, monkeypatch):
         'rclpy.qos': faux_module('rclpy.qos', DurabilityPolicy=Objet(), ReliabilityPolicy=Objet(),
                                  QoSProfile=lambda **_: None),
         'rclpy.signals': faux_module('rclpy.signals', SignalHandlerOptions=Objet()),
+        'rclpy.serialization': faux_module('rclpy.serialization',
+                                           deserialize_message=lambda brut, _type: brut),
         'ament_index_python': faux_module('ament_index_python'),
         'ament_index_python.packages': faux_module(
             'ament_index_python.packages', get_package_share_directory=lambda _: '/faux'),
@@ -629,7 +631,7 @@ def test_sante_seulement_si_quelqu_un_ecoute(robot):
     del recue['processeur'], recue['temperature']
     assert recue == {'role': 'VEILLE', 'occupe': None, 'navigation': 'absente',
                      'place': False, 'roues': False, 'lidar': False,
-                     'tete': 'absente', 'file': 0}
+                     'tete': 'absente', 'file': 0, 'localisation': None}
     assert robot.minuteries == [robot.surveiller]     # elle tourne aussi pendant les attentes
 
 

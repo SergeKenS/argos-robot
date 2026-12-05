@@ -282,6 +282,7 @@ def faux_rclpy():
         'rclpy.node': types.SimpleNamespace(Node=Noeud),
         'rclpy.qos': qos,
         'rclpy.signals': types.SimpleNamespace(SignalHandlerOptions=Msg()),
+        'rclpy.serialization': types.SimpleNamespace(deserialize_message=lambda brut, _t: brut),
         'rclpy.executors': types.SimpleNamespace(ExternalShutdownException=RuntimeError),
         'ament_index_python': module('ament_index_python'),
         'ament_index_python.packages': types.SimpleNamespace(

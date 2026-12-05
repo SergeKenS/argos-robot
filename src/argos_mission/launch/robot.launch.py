@@ -42,6 +42,10 @@ SERVEURS_NAVIGATION = [
 # LiDAR : nom fixe donné par sa puce USB (numéro de série), voir essais/lidar/README.md.
 PORT_LIDAR = ('/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_'
               '2426acec1c5ef01189c75c401045c30f-if00-port0')
+# Place du LiDAR sur le robot (essais/lidar/README.md) : 2,3 cm derrière l'axe des
+# roues, tourné d'un demi-tour. Utilisée par position_lidar et par le répartiteur.
+LIDAR_X = -0.023      # m
+LIDAR_CAP = 3.14159   # rad
 
 
 def generate_launch_description():
@@ -81,7 +85,7 @@ def generate_launch_description():
     # tourné d'un demi-tour (sa flèche, vers l'avant du robot, est à 180° dans ROS).
     position_lidar = Node(
         package='tf2_ros', executable='static_transform_publisher', output='screen',
-        arguments=['--x', '-0.023', '--y', '0', '--z', '0.16', '--yaw', '3.14159',
+        arguments=['--x', str(LIDAR_X), '--y', '0', '--z', '0.16', '--yaw', str(LIDAR_CAP),
                    '--frame-id', 'base_link', '--child-frame-id', 'laser'])
     camera = Node(package='argos_base', executable='camera', output='screen')
     tete = Node(
@@ -140,7 +144,9 @@ def generate_launch_description():
     # --- 4. Répartiteur et page web ---------------------------------------------
     repartiteur = Node(
         package='argos_mission', executable='repartiteur', output='screen',
-        parameters=[{'fichier_points': fichier_points}])
+        parameters=[{'fichier_points': fichier_points,
+                     # Place du LiDAR, pour le témoin de localisation.
+                     'lidar_x': LIDAR_X, 'lidar_cap': LIDAR_CAP}])
     page_web = IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(
         get_package_share_directory('argos_web'), 'launch', 'argos_web.launch.py')))
 

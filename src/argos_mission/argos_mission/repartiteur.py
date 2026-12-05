@@ -58,6 +58,7 @@ from lifecycle_msgs.srv import GetState
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.serialization import deserialize_message
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
@@ -65,6 +66,7 @@ from std_msgs.msg import String
 from argos_mission import cycle_de_vie
 from argos_mission import protocole
 from argos_mission.cartes import Cartes, ORIGINE
+from argos_mission import localisation
 from argos_mission.processeur import Processeur
 from argos_mission.roles.cartographie import Cartographie
 from argos_mission.roles.manuel import Manuel
@@ -87,6 +89,11 @@ PERIODE_NAVIGATION = 5.0
 TETE_ABSENTE = 12.0
 # Sans scan depuis ce temps (s), le LiDAR est déclaré muet (il tourne à 10 Hz).
 LIDAR_MUET = 1.0
+# Localisation (LiDAR comparé à la carte, localisation.py) : calculée au plus toutes
+# les PERIODE_LOCALISATION s, robot à l'arrêt (vitesses sous ces seuils), si une page écoute.
+PERIODE_LOCALISATION = 5.0
+ARRET_LINEAIRE = 0.01            # m/s
+ARRET_ANGULAIRE = 0.02           # rad/s
 
 # Attentes d'un autre nœud (s). Pendant ces attentes, ROS tourne : les commandes
 # reçues obtiennent leur « reçu » et la santé continue d'être publiée.
@@ -133,6 +140,10 @@ class Repartiteur(BasicNavigator):
 
         # Fichier de points passé au lancement : maps/<carte>_points.yaml.
         self.cartes = Cartes(self.declare_parameter('fichier_points', '').value)
+        # Place du LiDAR sur le robot (base_link → laser), pour la localisation.
+        # robot.launch.py les donne ; 0 par défaut (simulation : LiDAR au centre, à l'endroit).
+        self.lidar = (self.declare_parameter('lidar_x', 0.0).value, 0.0,
+                      self.declare_parameter('lidar_cap', 0.0).value)
         if self.cartes.charger():
             self.signaler('avertissement', 'Points de patrouille inconnus ignorés.')
 
@@ -157,6 +168,13 @@ class Repartiteur(BasicNavigator):
         self.etat_navigation = None    # 'active', 'inactive', 'absente', ou None (inconnu)
         self.heure_navigation = 0.0
         self.heure_scan = None         # dernier scan du LiDAR
+        self.scan_brut = None          # dernier scan, non décodé (décodé seulement s'il sert)
+        self.odom = None               # pose de l'odométrie (x, y, cap)
+        self.vitesse_corps = (0.0, 0.0)  # |avance| m/s, |rotation| rad/s (odométrie)
+        self.odom_amcl = None          # odométrie au moment de la dernière pose AMCL
+        self.murs = None               # (carte, localisation.Murs) : calculé une fois par carte
+        self.localisation = None       # % des points du LiDAR sur les murs (None : inconnu)
+        self.heure_localisation = 0.0
         self.pose_robot = None         # dernière position estimée par AMCL
         self.message_pose = None       # le message AMCL entier (republié par « actualiser »)
         self.message_carte = None      # dernière carte reçue (republiée par « actualiser »)
@@ -264,6 +282,7 @@ class Repartiteur(BasicNavigator):
     def recevoir_pose(self, msg):
         """Mémorise la dernière position du robot (pour « ajouter <nom> »)."""
         self.pose_robot = msg.pose.pose
+        self.odom_amcl = self.odom
         self.message_pose = msg
         self.place = True
         if self.attente_placement is not None:
@@ -276,8 +295,9 @@ class Repartiteur(BasicNavigator):
                               f'Robot placé : x {position.x:.2f}, y {position.y:.2f}.',
                               self.etat_publie)
 
-    def recevoir_scan(self, _message):
+    def recevoir_scan(self, message):
         self.heure_scan = time.monotonic()
+        self.scan_brut = message
 
     def recevoir_etat_tete(self, msg):
         self.etat_tete = msg.data
@@ -292,6 +312,43 @@ class Repartiteur(BasicNavigator):
         q = msg.pose.pose.orientation
         self.cap = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         self.heure_cap = time.monotonic()
+        p = msg.pose.pose.position
+        self.odom = (p.x, p.y, self.cap)
+        self.vitesse_corps = (abs(msg.twist.twist.linear.x), abs(msg.twist.twist.angular.z))
+
+    def mesurer_localisation(self, maintenant):
+        """Part des points du LiDAR sur les murs de la carte, en % (localisation.py).
+
+        Robot à l'arrêt seulement (le scan et la position datent alors du même instant),
+        au plus toutes les PERIODE_LOCALISATION s ; sinon on garde la dernière valeur.
+        """
+        if not self.place or self.etat_publie == 'CARTOGRAPHIE':
+            self.localisation = None
+            return
+        if (maintenant - self.heure_localisation < PERIODE_LOCALISATION
+                or self.vitesse_corps[0] > ARRET_LINEAIRE
+                or self.vitesse_corps[1] > ARRET_ANGULAIRE
+                or None in (self.pose_robot, self.scan_brut, self.message_carte,
+                            self.odom, self.odom_amcl)):
+            return
+        self.heure_localisation = maintenant
+        try:
+            carte = self.message_carte
+            if self.murs is None or self.murs[0] is not carte:
+                i = carte.info
+                self.murs = (carte, localisation.Murs(
+                    i.width, i.height, i.resolution, i.origin.position.x,
+                    i.origin.position.y, carte.data))
+            q = self.pose_robot.orientation
+            amcl = (self.pose_robot.position.x, self.pose_robot.position.y,
+                    math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
+            pose = localisation.pose_actuelle(amcl, self.odom_amcl, self.odom)
+            scan = deserialize_message(self.scan_brut, LaserScan)
+            part = localisation.accord(self.murs[1], pose, self.lidar, scan.ranges,
+                                       scan.angle_min, scan.angle_increment)
+        except (AttributeError, TypeError, ValueError):
+            part = None                 # message incomplet (robot factice) : inconnu
+        self.localisation = None if part is None else round(100 * part)
 
     def recevoir_angles(self, msg):
         self.angles = (msg.x, msg.y)
@@ -685,6 +742,7 @@ class Repartiteur(BasicNavigator):
         if maintenant - self.heure_navigation >= PERIODE_NAVIGATION:
             self.heure_navigation = maintenant
             self.demander_etat_navigation()
+        self.mesurer_localisation(maintenant)
         self.publier_sante(maintenant)
 
     def demander_etat_navigation(self):
@@ -723,6 +781,7 @@ class Repartiteur(BasicNavigator):
             'lidar': self.heure_scan is not None and maintenant - self.heure_scan < LIDAR_MUET,
             'tete': tete,
             'file': len(self.file),
+            'localisation': self.localisation,            # % des points du LiDAR sur les murs
             'processeur': self.processeur.charge(),        # % du Pi entier, None hors Linux
             'temperature': self.processeur.temperature(),  # °C
         }
