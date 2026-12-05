@@ -1,9 +1,12 @@
 // outils/carte.js : dessine la carte du bâtiment, les points et le robot.
 // Utilisée par les panneaux Service et Cartographie (une instance par canvas).
 // Fonctions en option : choisir un emplacement d'un clic, placer le robot
-// (appuyer là où il est, glisser vers là où il regarde, relâcher).
+// (appuyer là où il est, glisser vers là où il regarde, relâcher), montrer les
+// obstacles que Nav2 a vus en plus de la carte (avecObstacles).
 
-const RAYON_ROBOT = 0.22;   // mètres (robot_radius dans nav2_params.yaml)
+// Contour du robot en mètres, depuis le milieu de l'axe des roues (footprint de
+// config/nav2_robot.yaml) : dessiné à sa vraie taille.
+const CONTOUR = { avant: 0.19, arriere: 0.08, demiLargeur: 0.0725 };
 
 function couleur(nom) {
   return getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
@@ -16,7 +19,10 @@ function rgb(hex) {
 export class Carte {
   // canvas : l'élément <canvas> ; message : texte affiché tant que la carte n'est pas arrivée.
   // avecPoints : dessiner les points nommés ; surSelection(point) : appelée après un clic.
-  constructor(canvas, robot, { message = null, avecPoints = true, surSelection = null } = {}) {
+  // avecObstacles : montrer les obstacles vus par le LiDAR et gardés par Nav2 (demandés
+  // au robot seulement tant que cette carte est à l'écran).
+  constructor(canvas, robot, { message = null, avecPoints = true, surSelection = null,
+    avecObstacles = false } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.robot = robot;
@@ -29,15 +35,25 @@ export class Carte {
     this.source = null;          // message /map d'où vient l'image
     this.ignorerClic = false;
     this.prevu = false;
+    this.avecObstacles = avecObstacles;
+    this.imageObstacles = null;  // obstacles déjà convertis en image
+    this.sourceObstacles = null; // message d'où vient cette image
+    this.suit = false;           // obstacles demandés au robot
 
-    for (const evenement of ["carte", "pose", "points", "etat"]) {
+    for (const evenement of ["carte", "pose", "points", "etat", "obstacles"]) {
       robot.ecouter(evenement, () => this.dessiner());
     }
     // Le canvas suit la taille de son cadre (et la densité de pixels de l'écran).
+    // Taille nulle = panneau caché : on cesse de demander les obstacles.
     new ResizeObserver(() => {
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(canvas.clientWidth * dpr);
       canvas.height = Math.round(canvas.clientHeight * dpr);
+      const visible = canvas.width > 0;
+      if (this.avecObstacles && visible !== this.suit) {
+        this.suit = visible;
+        robot.suivreObstacles(visible);
+      }
       this.dessiner();
     }).observe(canvas);
 
@@ -153,6 +169,29 @@ export class Carte {
     return image;
   }
 
+  // Obstacles : cases que Nav2 juge occupées (100) alors que la carte les dit libres
+  // ou inconnues ; tout le reste transparent.
+  construireObstacles() {
+    const nav = this.robot.obstacles, carte = this.robot.carte;
+    const { width: l, height: h } = nav.info;
+    const memeGrille = carte && carte.info.width === l && carte.info.height === h;
+    const image = document.createElement("canvas");
+    image.width = l; image.height = h;
+    const ic = image.getContext("2d");
+    const pixels = ic.createImageData(l, h);
+    const c = rgb(couleur("--carte-obstacle"));
+    for (let ligne = 0; ligne < h; ligne++) {
+      for (let col = 0; col < l; col++) {
+        const k = ligne * l + col;
+        if (nav.data[k] !== 100 || (memeGrille && carte.data[k] >= 50)) continue;
+        const i = ((h - 1 - ligne) * l + col) * 4;
+        pixels.data[i] = c[0]; pixels.data[i + 1] = c[1]; pixels.data[i + 2] = c[2]; pixels.data[i + 3] = 255;
+      }
+    }
+    ic.putImageData(pixels, 0, 0);
+    return image;
+  }
+
   dessinerMaintenant() {
     const { ctx, canvas, robot } = this;
     if (canvas.width === 0) return;   // panneau caché
@@ -165,6 +204,18 @@ export class Carte {
 
     ctx.imageSmoothingEnabled = false;   // garder des cellules nettes
     ctx.drawImage(this.image, v.dx, v.dy, robot.carte.info.width * v.echelle, robot.carte.info.height * v.echelle);
+
+    // Obstacles vus par le LiDAR, par-dessus la carte (leur grille peut différer).
+    if (this.avecObstacles && robot.obstacles) {
+      if (this.sourceObstacles !== robot.obstacles) {
+        this.imageObstacles = this.construireObstacles();
+        this.sourceObstacles = robot.obstacles;
+      }
+      const i = robot.obstacles.info;
+      const [x, y] = this.versEcran(v, i.origin.position.x, i.origin.position.y + i.height * i.resolution);
+      const k = (i.resolution / v.r) * v.echelle;   // pixels d'écran par case de Nav2
+      ctx.drawImage(this.imageObstacles, x, y, i.width * k, i.height * k);
+    }
 
     // Points nommés. En cartographie, ils appartiennent à l'ancienne carte : cachés.
     if (this.avecPoints && robot.etat.mode !== "CARTOGRAPHIE") {
@@ -197,17 +248,23 @@ export class Carte {
       ctx.stroke();
     }
 
-    // Robot : un disque à sa vraie taille, avec un trait dans le sens de la marche.
+    // Robot : son contour à sa vraie taille (agrandi s'il serait trop petit pour
+    // être vu), avec un trait dans le sens de la marche.
     if (robot.pose) {
       const [x, y] = this.versEcran(v, robot.pose.x, robot.pose.y);
-      const rayon = Math.max((RAYON_ROBOT / v.r) * v.echelle, 6 * dpr);
-      ctx.beginPath();
-      ctx.arc(x, y, rayon, 0, 2 * Math.PI);
-      ctx.fillStyle = couleur("--orange"); ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(robot.pose.t) * rayon * 1.6, y - Math.sin(robot.pose.t) * rayon * 1.6);
+      const metre = v.echelle / v.r;                                   // pixels par mètre
+      const zoom = Math.max(1, (6 * dpr) / (CONTOUR.demiLargeur * metre));
+      const e = metre * zoom;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-robot.pose.t);                                       // y de l'écran vers le bas
+      ctx.fillStyle = couleur("--orange"); ctx.globalAlpha = 0.85;
+      ctx.fillRect(-CONTOUR.arriere * e, -CONTOUR.demiLargeur * e,
+        (CONTOUR.avant + CONTOUR.arriere) * e, 2 * CONTOUR.demiLargeur * e);
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(CONTOUR.avant * e * 1.8, 0);
       ctx.strokeStyle = couleur("--orange"); ctx.lineWidth = 3 * dpr; ctx.stroke();
+      ctx.restore();
     }
 
     // Placement en cours : flèche pointillée du point pressé vers le pointeur.

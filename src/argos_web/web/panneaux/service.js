@@ -30,6 +30,7 @@ function initialiser(r) {
   robot = r;
   carte = new Carte($("service-canvas"), robot, {
     message: $("service-message-carte"),
+    avecObstacles: true,
     surSelection: (p) => {
       $("service-info-selection").textContent = `Emplacement choisi : x ${p.x} · y ${p.y}`;
       majBoutonsAjout();

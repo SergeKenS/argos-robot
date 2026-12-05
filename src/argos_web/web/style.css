@@ -43,6 +43,7 @@
   --carte-occupe: #C9D1D9;
   --carte-point: #7FD4C8;
   --carte-selection: #F472B6;
+  --carte-obstacle: #E8604C;   /* obstacles vus par le LiDAR, absents de la carte */
 
   --police: "Rajdhani", system-ui, "Segoe UI", sans-serif;
   --mono: "Share Tech Mono", ui-monospace, "Consolas", monospace;

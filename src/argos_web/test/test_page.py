@@ -462,6 +462,35 @@ def test_page_cachee_coupe_les_flux_sans_doublon(page, factice):
     attendre_toast(page, 'Veille', 'ok')
 
 
+def test_obstacles_de_nav2_seulement_carte_a_l_ecran(page, factice):
+    def abonnes():
+        return factice.bus.compteurs_ponts.get('/global_costmap/costmap', 0)
+
+    def attendre_abonnes(n):
+        fin = time.monotonic() + 5
+        while abonnes() != n and time.monotonic() < fin:
+            time.sleep(0.1)
+        assert abonnes() == n
+
+    attendre_robot(page)
+    montrer(page, 'service')
+    attendre_abonnes(1)
+    # Nav2 a vu un obstacle là où la carte est libre : la page le reçoit et le garde.
+    grille = rf.lire_grille(os.path.join(rf.DOSSIER_CARTES, 'maison.yaml'))
+    libre = grille['data'].index(0)
+    grille['data'] = [100 if k == libre else v for k, v in enumerate(grille['data'])]
+    factice.bus.publier('/global_costmap/costmap', rf.depuis_dict(grille))
+    page.wait_for_function("""async () => {
+      const { robot } = await import('/noyau/robot.js');
+      return robot.obstacles !== null && robot.obstacles.data.includes(100);
+    }""", timeout=LONG)
+    # Carte plus à l'écran (Manuel) : plus rien demandé au robot.
+    montrer(page, 'manuel')
+    attendre_abonnes(0)
+    montrer(page, 'service')
+    attendre_abonnes(1)
+
+
 def test_rechargement_retrouve_l_etat(page, factice):
     ramener_a_la_base(page, factice)
     page.locator('#points-appel button', has_text='salon').click()

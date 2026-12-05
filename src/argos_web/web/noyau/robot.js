@@ -1,7 +1,7 @@
 // noyau/robot.js : ce que la page sait du robot, partagé par tous les panneaux.
 // Rempli par les messages du robot ; chaque changement est annoncé par un
 // événement (robot.ecouter) : connexion, deconnexion, etat, points, carte, pose,
-// vitesse, sante, vivant, journal.
+// vitesse, sante, vivant, journal, obstacles.
 // Les panneaux ne parlent jamais à ROS : ils lisent ici et commandent par
 // noyau/commandes.js.
 
@@ -40,6 +40,7 @@ export const robot = {
   carteNom: null,             // carte chargée
   cartes: [],                 // cartes disponibles
   carte: null,                // dernier message de carte (OccupancyGrid)
+  obstacles: null,            // carte de Nav2 (obstacles vus en plus de la carte), si regardée
   pose: null,                 // position sur la carte {x, y, t}
   vitesse: null,              // {avance m/s, rotation rad/s} d'après /odom
   sante: null,                // dernier /argos/sante (voir repartiteur.py)
@@ -59,6 +60,20 @@ export const robot = {
     }
   },
 
+  // Obstacles vus par le LiDAR et gardés en mémoire par Nav2 (carte globale) :
+  // reçus seulement tant qu'une carte qui les montre est à l'écran (oui = true),
+  // et au plus une fois toutes les 2 s. Personne ne regarde : Nav2 ne les envoie pas.
+  suivreObstacles(oui) {
+    spectateursObstacles += oui ? 1 : -1;
+    if (spectateursObstacles > 0 && !arreterObstacles) {
+      arreterObstacles = topicObstacles().ecouter((m) => { robot.obstacles = m; robot.emettre("obstacles"); });
+    } else if (spectateursObstacles <= 0 && arreterObstacles) {
+      arreterObstacles();
+      arreterObstacles = null;
+      robot.obstacles = null;
+    }
+  },
+
   // Ajoute une ligne au journal de la page (historique).
   noter(texte, niveau = "info") {
     const d = new Date(), deux = (n) => String(n).padStart(2, "0");
@@ -70,6 +85,12 @@ export const robot = {
 };
 
 let carteVersOdom = null;     // écart carte → odométrie (voir recevoirPoseCarte)
+let spectateursObstacles = 0, arreterObstacles = null;
+const PERIODE_OBSTACLES = 2000;   // ms entre deux envois de la carte de Nav2
+function topicObstacles() {
+  return liaison.topic("/global_costmap/costmap", T.carte,
+    { throttle_rate: PERIODE_OBSTACLES, queue_length: 1 });
+}
 let odomActuelle = null;
 let minuterieSilence = null;
 
