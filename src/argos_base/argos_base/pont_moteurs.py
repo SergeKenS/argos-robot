@@ -20,7 +20,8 @@ limite de temps : c'est ce nœud qui décide) :
   - arrêt des moteurs quand le nœud s'arrête (Ctrl+C, ros2 launch arrêté)
   - robot COINCÉ (blocage.py : roues bloquées, ou qui patinent alors que le LiDAR
     ne voit rien bouger, ex. obstacle plus bas que le LiDAR) : moteurs arrêtés,
-    message dans le journal de la page ; pendant « pause_blocage » s, refus
+    message dans le journal de la page, odométrie ramenée où le robot est resté
+    (patinage) ; pendant « pause_blocage » s, refus
     d'avancer dans le sens bloqué (reculer reste permis, pour se dégager).
 
 Usage :
@@ -174,8 +175,11 @@ class PontMoteurs(Node):
             texte = ('Roues bloquées : le robot ne bouge pas malgré l\'ordre (obstacle bas, '
                      'invisible au LiDAR ?). Moteurs arrêtés.')
         elif self.surveillance.patinent():
+            # Le robot n'a pas bougé : l'odométrie revient où il est resté (sinon la
+            # position sur la carte garderait l'avance comptée par les roues).
+            o.x, o.y, o.theta = self.surveillance.pose_avant_patinage()
             texte = ('Roues qui patinent : elles tournent mais le LiDAR ne voit pas le robot '
-                     'bouger (obstacle bas ?). Moteurs arrêtés ; position peut-être faussée.')
+                     'bouger (obstacle bas ?). Moteurs arrêtés ; position recalée.')
         else:
             return
         # Arrêt tout de suite, puis pause : on ne force plus dans le sens bloqué.

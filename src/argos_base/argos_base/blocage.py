@@ -118,6 +118,14 @@ class Surveillance:
         while len(self.scans) > 2 and heure - self.scans[1][0] >= self.fenetre_patinage:
             self.scans.popleft()
 
+    def pose_avant_patinage(self):
+        """Pose des encodeurs au plus ancien scan gardé : là où le robot est resté.
+
+        Après un patinage, le LiDAR montre que le robot n'a pas bougé depuis ce scan :
+        l'odométrie y est ramenée, sinon la position estimée garde la fausse avance.
+        """
+        return self.scans[0][1] if self.scans else None
+
     def patinent(self):
         """Vrai si les encodeurs ont bougé mais que le LiDAR voit la même chose."""
         if len(self.scans) < 2:

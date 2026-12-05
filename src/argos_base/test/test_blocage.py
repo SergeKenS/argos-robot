@@ -56,6 +56,15 @@ def test_encodeurs_qui_avancent_scan_fixe_patinage():
     assert s.patinent()
 
 
+def test_pose_avant_patinage_est_celle_du_scan_le_plus_ancien():
+    s = Surveillance()
+    rouler(s, 3.0, (0.2, 0.0), (0.2, 0.0), scans=lambda h, x: PIECE)
+    x, y, theta = s.pose_avant_patinage()
+    # Fenêtre de 2 s : le scan comparé date d'environ 1 s, à 0,2 m/s.
+    assert 0.1 < x < 0.25 and y == 0.0 and theta == 0.0
+    assert Surveillance().pose_avant_patinage() is None
+
+
 def test_encodeurs_qui_avancent_scan_qui_change_pas_de_patinage():
     s = Surveillance()
     rouler(s, 3.0, (0.2, 0.0), (0.2, 0.0), scans=lambda h, x: [d - x for d in PIECE])
