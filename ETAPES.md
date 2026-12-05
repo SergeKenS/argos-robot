@@ -437,21 +437,24 @@ Affichés aussi dans l'en-tête de la page, en petit : « CPU 19 % · 57 °C » 
 robot, `argos_mission/processeur.py`) ; orange dès 80 °C ou 90 %. Caché sur téléphone
 (détail au toucher).
 
-## Démarrage automatique (2026-12-05) : écrit, NON TESTÉ
+## Démarrage automatique (2026-12-05) : installé, validé par redémarrage réel
 
 Allumer le robot suffit : la page répond après environ 1 min. Service systemd,
 installé une fois : `bash essais/raspberry/installer_demarrage.sh` (détails :
-`essais/raspberry/README.md`). À tester : redémarrage réel du Pi.
+`essais/raspberry/README.md`). Validé : Pi redémarré 3 fois, page revenue en 39 à
+68 s, commandes et santé reçues après fermeture des sessions SSH, trajets faits.
+Deux pièges corrigés : attendre l'adresse Wi-Fi ; « linger » (sinon Ubuntu efface la
+mémoire partagée de ROS 2 à la fermeture de la dernière session SSH).
 
-## Carte : obstacles vus par le LiDAR (2026-12-05) : écrit, coût à mesurer sur le robot
+## Carte : obstacles vus par le LiDAR (2026-12-05) : en service, coût négligeable
 
 Pendant une session, Nav2 garde en mémoire les obstacles vus par le LiDAR (carte
 globale) et les efface quand il revoit la place libre ; la carte enregistrée ne
 change pas (redémarrage = carte d'origine). La page Service les montre maintenant
 en corail par-dessus la carte (`outils/carte.js`), et le robot en rectangle à sa
 vraie taille. Demandés au robot seulement tant que la carte est à l'écran, une fois
-toutes les 2 s. Garder seulement si le coût mesuré est négligeable
-(`essais/processeur/MESURES.md`).
+toutes les 2 s. Coût mesuré au repos : 17,6 % du Pi sans, 18,0 % avec
+(`essais/processeur/MESURES.md`) ; rien quand personne ne regarde la carte.
 
 ## Monde plus grand : entrepôt (à tester)
 
