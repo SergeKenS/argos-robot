@@ -485,7 +485,9 @@ compte pas) ; toute autre commande réveille le robot (environ 5 s visé) puis
 s'exécute. La caméra était déjà fermée quand personne ne regarde.
 Limite : le pilote du LiDAR C1 (`/stop_motor`) ne l'arrête pas (mesuré : scans
 toujours à 10 Hz).
-Mesure : `python outils/mesure_processeur.py repos veille --note "veille"`.
+Essayé sur le robot : endormir 1,9 s, réveil 2,4 s. Processeur : 16,2 % au repos,
+9,6 % en veille (Nav2 de 34 % à 8 % d'un cœur), LiDAR encore actif
+(`essais/processeur/MESURES.md`). Reste à essayer : la veille automatique après 2 min.
 
 ## Monde plus grand : entrepôt (à tester)
 
