@@ -44,6 +44,10 @@ from argos_base.blocage import Surveillance
 from argos_base.carte_yahboom import CarteYahboom, trouver_port
 from argos_base.cinematique import approcher, limiter, Odometrie, vitesses_roues
 
+# Un même incident (Nav2 relance les roues après chaque pause) : un seul message
+# dans le journal de la page tant que les arrêts se suivent à moins de ce délai (s).
+SILENCE_ALERTE = 30.0
+
 
 class PontMoteurs(Node):
     """Traduit cmd_vel pour la carte, et ses compteurs en odométrie."""
@@ -90,6 +94,7 @@ class PontMoteurs(Node):
         self.distances = None            # dernier scan reçu (distances du LiDAR)
         self.fin_pause = None            # heure (s) de fin de la pause après un blocage
         self.sens_bloque = 0             # +1 avancer, -1 reculer, 0 tout (rotation bloquée)
+        self.derniere_alerte = None      # heure (s) du dernier arrêt pour blocage
 
         self.pub_odom = self.create_publisher(Odometry, 'odom', 10)
         self.pub_journal = self.create_publisher(String, '/argos/journal', 10)
@@ -184,8 +189,12 @@ class PontMoteurs(Node):
         self.fin_pause = secondes + self.pause_blocage
         self.surveillance.oublier()
         self.get_logger().warn(texte)
-        self.pub_journal.publish(String(data=json.dumps(
-            {'niveau': 'avertissement', 'texte': texte}, ensure_ascii=False)))
+        meme_incident = (self.derniere_alerte is not None
+                         and secondes - self.derniere_alerte < SILENCE_ALERTE)
+        self.derniere_alerte = secondes
+        if not meme_incident:
+            self.pub_journal.publish(String(data=json.dumps(
+                {'niveau': 'avertissement', 'texte': texte}, ensure_ascii=False)))
 
     def publier_odometrie(self):
         heure, compteurs = self.carte.derniers_compteurs()
