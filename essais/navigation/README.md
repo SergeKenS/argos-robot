@@ -68,6 +68,15 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 5. **Arrêt du lisseur à 0,3 s trop court** (relecture) : un calcul du contrôleur a
    pris 333 ms ; le lisseur se serait tu en pleine course (roue libre). Passé à
    0,5 s. Rotation ramenée de 0,6 à 0,5 rad/s (limite mesurée).
+6. **Obstacle plus bas que le LiDAR : invisible** (ouvert, 2026-12-05, pas encore
+   essayé). Le LiDAR ne voit qu'un plan horizontal à sa hauteur. Un objet plus bas
+   (seuil, câble, pied de chariot) n'existe pas pour Nav2 : le robot fonce dessus.
+7. **Roues bloquées ou qui patinent : rien ne l'arrête** (ouvert, 2026-12-05, pas
+   encore essayé). Roues bloquées : Nav2 abandonne seulement après 10 s sans 50 cm
+   de progrès (`progress_checker`), moteurs forcés pendant ce temps (chaleur,
+   batterie). Roues qui patinent : l'odométrie compte un déplacement qui n'a pas
+   lieu, la position dérive (le LiDAR corrige en partie). Aucune détection dans
+   `pont_moteurs`.
 
 ## Reste à faire
 
