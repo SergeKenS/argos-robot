@@ -20,3 +20,5 @@ pont_moteurs:
     publier_tf: true            # odom -> base_link (désactiver si un autre nœud le fait)
     repere_odom: odom
     repere_robot: base_link
+    surveiller_blocage: true    # roues bloquées ou qui patinent : arrêt (argos_base/blocage.py)
+    pause_blocage: 3.0          # s sans avancer dans le sens bloqué après un arrêt (reculer permis)

@@ -1,8 +1,10 @@
 """Nœud « pont_moteurs » : relie ROS 2 à la carte moteurs Yahboom du robot réel.
 
   reçoit  cmd_vel (geometry_msgs/Twist)   → consigne de vitesse des deux roues
+          scan (sensor_msgs/LaserScan)    → témoin du mouvement réel (patinage)
   publie  odom (nav_msgs/Odometry)        ← position calculée avec les encodeurs
           transformation odom → base_link (pour Nav2 et RViz)
+          /argos/journal (JSON niveau, texte) ← robot coincé, pour la page
 
 Conduite, comme une voiture (la carte garde la dernière vitesse reçue, sans
 limite de temps : c'est ce nœud qui décide) :
@@ -16,11 +18,16 @@ limite de temps : c'est ce nœud qui décide) :
     les frottements arrêtent le robot.
   - vitesse des roues limitée à « vitesse_max »
   - arrêt des moteurs quand le nœud s'arrête (Ctrl+C, ros2 launch arrêté)
+  - robot COINCÉ (blocage.py : roues bloquées, ou qui patinent alors que le LiDAR
+    ne voit rien bouger, ex. obstacle plus bas que le LiDAR) : moteurs arrêtés,
+    message dans le journal de la page ; pendant « pause_blocage » s, refus
+    d'avancer dans le sens bloqué (reculer reste permis, pour se dégager).
 
 Usage :
   ros2 run argos_base pont_moteurs --ros-args --params-file <config/base.yaml>
 Paramètres et valeurs mesurées : config/base.yaml ; mesures : essais/moteurs/README.md.
 """
+import json
 import math
 
 import rclpy
@@ -28,8 +35,12 @@ from geometry_msgs.msg import TransformStamped, Twist
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
+from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster
 
+from argos_base.blocage import Surveillance
 from argos_base.carte_yahboom import CarteYahboom, trouver_port
 from argos_base.cinematique import approcher, limiter, Odometrie, vitesses_roues
 
@@ -59,6 +70,8 @@ class PontMoteurs(Node):
         self.publier_tf = p('publier_tf', True).value
         self.repere_odom = p('repere_odom', 'odom').value
         self.repere_robot = p('repere_robot', 'base_link').value
+        surveiller = p('surveiller_blocage', True).value    # false : désactivé
+        self.pause_blocage = p('pause_blocage', 3.0).value   # s sans avancer après un blocage
 
         if self.entraxe <= 0:
             raise ValueError("Paramètre « entraxe » manquant : le mesurer (m, milieu à milieu "
@@ -73,10 +86,19 @@ class PontMoteurs(Node):
         self.applique = (0.0, 0.0)       # vitesse envoyée, qui rejoint « voulu » par la rampe
         self.heure_consigne = None       # heure du dernier cmd_vel reçu
         self.arrete = False              # arrêt rapide déjà envoyé
+        self.surveillance = Surveillance() if surveiller else None
+        self.distances = None            # dernier scan reçu (distances du LiDAR)
+        self.fin_pause = None            # heure (s) de fin de la pause après un blocage
+        self.sens_bloque = 0             # +1 avancer, -1 reculer, 0 tout (rotation bloquée)
 
         self.pub_odom = self.create_publisher(Odometry, 'odom', 10)
+        self.pub_journal = self.create_publisher(String, '/argos/journal', 10)
         self.diffuseur_tf = TransformBroadcaster(self) if self.publier_tf else None
         self.create_subscription(Twist, 'cmd_vel', self.recevoir_cmd_vel, 10)
+        if self.surveillance is not None:
+            # Qualité « capteur » : reçoit le LiDAR qu'il publie en fiable ou non.
+            self.create_subscription(LaserScan, 'scan', self.recevoir_scan,
+                                     qos_profile_sensor_data)
         self.create_timer(self.periode, self.boucle)
         self.get_logger().info(f'Carte moteurs sur {port}, entraxe {self.entraxe} m, '
                                f'vitesse max {self.vitesse_max} m/s, '
@@ -86,16 +108,33 @@ class PontMoteurs(Node):
         self.voulu = (msg.linear.x, msg.angular.z)
         self.heure_consigne = self.get_clock().now()
 
+    def recevoir_scan(self, msg):
+        self.distances = msg.ranges      # gardé tel quel : copié seulement s'il sert
+
+    def consigne(self, secondes):
+        """Vitesse voulue, sauf pendant la pause après un blocage : pas dans le sens bloqué."""
+        avance, rotation = self.voulu
+        if self.fin_pause is None or secondes >= self.fin_pause:
+            self.fin_pause = None
+            return avance, rotation
+        if self.sens_bloque == 0:
+            return 0.0, 0.0                       # rotation bloquée : rien du tout
+        if avance * self.sens_bloque > 0:
+            return 0.0, rotation                  # reculer (sens opposé) reste permis
+        return avance, rotation
+
     def boucle(self):
         """Appelée « frequence » fois par seconde : ordre aux moteurs, puis odométrie."""
         maintenant = self.get_clock().now()
+        secondes = maintenant.nanoseconds / 1e9
         perime = (self.heure_consigne is None or
                   (maintenant - self.heure_consigne).nanoseconds / 1e9 > self.delai_chien)
         if not perime:
             # Rampe : la vitesse envoyée rejoint la vitesse voulue sans à-coup.
-            avance = approcher(self.applique[0], self.voulu[0],
+            voulu = self.consigne(secondes)
+            avance = approcher(self.applique[0], voulu[0],
                                self.acceleration, self.freinage, self.periode)
-            rotation = approcher(self.applique[1], self.voulu[1],
+            rotation = approcher(self.applique[1], voulu[1],
                                  self.acceleration_rotation, self.freinage_rotation, self.periode)
             self.applique = (avance, rotation)
         if perime or self.applique == (0.0, 0.0):
@@ -116,6 +155,37 @@ class PontMoteurs(Node):
             self.carte.vitesses(vitesses)
             self.arrete = False
         self.publier_odometrie()
+        if self.surveillance is not None:
+            self.surveiller(secondes, (0.0, 0.0) if self.arrete else self.applique)
+
+    def surveiller(self, secondes, ordre):
+        """Robot coincé ? Compare l'ordre envoyé, les encodeurs et le LiDAR (blocage.py)."""
+        o = self.odometrie
+        self.surveillance.mouvement(secondes, self.periode, ordre, (o.lineaire, o.angulaire))
+        pose = (o.x, o.y, o.theta)
+        if self.distances is not None and self.surveillance.veut_scan(secondes, pose):
+            self.surveillance.scan(secondes, pose, self.distances)
+        if self.surveillance.bloquees():
+            texte = ('Roues bloquées : le robot ne bouge pas malgré l\'ordre (obstacle bas, '
+                     'invisible au LiDAR ?). Moteurs arrêtés.')
+        elif self.surveillance.patinent():
+            texte = ('Roues qui patinent : elles tournent mais le LiDAR ne voit pas le robot '
+                     'bouger (obstacle bas ?). Moteurs arrêtés ; position peut-être faussée.')
+        else:
+            return
+        # Arrêt tout de suite, puis pause : on ne force plus dans le sens bloqué.
+        if abs(ordre[0]) > 0.01:
+            self.sens_bloque = 1 if ordre[0] > 0 else -1
+        else:
+            self.sens_bloque = 0
+        self.carte.arret_rapide()
+        self.arrete = True
+        self.applique = (0.0, 0.0)
+        self.fin_pause = secondes + self.pause_blocage
+        self.surveillance.oublier()
+        self.get_logger().warn(texte)
+        self.pub_journal.publish(String(data=json.dumps(
+            {'niveau': 'avertissement', 'texte': texte}, ensure_ascii=False)))
 
     def publier_odometrie(self):
         heure, compteurs = self.carte.derniers_compteurs()

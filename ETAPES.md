@@ -446,6 +446,17 @@ installé une fois : `bash essais/raspberry/installer_demarrage.sh` (détails :
 Deux pièges corrigés : attendre l'adresse Wi-Fi ; « linger » (sinon Ubuntu efface la
 mémoire partagée de ROS 2 à la fermeture de la dernière session SSH).
 
+## Robot coincé : roues bloquées ou qui patinent (2026-12-05) : écrit, à essayer
+
+Obstacle plus bas que le LiDAR : Nav2 ne le voit pas (problèmes 6 et 7 de
+`essais/navigation/README.md`). `pont_moteurs` surveille (`argos_base/blocage.py`) :
+roues bloquées (ordre donné, encodeurs immobiles 1,5 s) ou qui patinent (encodeurs
+qui avancent, LiDAR qui ne voit rien bouger en 2 s). Alors : moteurs arrêtés,
+message dans le journal de la page, 3 s sans avancer dans le sens bloqué (reculer
+permis). Seuil du patinage mesuré en roulant (écart de scans d'au moins 24,5 cm,
+seuil 6 cm). Désactivable : `surveiller_blocage: false` dans `config/base.yaml`.
+À essayer : soulever le robot pendant un trajet (patinage) ; le bloquer à la main.
+
 ## Carte : obstacles vus par le LiDAR (2026-12-05) : en service, coût négligeable
 
 Pendant une session, Nav2 garde en mémoire les obstacles vus par le LiDAR (carte
