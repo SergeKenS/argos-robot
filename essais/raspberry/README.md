@@ -124,6 +124,11 @@ relancerait le robot après leur arrêt). Journal : `~/argos_claude/nav/robot.lo
 Carte au démarrage : `CARTE` dans `argos.service`. Reste à faire à chaque
 allumage : placer le robot depuis la page.
 
+Problème résolu au premier essai : répartiteur muet après le redémarrage. systemd
+déclarait le réseau prêt à 10,8 s, le Wi-Fi n'avait son adresse qu'à 15,4 s ; ROS 2
+lancé sans Wi-Fi, ses programmes se perdaient de vue. `lancer_robot.sh` attend
+l'adresse (60 s au plus).
+
 ## État
 
 2026-11-13 : étapes 1 à 5 faites. Le Pi tourne sur la microSD, joignable en SSH,
