@@ -76,7 +76,9 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    de progrès (`progress_checker`), moteurs forcés pendant ce temps (chaleur,
    batterie). Roues qui patinent : l'odométrie compte un déplacement qui n'a pas
    lieu, la position dérive (le LiDAR corrige en partie). Aucune détection dans
-   `pont_moteurs`.
+   `pont_moteurs`. Pas d'IMU sur le robot (vérifié le 2026-12-05 : rien en USB,
+   bus I2C du Pi vide, aucun topic) : la carte Yahboom n'en a pas, l'IMU prévue
+   était sur la carte Waveshare de `MATERIEL.md`, non achetée.
 
 ## Reste à faire
 
