@@ -475,7 +475,7 @@ part des points du LiDAR qui tombent sur les murs de la carte (`localisation.py`
 Mesuré : 91 % bien placé, 33 % placé faux. Orange sous 70 % : replacer le robot.
 Après un patinage, `pont_moteurs` ramène l'odométrie là où le robot est resté.
 
-## Repos et veille (2026-12-05) : écrit, à essayer sur le robot
+## Repos et veille (2026-12-05) : en service, essayée sur le robot
 
 « Veille » s'appelle maintenant **REPOS** (bouton et état) : robot arrêté, prêt.
 **VEILLE** = économie de batterie : après 2 min au REPOS sans commande (ou commande
@@ -483,11 +483,11 @@ Après un patinage, `pont_moteurs` ramène l'odométrie là où le robot est res
 arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne
 compte pas) ; toute autre commande réveille le robot (environ 5 s visé) puis
 s'exécute. La caméra était déjà fermée quand personne ne regarde.
-Limite : le pilote du LiDAR C1 (`/stop_motor`) ne l'arrête pas (mesuré : scans
-toujours à 10 Hz).
-Essayé sur le robot : endormir 1,9 s, réveil 2,4 s. Processeur : 16,2 % au repos,
-9,6 % en veille (Nav2 de 34 % à 8 % d'un cœur), LiDAR encore actif
-(`essais/processeur/MESURES.md`). Reste à essayer : la veille automatique après 2 min.
+Pilote du LiDAR corrigé pour que `/stop_motor` l'arrête vraiment
+(`essais/lidar/sllidar_arret.patch`, voir `essais/lidar/README.md`).
+Essayé sur le robot : endormir 1,6 s, réveil 5,9 s (LiDAR qui redémarre). Processeur :
+16,2 % au repos, 5,9 % en veille (`essais/processeur/MESURES.md`).
+Reste à essayer : la veille automatique après 2 min.
 
 ## Monde plus grand : entrepôt (à tester)
 

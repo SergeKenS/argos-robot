@@ -21,9 +21,15 @@ Pilote officiel de Slamtec, compilé dans un espace de travail à part, hors du 
 ```
 mkdir -p ~/pilotes_ws/src && cd ~/pilotes_ws/src
 git clone --depth 1 https://github.com/Slamtec/sllidar_ros2.git
+cd sllidar_ros2 && git apply ~/Documents/Projet/argos_ws/essais/lidar/sllidar_arret.patch
 cd ~/pilotes_ws && source /opt/ros/jazzy/setup.bash && colcon build --symlink-install
 ```
 (20 s de compilation sur le Pi 5.)
+
+Correction `sllidar_arret.patch` (2026-12-05, pour la veille du robot) : sur le C1,
+le service `/stop_motor` du pilote ne l'arrêtait pas (mesures toujours à 10 Hz).
+Une ligne ajoutée (`drv->stop()`) : le LiDAR s'arrête vraiment ; `/start_motor` le
+relance (premières mesures en 3 à 4 s).
 
 ## Lancer
 

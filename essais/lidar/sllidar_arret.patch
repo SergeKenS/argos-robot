@@ -1,0 +1,14 @@
+diff --git a/src/sllidar_node.cpp b/src/sllidar_node.cpp
+index 5abfd0f..8c01bc1 100644
+--- a/src/sllidar_node.cpp
++++ b/src/sllidar_node.cpp
+@@ -160,6 +160,9 @@ class SLlidarNode : public rclcpp::Node
+             return false;
+ 
+         RCLCPP_DEBUG(this->get_logger(),"Stop motor");
++        // ARGOS : arrêter aussi le balayage (sur le C1, setMotorSpeed(0) seul ne
++        // l arrête pas : mesures toujours à 10 Hz). start_motor le relance (startScan).
++        drv->stop();
+         drv->setMotorSpeed(0);
+         return true;
+     }
