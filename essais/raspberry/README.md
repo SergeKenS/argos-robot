@@ -111,6 +111,19 @@ parle pas le protocole de roslibjs.
 Piège : `pkill -f "ros2 launch argos_web"` lancé dans une commande SSH qui contient
 ce même texte tue aussi la session SSH. Arrêter par numéro de processus (`kill <pid>`).
 
+## Démarrage automatique (2026-12-05) : écrit, NON TESTÉ sur le Pi
+
+But : allumer le robot, attendre environ 1 min, ouvrir http://argos-pi.local:8080.
+Plus de ligne de commande. Service systemd `argos.service` ; il lance
+`lancer_robot.sh` (ROS, pilotes, puis `robot.launch.py`). Installation, une fois :
+```
+bash essais/raspberry/installer_demarrage.sh
+```
+Ensuite `nav.sh` et `outils/deployer.py` passent par `systemctl` (sinon systemd
+relancerait le robot après leur arrêt). Journal : `~/argos_claude/nav/robot.log`.
+Carte au démarrage : `CARTE` dans `argos.service`. Reste à faire à chaque
+allumage : placer le robot depuis la page.
+
 ## État
 
 2026-11-13 : étapes 1 à 5 faites. Le Pi tourne sur la microSD, joignable en SSH,

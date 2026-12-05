@@ -1,0 +1,28 @@
+# Démarrage automatique du robot à l'allumage du Pi (service systemd).
+# Installé par installer_demarrage.sh. Lance robot.launch.py : pilotes, Nav2,
+# répartiteur, page web (http://argos-pi.local:8080).
+# Commandes : sudo systemctl stop|start|restart|status argos
+# Journal : ~/argos_claude/nav/robot.log (refait à chaque démarrage).
+# Carte chargée au démarrage : CARTE ci-dessous (puis réinstaller).
+
+[Unit]
+Description=ARGOS : le robot (pilotes, navigation, page web)
+# Attendre le réseau : la page et rosbridge écoutent sur le Wi-Fi.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=serge
+Environment=CARTE=maison
+ExecStart=/home/serge/Documents/Projet/argos_ws/essais/raspberry/lancer_robot.sh
+StandardOutput=truncate:/home/serge/argos_claude/nav/robot.log
+StandardError=inherit
+# Arrêt comme un Ctrl+C : ros2 launch arrête proprement ses nœuds (roues à l'arrêt).
+KillSignal=SIGINT
+TimeoutStopSec=20
+# Relancé s'il tombe en panne (pas après un arrêt demandé).
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

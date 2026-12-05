@@ -437,6 +437,12 @@ Affichés aussi dans l'en-tête de la page, en petit : « CPU 19 % · 57 °C » 
 robot, `argos_mission/processeur.py`) ; orange dès 80 °C ou 90 %. Caché sur téléphone
 (détail au toucher).
 
+## Démarrage automatique (2026-12-05) : écrit, NON TESTÉ
+
+Allumer le robot suffit : la page répond après environ 1 min. Service systemd,
+installé une fois : `bash essais/raspberry/installer_demarrage.sh` (détails :
+`essais/raspberry/README.md`). À tester : redémarrage réel du Pi.
+
 ## Carte : obstacles vus par le LiDAR (2026-12-05) : écrit, coût à mesurer sur le robot
 
 Pendant une session, Nav2 garde en mémoire les obstacles vus par le LiDAR (carte
