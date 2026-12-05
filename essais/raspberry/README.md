@@ -128,6 +128,10 @@ Problème résolu au premier essai : répartiteur muet après le redémarrage. s
 déclarait le réseau prêt à 10,8 s, le Wi-Fi n'avait son adresse qu'à 15,4 s ; ROS 2
 lancé sans Wi-Fi, ses programmes se perdaient de vue. `lancer_robot.sh` attend
 l'adresse (60 s au plus).
+Deuxième cause, la vraie : à la fermeture de la dernière session SSH de `serge`,
+Ubuntu efface sa mémoire partagée (`RemoveIPC`, /dev/shm vide), par où les nœuds
+ROS 2 se parlent. Lancé à la main, une session restait ouverte. Remède :
+`loginctl enable-linger serge` (fait par `installer_demarrage.sh`).
 
 ## État
 
