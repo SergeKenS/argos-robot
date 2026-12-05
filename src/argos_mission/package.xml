@@ -13,6 +13,7 @@
   <exec_depend>nav2_simple_commander</exec_depend>
   <exec_depend>nav2_bt_navigator</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
 
   <!-- Dépendances du fichier de lancement argos.launch.py -->
   <exec_depend>launch</exec_depend>

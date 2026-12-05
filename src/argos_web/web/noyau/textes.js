@@ -11,7 +11,8 @@ export function commandeEnClair(texte) {
     case "appel": return `Aller à ${nom}`;
     case "patrouille": return "Lancer la patrouille";
     case "base": return "Retour à la base";
-    case "veille": return "Veille";
+    case "repos": return "Repos";
+    case "veille": return "Mettre en veille";
     case "manuel": return "Prendre les commandes";
     case "aligner": return "Aligner le corps sur la tête";
     case "ajouter": return `Enregistrer le point ${nom}`;
@@ -36,7 +37,8 @@ export function succesEnClair(texte) {
     case "appel": return `Le robot part vers ${nom}.`;
     case "base": return "Le robot rentre à la base.";
     case "patrouille": return "Patrouille lancée.";
-    case "veille": return "Le robot est au repos.";
+    case "repos": return "Le robot est au repos.";
+    case "veille": return "Le robot est en veille.";
     case "manuel": return "Le robot obéit maintenant à la page.";
     case "cartographier": return "Promenez le robot pour dessiner la carte.";
     default: return "Fait.";
@@ -47,7 +49,8 @@ export function succesEnClair(texte) {
 export function etatEnClair(mode, cible) {
   const nom = lisible(cible);
   switch (mode) {
-    case "VEILLE": return "Le robot est au repos (veille).";
+    case "REPOS": return "Le robot est au repos, prêt.";
+    case "VEILLE": return "Veille : LiDAR et navigation en pause. Toute commande réveille le robot (environ 5 s).";
     case "APPEL": return `Le robot se rend à ${nom}.`;
     case "PATROUILLE": return `Patrouille : en route vers ${nom}.`;
     case "ECHEC": return `Le robot n'a pas pu atteindre ${nom}. Il attend une commande.`;

@@ -467,6 +467,26 @@ vraie taille. Demandés au robot seulement tant que la carte est à l'écran, un
 toutes les 2 s. Coût mesuré au repos : 17,6 % du Pi sans, 18,0 % avec
 (`essais/processeur/MESURES.md`) ; rien quand personne ne regarde la carte.
 
+## Témoin Localisation (2026-12-05) : en service
+
+Le robot peut se croire ailleurs sans le savoir (problème 8 de
+`essais/navigation/README.md`). Robot à l'arrêt, toutes les 5 s, si une page regarde :
+part des points du LiDAR qui tombent sur les murs de la carte (`localisation.py`).
+Mesuré : 91 % bien placé, 33 % placé faux. Orange sous 70 % : replacer le robot.
+Après un patinage, `pont_moteurs` ramène l'odométrie là où le robot est resté.
+
+## Repos et veille (2026-12-05) : écrit, à essayer sur le robot
+
+« Veille » s'appelle maintenant **REPOS** (bouton et état) : robot arrêté, prêt.
+**VEILLE** = économie de batterie : après 2 min au REPOS sans commande (ou commande
+« veille »), navigation en pause (PAUSE de `lifecycle_manager_navigation`) et LiDAR
+arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne
+compte pas) ; toute autre commande réveille le robot (environ 5 s visé) puis
+s'exécute. La caméra était déjà fermée quand personne ne regarde.
+Limite : le pilote du LiDAR C1 (`/stop_motor`) ne l'arrête pas (mesuré : scans
+toujours à 10 Hz).
+Mesure : `python outils/mesure_processeur.py repos veille --note "veille"`.
+
 ## Monde plus grand : entrepôt (à tester)
 
 La carte `arene` (monde `tb3_sandbox`) est donc obsolète.

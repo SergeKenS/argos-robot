@@ -3,7 +3,7 @@
 La tête, elle, se commande dans tous les modes (nœud tourelle, topics /argos/tete/*) :
 ce rôle ne s'en sert que pour « aligner ».
 
-Entrée : « manuel » (bouton « Prendre les commandes ») ; sortie : « veille » ou un
+Entrée : « manuel » (bouton « Prendre les commandes ») ; sortie : « repos » ou un
 autre rôle. État publié : « MANUEL ».
 
 Conduite, reçue de la page (/argos/manuel/corps) et relayée aussitôt, bornée à

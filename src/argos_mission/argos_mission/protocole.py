@@ -25,12 +25,12 @@ PEREMPTION = 10.0
 # Au-delà de tant de commandes en attente, les suivantes sont refusées.
 TAILLE_FILE = 50
 
-# Jamais périmées : « actualiser » ne fait que republier, « veille » arrête.
-SANS_PEREMPTION = ('actualiser', 'veille')
+# Jamais périmées : « actualiser » ne fait que republier, « repos » arrête.
+SANS_PEREMPTION = ('actualiser', 'repos')
 
-# Commandes gardées dans la file quand « veille » arrive : elles ne font pas bouger
-# le robot. Toutes les autres, en attente, sont annulées : « veille » passe devant.
-GARDEES_PAR_VEILLE = ('actualiser', 'ajouter', 'supprimer', 'definir_patrouille')
+# Commandes gardées dans la file quand « repos » arrive : elles ne font pas bouger
+# le robot. Toutes les autres, en attente, sont annulées : « repos » passe devant.
+GARDEES_PAR_REPOS = ('actualiser', 'ajouter', 'supprimer', 'definir_patrouille')
 
 
 def lire_commande(donnees):

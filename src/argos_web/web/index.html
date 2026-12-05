@@ -14,7 +14,7 @@
 </head>
 <body class="deconnecte robot-attente">
 
-<!-- ===== En-tête : nom, rôle actif du robot, état du robot, veille ========= -->
+<!-- ===== En-tête : nom, rôle actif du robot, état du robot, repos ========== -->
 <header class="entete">
   <div class="marque">
     <span class="logo">ARGOS</span>
@@ -24,8 +24,8 @@
     <!-- Barre d'état du robot : un témoin par maillon (ui/sante.js) ; un appui
          ouvre le détail, avec quoi faire quand un témoin est rouge. -->
     <button id="sante" class="sante" type="button" title="État du robot (appuyer pour le détail)"></button>
-    <button id="btn-veille" class="contour-danger commande" type="button"
-            title="Arrête la tâche en cours ; le robot passe au repos">Veille</button>
+    <button id="btn-repos" class="contour-danger commande" type="button"
+            title="Arrête la tâche en cours ; le robot passe au repos">Repos</button>
     <button id="btn-menu-entete" class="icone discret" type="button" aria-label="Afficher le menu">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
     </button>
@@ -55,7 +55,7 @@
   </div>
   <h2>Mode</h2>
   <nav class="tiroir-roles" id="tiroir-roles"></nav>
-  <button id="btn-veille-tiroir" class="contour-danger commande" type="button">Veille</button>
+  <button id="btn-repos-tiroir" class="contour-danger commande" type="button">Repos</button>
 </aside>
 
 <main>

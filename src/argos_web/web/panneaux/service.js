@@ -1,7 +1,7 @@
 // panneaux/service.js : rôle Service (appel vers un point, patrouille, retour à la base).
 // Aussi : placer le robot sur la carte, gérer les points, changer de carte, réglages.
 // Commandes envoyées au répartiteur (toutes suivies d'un toast, noyau/commandes.js) :
-// appel <point>, patrouille, base, veille, placer x y θ, ajouter, supprimer,
+// appel <point>, patrouille, base, repos, veille, placer x y θ, ajouter, supprimer,
 // definir_patrouille, carte <nom>, redemarrer_navigation.
 // Bloc Caméra : regarder par les yeux du robot et tourner sa tête pendant qu'il
 // roule seul. Rien dans ce bloc ne commande les roues (elles restent à Nav2).
@@ -67,7 +67,7 @@ function initialiser(r) {
   });
 
   // ----- Mission -----
-  brancher($("btn-annuler"), () => "veille");
+  brancher($("btn-annuler"), () => "repos");
   brancher($("btn-patrouille"), () => "patrouille");
   brancher($("btn-base"), () => "base");
 
@@ -143,7 +143,7 @@ function majEnCours() {
     surtitre += ` · à ${d.toFixed(1).replace(".", ",")} m`;
   }
   $("en-cours-surtitre").textContent = surtitre;
-  $("btn-annuler").textContent = mode === "ECHEC" ? "Veille" : "Annuler";
+  $("btn-annuler").textContent = mode === "ECHEC" ? "Repos" : "Annuler";
 }
 
 // ===== Points ==================================================================

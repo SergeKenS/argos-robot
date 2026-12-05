@@ -478,6 +478,8 @@ def faux_cycle_de_vie():
     cycle.preparer = lambda noeud: None
     cycle.demarrer = lambda noeud: True
     cycle.arreter = lambda noeud: True
+    cycle.endormir = lambda noeud: True
+    cycle.reveiller = lambda noeud, lidar_repond: True
 
     def redemarrer_navigation(noeud):
         noeud.attendre(lambda: False, 1.0)

@@ -1,11 +1,12 @@
 """Mesure le processeur du robot dans une situation fixe et l'ajoute à la feuille.
 
 Toujours les mêmes situations, pour que deux mesures se comparent :
-  repos       robot placé, en veille, immobile ; 30 s
+  repos       robot placé, au repos, immobile ; 30 s
   navigation  pendant un tour de tous les points puis la base (le robot ROULE)
   manuel      rôle Manuel, flux de la caméra regardé, robot immobile ; 30 s
-Dans les trois cas, une « page » est simulée (santé et état écoutés), comme
-quand quelqu'un regarde le robot. À la fin, le robot repasse en veille.
+  veille      commande « veille » : navigation en pause, LiDAR arrêté ; 30 s
+Dans tous les cas, une « page » est simulée (santé et état écoutés), comme
+quand quelqu'un regarde le robot. À la fin, le robot repasse au repos.
 
 Mesure faite sur le Pi en lisant /proc (temps de calcul de chaque programme entre
 le début et la fin), sans rien installer. Le Pi a 4 cœurs : « total » est la part
@@ -14,6 +15,7 @@ du Pi entier ; chaque programme est donné en % d'UN cœur (100 % = un cœur ple
 Usage (depuis la racine du dépôt, robot démarré et placé) :
   python outils/mesure_processeur.py repos navigation manuel --note "état de départ"
   python outils/mesure_processeur.py repos --note "répartiteur : suivi de Nav2 ignoré"
+  python outils/mesure_processeur.py repos veille --note "veille"
 Ligne ajoutée à : essais/processeur/MESURES.md
 """
 import argparse
@@ -131,7 +133,8 @@ def regarder_camera(hote, arret):
 def mesurer(situation, essai, hote):
     """Met le robot dans la situation, mesure, et renvoie la ligne de la feuille."""
     remarque = ''
-    statut, texte = essai.commande('manuel' if situation == 'manuel' else 'veille')
+    statut, texte = essai.commande(situation if situation in ('manuel', 'veille')
+                                   else 'repos')
     if statut != 'ok':
         sys.exit(f'Robot refuse « {situation} » : {texte}')
     arret = threading.Event()
@@ -150,7 +153,7 @@ def mesurer(situation, essai, hote):
         time.sleep(DUREE)
     duree, total, groupes, temperature = releve.finir()
     arret.set()
-    essai.commande('veille')
+    essai.commande('repos')
     cases = ' | '.join(f'{groupes[c]:.0f}' for c in COLONNES + ['Autres'])
     return (f'| {datetime.date.today()} | {version_du_pi()} | {situation} | {duree:.0f} s | '
             f'**{total:.1f} %** | {cases} | {temperature:.0f} °C |'), remarque
@@ -158,7 +161,8 @@ def mesurer(situation, essai, hote):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('situations', nargs='+', choices=['repos', 'navigation', 'manuel'])
+    parser.add_argument('situations', nargs='+',
+                        choices=['repos', 'navigation', 'manuel', 'veille'])
     parser.add_argument('--note', required=True, help='changement essayé (ou « état de départ »)')
     parser.add_argument('--hote', default='argos-pi.local')
     options = parser.parse_args()
@@ -176,7 +180,7 @@ def main():
             with open(FEUILLE, 'a', encoding='utf-8') as feuille:
                 feuille.write(ligne + '\n')
     finally:
-        essai.commande('veille')
+        essai.commande('repos')
         essai.ros.fermer()
 
 

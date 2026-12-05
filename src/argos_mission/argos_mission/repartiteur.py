@@ -4,10 +4,13 @@ Un seul rôle actif à la fois (dossier roles/) :
   Service      : « appel <point> », « base », « patrouille »
   Cartographie : « cartographier », puis « enregistrer <nom> » ou « abandonner »
   Manuel       : « manuel » (puis conduite depuis la page), « aligner »
-Aucun actif = VEILLE : le robot ne fait rien (état de repos sûr, état au démarrage).
+Aucun actif = REPOS : le robot ne fait rien (état de repos sûr, état au démarrage).
+Après DELAI_VEILLE s au REPOS sans commande : VEILLE (navigation en pause, LiDAR
+arrêté, pour la batterie). Toute commande sauf « actualiser » réveille le robot.
 
 Commandes communes, traitées ici (texte sur /argos/commande) :
-  « veille »                   : arrête le rôle actif
+  « repos »                    : arrête le rôle actif
+  « veille »                   : arrête le rôle actif et met le robot en veille
   « ajouter <nom> »            : enregistre la position actuelle du robot
   « ajouter <nom> <x> <y> »    : enregistre un point choisi sur la carte
   « supprimer <nom> »
@@ -23,7 +26,7 @@ Une commande peut porter un identifiant : le répartiteur répond alors sur
 sont toutes traitées, dans l'ordre ; une commande trop ancienne est refusée.
 
 Publié :
-  /argos/etat    : « VEILLE », « APPEL alpha », « PATROUILLE beta », « ECHEC alpha »,
+  /argos/etat    : « REPOS », « VEILLE », « APPEL alpha », « PATROUILLE beta », « ECHEC alpha »,
                    « CARTOGRAPHIE »
   /argos/points  : points, patrouille, carte actuelle, cartes disponibles (JSON)
   /argos/journal : messages pour l'utilisateur (JSON : niveau, texte)
@@ -94,6 +97,9 @@ LIDAR_MUET = 1.0
 PERIODE_LOCALISATION = 5.0
 ARRET_LINEAIRE = 0.01            # m/s
 ARRET_ANGULAIRE = 0.02           # rad/s
+# Veille : après tant de secondes au REPOS sans commande (décision utilisateur
+# 2026-12-05 : 2 min). « actualiser » ne compte pas : une page ouverte ne réveille pas.
+DELAI_VEILLE = 120.0
 
 # Attentes d'un autre nœud (s). Pendant ces attentes, ROS tourne : les commandes
 # reçues obtiennent leur « reçu » et la santé continue d'être publiée.
@@ -148,8 +154,10 @@ class Repartiteur(BasicNavigator):
             self.signaler('avertissement', 'Points de patrouille inconnus ignorés.')
 
         self.roles = [classe(self) for classe in ROLES]
-        self.active = None             # rôle actif (None = VEILLE)
+        self.active = None             # rôle actif (None = REPOS)
         self.trajet_en_cours = False   # Nav2 conduit le robot vers un point
+        self.endormi = False           # veille : navigation en pause, LiDAR arrêté
+        self.heure_activite = time.monotonic()   # dernière commande ou tâche en cours
         self.etat_publie = None
         # Commandes reçues, pas encore traitées : (identifiant, texte, heure de réception).
         self.file = deque()
@@ -258,23 +266,23 @@ class Repartiteur(BasicNavigator):
                 self.repondre(identifiant, 'refus', 'Trop de commandes en attente : réessayer.')
             return
         commande = (identifiant, texte, time.monotonic())
-        if protocole.premier_mot(texte) == 'veille':
+        if protocole.premier_mot(texte) == 'repos':
             self.passer_devant(commande)
         else:
             self.file.append(commande)
         if identifiant is not None:
             self.repondre(identifiant, 'recu')
 
-    def passer_devant(self, veille):
-        """« veille » passe en tête de file ; les mouvements en attente sont annulés."""
+    def passer_devant(self, repos):
+        """« repos » passe en tête de file ; les mouvements en attente sont annulés."""
         gardees = deque()
         for identifiant, texte, heure in self.file:
-            if protocole.premier_mot(texte) in protocole.GARDEES_PAR_VEILLE:
+            if protocole.premier_mot(texte) in protocole.GARDEES_PAR_REPOS:
                 gardees.append((identifiant, texte, heure))
             elif identifiant is not None:
-                self.repondre(identifiant, 'refus', f'« {texte} » annulée : Veille demandée.')
+                self.repondre(identifiant, 'refus', f'« {texte} » annulée : Repos demandé.')
         self.file = gardees
-        self.file.appendleft(veille)
+        self.file.appendleft(repos)
 
     def repondre(self, identifiant, statut, texte='', etat=None):
         self.pub_reponse.publish(String(data=protocole.reponse(identifiant, statut, texte, etat)))
@@ -325,6 +333,8 @@ class Repartiteur(BasicNavigator):
         if not self.place or self.etat_publie == 'CARTOGRAPHIE':
             self.localisation = None
             return
+        if self.endormi:
+            return                      # LiDAR arrêté : on garde la dernière mesure
         if (maintenant - self.heure_localisation < PERIODE_LOCALISATION
                 or self.vitesse_corps[0] > ARRET_LINEAIRE
                 or self.vitesse_corps[1] > ARRET_ANGULAIRE
@@ -389,6 +399,20 @@ class Repartiteur(BasicNavigator):
             self.heure_tic = maintenant
             self.active.tic()
             self.faire_le_point()
+        self.surveiller_inactivite(maintenant)
+
+    def surveiller_inactivite(self, maintenant):
+        """Met le robot en veille après DELAI_VEILLE s au REPOS sans commande.
+
+        Ici, dans la boucle principale, et non dans la minuterie : endormir attend
+        les réponses de Nav2 (voir cycle_de_vie.py).
+        """
+        if (self.active is not None or self.trajet_en_cours or self.file
+                or self.attente_placement is not None):
+            self.heure_activite = maintenant      # tâche en cours : pas d'inactivité
+        elif (not self.endormi and self.place
+              and maintenant - self.heure_activite >= DELAI_VEILLE):
+            self.endormir()
 
     def attendre(self, condition, delai):
         """Fait tourner ROS jusqu'à condition() vraie, ou délai écoulé (False).
@@ -418,6 +442,10 @@ class Repartiteur(BasicNavigator):
         self.commande_en_cours = (texte, time.monotonic())
         self.identifiant_courant, self.reponse_reportee = identifiant, False
         try:
+            if protocole.premier_mot(texte) not in ('actualiser', 'veille'):
+                self.heure_activite = time.monotonic()
+                if self.endormi:
+                    self.reveiller()
             self.traiter_commande(texte)
         except Exception as erreur:  # noqa: B902 : le robot doit survivre à un bogue
             # Un bogue dans un rôle ne doit ni tuer le répartiteur ni laisser la page
@@ -445,8 +473,11 @@ class Repartiteur(BasicNavigator):
         if (active is not None and active.exclusive and action not in active.commandes
                 and action != 'actualiser'):
             self.signaler('avertissement', active.exclusive)
+        elif action == 'repos':
+            self.basculer(None)
         elif action == 'veille':
             self.basculer(None)
+            self.endormir()
         elif action in self.outils:
             outil, tailles = self.outils[action]
             if tailles is not None and len(mots) - 1 not in tailles:
@@ -474,7 +505,7 @@ class Repartiteur(BasicNavigator):
         self.faire_le_point()
 
     def basculer(self, nouvelle):
-        """Quitte le rôle actif et entre dans le nouveau (None = veille)."""
+        """Quitte le rôle actif et entre dans le nouveau (None = repos)."""
         if nouvelle is self.active:
             return True
         if self.active is not None:
@@ -486,14 +517,48 @@ class Repartiteur(BasicNavigator):
         return True
 
     def faire_le_point(self):
-        """Après chaque action : retour en veille si le rôle a fini, puis état."""
+        """Après chaque action : retour au repos si le rôle a fini, puis état."""
         if self.active is not None and self.active.etat() is None:
             self.active.sortir()
             self.active = None
         self.publier_etat()
 
+    def endormir(self):
+        """Veille : navigation en pause et LiDAR arrêté (cycle_de_vie.endormir)."""
+        if self.endormi:
+            return
+        if not self.place:
+            self.signaler('avertissement', "Veille : placer d'abord le robot sur la carte.")
+        elif cycle_de_vie.endormir(self):
+            self.endormi = True
+            self.signaler('info', 'Veille : navigation et LiDAR arrêtés. '
+                          'Toute commande réveille le robot.')
+        else:
+            self.signaler('avertissement', 'Veille impossible : la navigation ne se met '
+                          'pas en pause. Nouvel essai dans 2 min.')
+        # Pas de nouvel essai avant DELAI_VEILLE s (après un échec, ou une fois réveillé).
+        self.heure_activite = time.monotonic()
+        self.publier_etat()
+
+    def reveiller(self):
+        """Fin de la veille, avant d'exécuter la commande qui l'a interrompue."""
+        self.signaler('info', 'Réveil du robot...')
+        depart = time.monotonic()
+        lidar = lambda: (self.heure_scan is not None           # noqa: E731
+                         and self.heure_scan > depart)
+        reprise = cycle_de_vie.reveiller(self, lidar)
+        # Même en cas d'échec : on ne prétend plus dormir (la page montre ce qui manque).
+        self.endormi = False
+        if not reprise:
+            self.signaler('erreur', 'Réveil incomplet : la navigation ne reprend pas. '
+                          'Service, Réglages, « Redémarrer la navigation ».')
+        self.publier_etat()
+
     def publier_etat(self):
-        texte = 'VEILLE' if self.active is None else self.active.etat()
+        if self.active is None:
+            texte = 'VEILLE' if self.endormi else 'REPOS'
+        else:
+            texte = self.active.etat()
         if texte != self.etat_publie:
             self.etat_publie = texte
             self.pub_etat.publish(String(data=texte))
@@ -780,6 +845,7 @@ class Repartiteur(BasicNavigator):
             'roues': self.cap_corps() is not None,
             'lidar': self.heure_scan is not None and maintenant - self.heure_scan < LIDAR_MUET,
             'tete': tete,
+            'veille': self.endormi,       # navigation et LiDAR arrêtés exprès
             'file': len(self.file),
             'localisation': self.localisation,            # % des points du LiDAR sur les murs
             'processeur': self.processeur.charge(),        # % du Pi entier, None hors Linux

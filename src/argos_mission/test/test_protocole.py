@@ -41,13 +41,13 @@ def test_statut_final():
 def test_reponse_json():
     assert json.loads(protocole.reponse('c1', 'recu')) == {'id': 'c1', 'statut': 'recu',
                                                            'texte': ''}
-    assert json.loads(protocole.reponse('c1', 'ok', 'é', 'VEILLE')) == {
-        'id': 'c1', 'statut': 'ok', 'texte': 'é', 'etat': 'VEILLE'}
+    assert json.loads(protocole.reponse('c1', 'ok', 'é', 'REPOS')) == {
+        'id': 'c1', 'statut': 'ok', 'texte': 'é', 'etat': 'REPOS'}
 
 
 def test_peremption():
     assert not protocole.perimee('appel alpha', 5)
     assert protocole.perimee('appel alpha', protocole.PEREMPTION + 1)
     assert not protocole.perimee('actualiser', 1000)
-    assert not protocole.perimee('Veille', 1000)
+    assert not protocole.perimee('Repos', 1000)
     assert not protocole.perimee('', 1000)

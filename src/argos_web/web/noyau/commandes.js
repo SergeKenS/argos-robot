@@ -143,7 +143,7 @@ export function envoyer(texte, { silencieux = false } = {}) {
     }, DELAI_RECU);
     commande.minuterieAbandon = setTimeout(() => {
       // La page cesse d'attendre. Si le robot la traite quand même plus tard (un
-      // déplacement trop vieux est refusé, « veille » passe toujours), le toast le dira.
+      // déplacement trop vieux est refusé, « repos » passe toujours), le toast le dira.
       commande.toast?.changer("erreur", titre,
         "Aucune réponse du robot : commande abandonnée. Vérifiez qu'il est allumé et démarré.");
       oublier(id, commande);

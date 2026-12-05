@@ -1,7 +1,7 @@
 """Rôles du robot (ses modes) : un par fichier, un seul actif à la fois.
 
 Un rôle = un comportement complet (ex. Service, Cartographie).
-Quand aucun n'est actif, le robot est en VEILLE : immobile, il attend.
+Quand aucun n'est actif, le robot est au REPOS : immobile, il attend.
 
 Règles :
   1. Un rôle ne connaît pas les autres. Il n'utilise que les
@@ -28,7 +28,7 @@ class Role:
     # Parmi elles, celles qui le démarrent quand il n'est pas actif.
     entrees = ()
     # S'il doit refuser toute autre commande tant qu'il est actif (même
-    # « veille ») : le message de refus. Sinon None.
+    # « repos ») : le message de refus. Sinon None.
     exclusive = None
 
     def __init__(self, robot):
@@ -36,7 +36,7 @@ class Role:
         self.robot = robot
 
     def entrer(self):
-        """Démarre. Renvoie False si c'est impossible (le robot reste en veille)."""
+        """Démarre. Renvoie False si c'est impossible (le robot reste au repos)."""
         return True
 
     def commande(self, mots):
@@ -60,6 +60,6 @@ class Role:
     def etat(self):
         """Texte publié sur /argos/etat, ou None s'il n'a plus rien à faire.
 
-        None = le répartiteur le quitte et le robot repasse en VEILLE.
+        None = le répartiteur le quitte et le robot repasse au REPOS.
         """
         return None

@@ -26,7 +26,7 @@ def main():
             e.attendre(lambda: e.etat() == 'CARTOGRAPHIE', 30)
             e.tourner(3)
             e.envoyer(f'enregistrer {nom}')
-            ok = e.attendre(lambda: e.etat() == 'VEILLE'
+            ok = e.attendre(lambda: e.etat() == 'REPOS'
                             and any('enregistrée' in t for _, t in e.journal[-3:]), 90)
             e.verifier(f'Tour {i + 1} : enregistrer', ok and e.points.get('carte') == nom)
             if not ok:
@@ -34,7 +34,7 @@ def main():
             e.envoyer('cartographier')
             e.attendre(lambda: e.etat() == 'CARTOGRAPHIE', 30)
             e.envoyer('abandonner')
-            ok = e.attendre(lambda: e.etat() == 'VEILLE'
+            ok = e.attendre(lambda: e.etat() == 'REPOS'
                             and any('abandonnée' in t for _, t in e.journal[-3:]), 60)
             e.verifier(f'Tour {i + 1} : abandonner', ok)
             if not ok:

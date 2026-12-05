@@ -317,7 +317,7 @@ def verifier_roues(r, ros):
     while not odom.empty():
         odom.get()
     arrivee = attendre(odom, 2.0)
-    commande('veille')
+    commande('repos')
     if depart is None or arrivee is None:
         r.noter('Roues : avancer', False, 'pas d\'odométrie', 'Carte moteurs : voir le témoin Roues.')
         return

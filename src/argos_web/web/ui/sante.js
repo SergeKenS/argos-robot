@@ -12,6 +12,10 @@ import { lisible } from "../noyau/textes.js";
 // En dessous, le robot est peut-être perdu (bien placé : environ 90 %).
 const LOCALISATION_SURE = 70;    // %
 
+// Veille (économie de batterie) : navigation et LiDAR arrêtés exprès, pas en panne.
+const EN_VEILLE = { niveau: "ok", valeur: "en veille", aide: "Arrêté pour économiser la "
+  + "batterie. Toute commande réveille le robot (environ 5 s)." };
+
 // Chaque témoin : (santé) → {niveau: ok|attention|panne|inconnu, valeur, aide}.
 const TEMOINS = [
   { nom: "Liaison", court: "LIAISON", lire: () => robot.connecte
@@ -29,7 +33,9 @@ const TEMOINS = [
     return { niveau: "ok", valeur: "répond", aide: "Le robot reçoit les commandes et y répond." };
   } },
   { nom: "Navigation", court: "NAV", lire: (s) => {
-    if (!robot.vivant || s.navigation === null) return inconnu();
+    if (!robot.vivant) return inconnu();
+    if (s.veille) return EN_VEILLE;
+    if (s.navigation === null) return inconnu();
     if (s.navigation === "active") return { niveau: "ok", valeur: "prête", aide: "Le robot accepte les destinations." };
     if (s.navigation === "inactive") return { niveau: "attention", valeur: "en attente", aide: "La navigation "
       + "attend que le robot soit placé. S'il a été placé et refuse les destinations : Service, Réglages, "
@@ -67,6 +73,7 @@ const TEMOINS = [
   } },
   { nom: "LiDAR", court: "LIDAR", lire: (s) => {
     if (!robot.vivant) return inconnu();
+    if (s.veille) return EN_VEILLE;
     return s.lidar ? { niveau: "ok", valeur: "ok", aide: "Le LiDAR envoie ses mesures." }
       : { niveau: "panne", valeur: "muet", aide: "Pas de mesure du LiDAR : câble ou pilote. Sans lui, pas "
         + "de navigation ni de cartographie." };

@@ -4,7 +4,7 @@
   « APPEL <point> »      : en route vers le point demandé
   « PATROUILLE <point> » : enchaîne en boucle les points de la patrouille
   « ECHEC <point> »      : le trajet a échoué, le robot attend une commande
-Arrivé au point d'un appel, le robot repasse en VEILLE sur place.
+Arrivé au point d'un appel, le robot repasse au REPOS sur place.
 
 Commandes : « appel <point> », « base » (= « appel base »), « patrouille ».
 """

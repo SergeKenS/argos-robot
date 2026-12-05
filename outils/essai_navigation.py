@@ -4,7 +4,7 @@ Envoie « appel <point> » (ou « base ») l'un après l'autre, comme la page, e
 mesure pour chaque trajet : réussi ou non, durée, écart entre l'arrivée (AMCL) et
 le point visé. Sert à comparer deux réglages de Nav2 sur les mêmes trajets.
 
-Le robot ROULE SEUL : espace dégagé, quelqu'un à côté. Ctrl+C = « veille ».
+Le robot ROULE SEUL : espace dégagé, quelqu'un à côté. Ctrl+C = « repos ».
 
 Usage (depuis la racine du dépôt, robot démarré et placé) :
   python outils/essai_navigation.py                       tous les points, 1 tour
@@ -88,11 +88,11 @@ class Essai:
             if etat.startswith('ECHEC'):
                 resultat, detail = False, etat
                 break
-            if etat == 'VEILLE':
+            if etat == 'REPOS':
                 resultat, detail = True, 'arrivé'
                 break
         if resultat is None:
-            self.commande('veille')
+            self.commande('repos')
             resultat, detail = False, f'plus de {DUREE_MAX:.0f} s'
         time.sleep(1.5)                       # dernière position d'AMCL après l'arrêt
         pose = self.derniere_pose() or pose
@@ -150,8 +150,8 @@ def main():
                 print(f'{"✔" if r["reussi"] else "✘"} tour {tour + 1} {nom:10s} '
                       f'{r["duree"]:5.0f} s écart {ecart:>6s}  {r["detail"]}', flush=True)
     except KeyboardInterrupt:
-        print('\nInterrompu : veille.')
-        essai.commande('veille')
+        print('\nInterrompu : repos.')
+        essai.commande('repos')
     if resultats:
         chemin = ecrire_rapport(resultats, options)
         reussis = sum(1 for r in resultats if r['reussi'])

@@ -126,10 +126,10 @@ function majVoile() {
   if (!robot.connecte) {
     $("voile-titre").textContent = "Robot hors ligne";
     $("voile-texte").textContent = "La page se reconnecte toute seule dès que le robot répond.";
-  } else if (!mode || mode === "VEILLE") {
+  } else if (!mode || mode === "REPOS" || mode === "VEILLE") {
     $("voile-titre").textContent = "Conduire le robot à la main";
     $("voile-texte").textContent = "Le robot est au repos. Une fois les commandes prises, la caméra "
-      + "s'allume et le robot obéit à vos touches. « Veille » les lui rend.";
+      + "s'allume et le robot obéit à vos touches. « Repos » les lui rend.";
   } else {
     $("voile-titre").textContent = "Conduire le robot à la main";
     $("voile-texte").textContent = `Le robot est occupé (${mode}). Prendre les commandes arrête cette tâche.`;

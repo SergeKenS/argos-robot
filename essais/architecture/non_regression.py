@@ -114,14 +114,14 @@ class Essai:
 
 def scenario(e):
     e.attendre(lambda: e.etat() is not None and e.points, 30)
-    e.verifier('Démarrage en VEILLE sur la carte entrepot',
-               e.etat() == 'VEILLE' and e.points.get('carte') == CARTE)
+    e.verifier('Démarrage au REPOS sur la carte entrepot',
+               e.etat() == 'REPOS' and e.points.get('carte') == CARTE)
 
     # 5. Destination refusée : robot non placé, Nav2 pas encore actif.
     nouveaux = e.envoyer('appel omega')
     e.verifier('Destination refusée (robot non placé) : échec + message',
                e.etat() == 'ECHEC omega' and any(n == 'erreur' for n, _ in nouveaux))
-    e.envoyer('veille')
+    e.envoyer('repos')
 
     # Placement au point de départ de l'entrepôt, puis attente de Nav2.
     e.placer(0.0, 0.0)
@@ -137,15 +137,15 @@ def scenario(e):
     # 1. Appel, arrivée, retour au repos.
     e.envoyer('appel omega')
     e.verifier('Appel accepté', e.etat() == 'APPEL omega')
-    arrive = e.attendre(lambda: e.etat() == 'VEILLE', 120)
+    arrive = e.attendre(lambda: e.etat() == 'REPOS', 120)
     e.tourner(2)
-    e.verifier('Appel : arrivée puis VEILLE', arrive and e.distance('omega') < 0.5,
+    e.verifier('Appel : arrivée puis REPOS', arrive and e.distance('omega') < 0.5,
                f'(à {e.distance("omega"):.2f} m du point)')
 
     # 2. Retour à la base.
     e.envoyer('base')
     e.verifier('Base : en route', e.etat() == 'APPEL base')
-    arrive = e.attendre(lambda: e.etat() == 'VEILLE', 120)
+    arrive = e.attendre(lambda: e.etat() == 'REPOS', 120)
     e.tourner(2)
     e.verifier('Base : arrivée', arrive and e.distance('base') < 0.5,
                f'(à {e.distance("base"):.2f} m)')
@@ -166,7 +166,7 @@ def scenario(e):
     e.verifier('Supprimer un point de la patrouille en cours',
                e.etat().startswith('PATROUILLE') and e.points['patrouille'] == ['omega', 'base'])
     e.envoyer('definir_patrouille')
-    e.verifier('Patrouille vidée : arrêt en VEILLE', e.etat() == 'VEILLE')
+    e.verifier('Patrouille vidée : arrêt au REPOS', e.etat() == 'REPOS')
 
     # 3 bis. Patrouille dont tous les points sont inaccessibles.
     e.envoyer(f'ajouter loin_a {LOIN}')
@@ -176,7 +176,7 @@ def scenario(e):
     e.attendre(lambda: (e.etat() or '').startswith('ECHEC'), 120)
     e.verifier('Patrouille : tous inaccessibles = ECHEC', (e.etat() or '').startswith('ECHEC'),
                f'({e.etat()})')
-    e.envoyer('veille')
+    e.envoyer('repos')
 
     # 7. Cartographie : enregistrer, puis abandonner.
     e.envoyer('cartographier')
@@ -186,18 +186,18 @@ def scenario(e):
                e.etat() == 'CARTOGRAPHIE' and any(n == 'avertissement' for n, _ in nouveaux))
     e.tourner(5)
     e.envoyer(f'enregistrer {NOUVELLE}')
-    e.attendre(lambda: e.etat() == 'VEILLE', 60)
+    e.attendre(lambda: e.etat() == 'REPOS', 60)
     e.tourner(3)
     e.verifier('Cartographie : enregistrer',
-               e.etat() == 'VEILLE' and e.points.get('carte') == NOUVELLE
+               e.etat() == 'REPOS' and e.points.get('carte') == NOUVELLE
                and os.path.isfile(os.path.join(CARTES, NOUVELLE + '.pgm')))
     e.envoyer('cartographier')
     e.attendre(lambda: e.etat() == 'CARTOGRAPHIE', 30)
     e.envoyer('abandonner')
     # L'état et le journal sont deux topics : l'ordre d'arrivée n'est pas garanti.
-    e.attendre(lambda: e.etat() == 'VEILLE'
+    e.attendre(lambda: e.etat() == 'REPOS'
                and any('abandonnée' in t for _, t in e.journal[-3:]), 30)
-    e.verifier('Cartographie : abandonner', e.etat() == 'VEILLE'
+    e.verifier('Cartographie : abandonner', e.etat() == 'REPOS'
                and e.points.get('carte') == NOUVELLE
                and any('abandonnée' in t for _, t in e.journal[-3:]))
 

@@ -163,7 +163,8 @@ def robot(tmp_path, monkeypatch):
     cycle.appels = []
     cycle.reussite = True
     cycle.preparer = lambda noeud: None
-    for nom in ('demarrer', 'arreter', 'sauvegarder', 'redemarrer_navigation'):
+    for nom in ('demarrer', 'arreter', 'sauvegarder', 'redemarrer_navigation',
+                'endormir', 'reveiller'):
         def fonction(*_, nom=nom):
             cycle.appels.append(nom)
             return cycle.reussite
@@ -239,8 +240,8 @@ def arriver(robot, resultat=Resultat.SUCCEEDED):
 
 # --- Liste de non-régression (essais/architecture/README.md) -------------------
 
-def test_demarrage_en_veille(robot):
-    assert etats(robot) == ['VEILLE']
+def test_demarrage_au_repos(robot):
+    assert etats(robot) == ['REPOS']
     assert points_publies(robot) == {
         'points': robot.cartes.points, 'patrouille': ['alpha', 'beta'],
         'carte': 'test', 'cartes': ['autre', 'test']}
@@ -249,7 +250,7 @@ def test_demarrage_en_veille(robot):
 def test_appel_arrivee_retour_au_repos(robot):
     robot.traiter_commande('appel alpha')
     arriver(robot)
-    assert etats(robot) == ['VEILLE', 'APPEL alpha', 'VEILLE']
+    assert etats(robot) == ['REPOS', 'APPEL alpha', 'REPOS']
     assert robot.appels == [('goToPose', 1.0, 2.0)]
     assert not robot.trajet_en_cours
 
@@ -259,10 +260,10 @@ def test_retour_a_la_base(robot):
     assert etats(robot)[-1] == 'APPEL base'
 
 
-def test_veille_annule_le_trajet(robot):
+def test_repos_annule_le_trajet(robot):
     robot.traiter_commande('  Appel   ALPHA ')     # majuscules et espaces tolérés
-    robot.traiter_commande('veille')
-    assert etats(robot) == ['VEILLE', 'APPEL alpha', 'VEILLE']
+    robot.traiter_commande('repos')
+    assert etats(robot) == ['REPOS', 'APPEL alpha', 'REPOS']
     assert robot.appels[-1] == ('cancelTask',)
     assert not robot.trajet_en_cours
 
@@ -282,8 +283,8 @@ def test_patrouille_boucle_saute_et_echoue(robot):
     arriver(robot, Resultat.FAILED)                # puis alpha aussi : tous inaccessibles
     assert etats(robot)[-1] == 'ECHEC alpha'
     assert not robot.trajet_en_cours
-    robot.traiter_commande('veille')
-    assert etats(robot)[-1] == 'VEILLE'
+    robot.traiter_commande('repos')
+    assert etats(robot)[-1] == 'REPOS'
 
 
 def test_supprimer_un_point_de_la_patrouille_en_cours(robot):
@@ -292,7 +293,7 @@ def test_supprimer_un_point_de_la_patrouille_en_cours(robot):
     assert etats(robot)[-1] == 'PATROUILLE alpha'  # le trajet en cours continue
     assert points_publies(robot)['patrouille'] == ['beta']
     robot.traiter_commande('supprimer beta')       # patrouille vide : arrêt propre
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
     assert robot.appels[-1] == ('cancelTask',)
 
 
@@ -316,13 +317,13 @@ def test_nav2_absent_le_robot_ne_reste_pas_bloque(robot):
 def test_trajet_annule_depuis_rviz(robot):
     robot.traiter_commande('appel alpha')
     arriver(robot, Resultat.CANCELED)
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
 
 
 def test_changer_de_carte(robot):
     robot.traiter_commande('appel alpha')
     robot.traiter_commande('carte autre')
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
     assert robot.appels[-3:] == [('cancelTask',), ('changeMap', 'autre.yaml'),
                                  ('clearAllCostmaps',)]
     assert points_publies(robot)['carte'] == 'autre'
@@ -337,14 +338,14 @@ def test_cartographie_enregistrer(robot):
     robot.traiter_commande('cartographier')
     assert etats(robot)[-1] == 'CARTOGRAPHIE'
     assert ('cancelTask',) in robot.appels
-    # Tant qu'elle dure, tout le reste est refusé, même « veille ».
-    for commande in ('veille', 'appel alpha', 'carte autre', 'ajouter ici'):
+    # Tant qu'elle dure, tout le reste est refusé, même « repos ».
+    for commande in ('repos', 'appel alpha', 'carte autre', 'ajouter ici'):
         robot.traiter_commande(commande)
     assert etats(robot)[-1] == 'CARTOGRAPHIE'
     assert journal(robot) == ['avertissement'] * 4
 
     robot.traiter_commande('enregistrer etage_2')
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
     assert robot.cycle.appels == ['demarrer', 'sauvegarder', 'arreter']
     assert robot.appels[-3:] == [('changeMap', 'etage_2.yaml'), ('clearAllCostmaps',),
                                  ('setInitialPose', 0.0, 0.0)]
@@ -360,14 +361,14 @@ def test_map_server_absent_le_robot_ne_reste_pas_bloque(robot):
     assert not any(appel[0] == 'changeMap' for appel in robot.appels)
     robot.traiter_commande('cartographier')
     robot.traiter_commande('enregistrer etage_2')
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
     assert journal(robot)[-1] == 'erreur'
 
 
 def test_cartographie_abandonner(robot):
     robot.traiter_commande('cartographier')
     robot.traiter_commande('abandonner')
-    assert etats(robot) == ['VEILLE', 'CARTOGRAPHIE', 'VEILLE']
+    assert etats(robot) == ['REPOS', 'CARTOGRAPHIE', 'REPOS']
     assert robot.cycle.appels == ['demarrer', 'arreter']
     assert robot.appels[-2:] == [('changeMap', 'test.yaml'), ('clearAllCostmaps',)]
 
@@ -375,14 +376,14 @@ def test_cartographie_abandonner(robot):
 def test_cartographie_impossible_a_demarrer(robot):
     robot.cycle.reussite = False
     robot.traiter_commande('cartographier')
-    assert etats(robot) == ['VEILLE']
+    assert etats(robot) == ['REPOS']
     assert journal(robot) == ['erreur']
 
 
 def test_terminer_une_cartographie_qui_n_a_pas_commence(robot):
     robot.traiter_commande('enregistrer etage_2')
     robot.traiter_commande('abandonner')
-    assert etats(robot) == ['VEILLE']
+    assert etats(robot) == ['REPOS']
     assert journal(robot) == ['avertissement'] * 2
     assert robot.cycle.appels == []                # SLAM n'a pas été touché
 
@@ -394,7 +395,7 @@ def test_redemarrer_la_navigation(robot):
     robot.pose_robot = Objet()
     robot.traiter_commande('appel alpha')
     robot.traiter_commande('redemarrer_navigation')
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
     assert robot.cycle.appels == ['redemarrer_navigation']
     assert journal(robot)[-2:] == ['info', 'info']
 
@@ -410,13 +411,13 @@ def test_points_ajouter_et_refus(robot):
     assert points_publies(robot)['patrouille'] == ['alpha', 'beta']
     robot.traiter_commande('definir_patrouille')
     assert points_publies(robot)['patrouille'] == []
-    assert etats(robot) == ['VEILLE']              # rien de tout cela ne fait bouger le robot
+    assert etats(robot) == ['REPOS']              # rien de tout cela ne fait bouger le robot
 
 
 def test_manuel_conduite_relayee_seulement_en_manuel(robot):
     """La conduite de la page n'atteint les roues qu'en mode Manuel."""
     ordre = Objet(linear=Objet(x=0.3), angular=Objet(z=0.0))
-    robot.recevoir_conduite(ordre)                    # en VEILLE : ignorée
+    robot.recevoir_conduite(ordre)                    # au REPOS : ignorée
     assert robot.editeurs['cmd_vel'].messages == []
     robot.traiter_commande('manuel')
     assert etats(robot)[-1] == 'MANUEL'
@@ -433,7 +434,7 @@ def test_actualiser_republie_etat_et_points(robot):
     """Une page qui se connecte demande « actualiser » : état et points republiés."""
     avant_etats, avant_points = len(etats(robot)), len(robot.editeurs['/argos/points'].messages)
     robot.traiter_commande('actualiser')
-    assert etats(robot)[avant_etats:] == ['VEILLE']
+    assert etats(robot)[avant_etats:] == ['REPOS']
     assert len(robot.editeurs['/argos/points'].messages) == avant_points + 1
 
 
@@ -512,7 +513,7 @@ def test_commande_perimee_refusee(robot, monkeypatch):
     monkeypatch.setattr(sys.modules['argos_mission.repartiteur'].time, 'monotonic',
                         lambda: plus_tard)
     robot.tour()
-    assert etats(robot)[-1] == 'VEILLE'
+    assert etats(robot)[-1] == 'REPOS'
     assert not any(appel[0] == 'goToPose' for appel in robot.appels)
     finales = [r for r in reponses(robot) if r['statut'] != 'recu']
     assert [(r['id'], r['statut']) for r in finales] == [('c1', 'refus'), ('c2', 'ok')]
@@ -586,12 +587,12 @@ def test_placer_refuse_en_cartographie(robot):
     assert robot.editeurs['initialpose'].messages == []
 
 
-def test_veille_passe_devant(robot):
-    """« veille » arrive après deux appels en attente : ils sont annulés, pas exécutés."""
+def test_repos_passe_devant(robot):
+    """« repos » arrive après deux appels en attente : ils sont annulés, pas exécutés."""
     robot.recevoir_commande(commande('appel alpha', 'c1'))
     robot.recevoir_commande(commande('ajouter gamma 1 1', 'c2'))
     robot.recevoir_commande(commande('patrouille', 'c3'))
-    robot.recevoir_commande(commande('veille', 'c4'))
+    robot.recevoir_commande(commande('repos', 'c4'))
     robot.tour()
     assert not any(appel[0] == 'goToPose' for appel in robot.appels)
     assert 'gamma' in points_publies(robot)['points']
@@ -629,9 +630,10 @@ def test_sante_seulement_si_quelqu_un_ecoute(robot):
     # Processeur et température : valeurs selon la machine (testées dans test_processeur.py).
     assert 'processeur' in recue and 'temperature' in recue
     del recue['processeur'], recue['temperature']
-    assert recue == {'role': 'VEILLE', 'occupe': None, 'navigation': 'absente',
+    assert recue == {'role': 'REPOS', 'occupe': None, 'navigation': 'absente',
                      'place': False, 'roues': False, 'lidar': False,
-                     'tete': 'absente', 'file': 0, 'localisation': None}
+                     'tete': 'absente', 'veille': False, 'file': 0,
+                     'localisation': None}
     assert robot.minuteries == [robot.surveiller]     # elle tourne aussi pendant les attentes
 
 
@@ -665,3 +667,68 @@ def test_sante_dit_ce_qui_occupe_le_robot(robot):
     robot.tour()
     assert vu[0]['texte'] == 'redemarrer_navigation'
     assert reponses(robot)[-1]['statut'] == 'ok'
+
+
+# --- Veille (économie de batterie) ------------------------------------------------
+
+@pytest.fixture
+def horloge(robot, monkeypatch):
+    """Heure du répartiteur avancée à la main : horloge['t'] += secondes."""
+    temps = {'t': time.monotonic()}
+    monkeypatch.setattr(sys.modules['argos_mission.repartiteur'].time, 'monotonic',
+                        lambda: temps['t'])
+    robot.heure_activite = temps['t']
+    return temps
+
+
+def test_veille_apres_deux_minutes_sans_commande(robot, horloge):
+    robot.recevoir_pose(pose_amcl(0, 0))
+    horloge['t'] += 119
+    robot.tour()
+    assert 'endormir' not in robot.cycle.appels
+    horloge['t'] += 2
+    robot.tour()
+    assert robot.cycle.appels == ['endormir']
+    assert etats(robot)[-1] == 'VEILLE'
+    robot.editeurs['/argos/sante'].abonnes = 1
+    robot.surveiller()
+    assert sante(robot)['veille'] is True
+
+
+def test_actualiser_ne_reveille_pas_une_commande_si(robot, horloge):
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.traiter_commande('veille')
+    assert etats(robot)[-1] == 'VEILLE'
+    robot.recevoir_commande(commande('actualiser', 'c1'))
+    robot.tour()
+    assert robot.cycle.appels == ['endormir']      # une page ouverte ne réveille pas
+    robot.recevoir_commande(commande('appel alpha', 'c2'))
+    robot.tour()
+    assert robot.cycle.appels == ['endormir', 'reveiller']
+    assert etats(robot)[-1] == 'APPEL alpha'
+    assert any(appel[0] == 'goToPose' for appel in robot.appels)
+
+
+def test_pas_de_veille_pendant_une_tache_ni_sans_placement(robot, horloge):
+    horloge['t'] += 300
+    robot.tour()                                   # pas placé : la navigation n'a pas démarré
+    assert robot.cycle.appels == []
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.traiter_commande('appel alpha')
+    horloge['t'] += 300
+    robot.tour()                                   # trajet en cours
+    assert robot.cycle.appels == []
+
+
+def test_veille_impossible_reessayee_plus_tard(robot, horloge):
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.cycle.reussite = False
+    horloge['t'] += 121
+    robot.tour()
+    robot.tour()
+    assert robot.cycle.appels == ['endormir']      # pas d'essai à chaque tour
+    assert etats(robot)[-1] == 'REPOS'
+    assert journal(robot)[-1] == 'avertissement'
+    horloge['t'] += 121
+    robot.tour()
+    assert robot.cycle.appels == ['endormir', 'endormir']

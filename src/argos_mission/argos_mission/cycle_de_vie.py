@@ -13,7 +13,8 @@ On passe de l'un à l'autre avec les services standards de cycle de vie de ROS 2
 sans rien relancer.
 
 Le même mécanisme sert à redémarrer la navigation si son lancement a avorté
-(voir redemarrer_navigation).
+(voir redemarrer_navigation), et à la mettre en pause pendant la veille
+(endormir, reveiller).
 
 Ces fonctions font tourner ROS en attendant les réponses : comme pour BasicNavigator,
 on les appelle depuis la boucle principale du répartiteur, jamais depuis une réception
@@ -27,6 +28,7 @@ import rclpy
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from nav2_msgs.srv import ManageLifecycleNodes
+from std_srvs.srv import Empty
 
 # Serveurs de navigation, dans l'ordre de démarrage (mêmes noms que argos.launch.py).
 SERVEURS_NAVIGATION = ['controller_server', 'smoother_server', 'planner_server',
@@ -36,6 +38,14 @@ SERVEURS_NAVIGATION = ['controller_server', 'smoother_server', 'planner_server',
 # Activer un serveur qui a une carte de coûts attend que le robot soit placé
 # (initial_transform_timeout = 300 s dans nav2_params.yaml) : on laisse un peu plus.
 DELAI_ACTIVATION = 330.0
+
+# Veille : gestionnaire des serveurs de navigation, et services du pilote du LiDAR
+# (sllidar_ros2). Reprise de la navigation : quelques secondes sur le Pi.
+GESTIONNAIRE_NAVIGATION = 'lifecycle_manager_navigation/manage_nodes'
+ARRET_LIDAR, DEPART_LIDAR = '/stop_motor', '/start_motor'
+DELAI_REPRISE = 30.0
+DELAI_LIDAR = 10.0          # premières mesures après la relance
+DELAI_SERVICE_LIDAR = 3.0   # simulation : pas de pilote, on n'attend pas plus
 
 
 def client(noeud, type_service, nom):
@@ -56,6 +66,9 @@ def client(noeud, type_service, nom):
 def preparer(noeud):
     """Crée d'avance tous les clients utilisés ici (à appeler au démarrage)."""
     client(noeud, ManageLifecycleNodes, 'lifecycle_manager_localization/manage_nodes')
+    client(noeud, ManageLifecycleNodes, GESTIONNAIRE_NAVIGATION)
+    client(noeud, Empty, ARRET_LIDAR)
+    client(noeud, Empty, DEPART_LIDAR)
     client(noeud, ChangeState, 'slam_toolbox/change_state')
     for nom in SERVEURS_NAVIGATION:
         client(noeud, GetState, f'{nom}/get_state')
@@ -133,6 +146,44 @@ def redemarrer_navigation(noeud):
                                      'relancer le robot')
             return False
     return True
+
+
+def navigation(noeud, commande, delai=10.0):
+    """Commande (PAUSE, RESUME...) au gestionnaire des serveurs de navigation."""
+    reponse = appeler_service(noeud, ManageLifecycleNodes, GESTIONNAIRE_NAVIGATION,
+                              ManageLifecycleNodes.Request(command=commande), delai)
+    return reponse is not None and reponse.success
+
+
+def endormir(noeud):
+    """Veille : serveurs de navigation en pause, puis LiDAR arrêté.
+
+    PAUSE désactive les serveurs (cartes de coûts, planificateur, contrôleur...)
+    sans les détruire : la reprise prend quelques secondes au lieu d'un lancement
+    complet. AMCL (localisation) reste actif : la position est gardée. Le LiDAR
+    n'est arrêté qu'après la pause (sinon les cartes de coûts réclameraient ses
+    mesures). Renvoie False si la navigation n'a pas pu être mise en pause.
+    """
+    if not navigation(noeud, ManageLifecycleNodes.Request.PAUSE):
+        return False
+    if appeler_service(noeud, Empty, ARRET_LIDAR, Empty.Request(),
+                       DELAI_SERVICE_LIDAR) is None:
+        noeud.get_logger().warn('LiDAR : arrêt impossible, il continue de tourner')
+    return True
+
+
+def reveiller(noeud, lidar_repond):
+    """Fin de la veille : LiDAR relancé, attente de ses mesures, puis navigation reprise.
+
+    lidar_repond() : vrai quand un scan est arrivé depuis la relance. Renvoie False
+    si la navigation n'a pas repris (le LiDAR muet est signalé, mais on reprend quand
+    même : la page montrera le témoin LiDAR en panne).
+    """
+    # Service absent (simulation) : le LiDAR n'a pas été arrêté, ses mesures arrivent.
+    appeler_service(noeud, Empty, DEPART_LIDAR, Empty.Request(), DELAI_SERVICE_LIDAR)
+    if not noeud.attendre(lidar_repond, DELAI_LIDAR):
+        noeud.get_logger().error('LiDAR : pas de mesure après la relance')
+    return navigation(noeud, ManageLifecycleNodes.Request.RESUME, DELAI_REPRISE)
 
 
 def demarrer(noeud):

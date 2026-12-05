@@ -146,7 +146,7 @@ def test_cartes_refus(robot):
 
 # --- Service ------------------------------------------------------------------
 
-def test_appel_reussi_puis_veille(robot):
+def test_appel_reussi_puis_repos(robot):
     service = Service(robot)
     service.commande(['appel', 'alpha'])
     assert service.etat() == 'APPEL alpha'
@@ -379,7 +379,7 @@ def test_manuel_aligner_sans_angle_de_tete(robot):
 
 
 def test_manuel_rendre_la_main(robot):
-    """« Veille » ou autre rôle : sortir freine les roues et oublie l'alignement."""
+    """« Repos » ou autre rôle : sortir freine les roues et oublie l'alignement."""
     manuel = Manuel(robot)
     manuel.entrer()
     manuel.commande(['aligner'])
