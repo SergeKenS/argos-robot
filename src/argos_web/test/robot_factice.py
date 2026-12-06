@@ -8,7 +8,7 @@ Tourne sur n'importe quel PC (Windows compris), en Python seul :
     minuteries) ;
   - à la place de rosbridge : un faux serveur rosbridge (protocole v2, port 9090) ;
   - à la place de Nav2, AMCL, pont_moteurs : un corps simulé (il roule vers le but,
-    obéit à cmd_vel, publie l'odométrie) et la carte maps/maison ;
+    obéit à cmd_vel, publie l'odométrie) et une carte inventée (test/cartes/) ;
   - à la place du nœud camera : une image de synthèse (port 8081) ;
   - la page elle-même, servie sur le port 8080.
 
@@ -323,7 +323,7 @@ class Corps:
     VITESSE = 1.0          # m/s pendant un trajet (plus vite que le vrai : tests rapides)
 
     def __init__(self):
-        """Robot à la base de la carte maison, pas encore placé."""
+        """Robot au point « base » de la carte d'essai, pas encore placé."""
         self.verrou = threading.Lock()
         self.x, self.y, self.t = 9.13, -10.41, 2.08
         self.v = self.w = 0.0
@@ -834,10 +834,12 @@ def demarrer(port_page=8080, port_rosbridge=9090, port_camera=8081, place=False,
     """Démarre tout ; renvoie l'objet Factice (les fils tournent en arrière-plan)."""
     global NOEUD_CORPS, DOSSIER_CARTES
     DOSSIER_CARTES = tempfile.mkdtemp(prefix='argos_factice_')
+    # Carte inventée (test/cartes/) : les vraies cartes restent sur le Pi.
+    cartes_essai = os.path.join(os.path.dirname(__file__), 'cartes')
     for nom in ('maison.yaml', 'maison.pgm', 'maison_points.yaml'):
-        shutil.copy(os.path.join(RACINE, 'maps', nom), DOSSIER_CARTES)
+        shutil.copy(os.path.join(cartes_essai, nom), DOSSIER_CARTES)
     # Une deuxième carte, pour essayer « Charger la carte ».
-    shutil.copy(os.path.join(RACINE, 'maps', 'maison.pgm'),
+    shutil.copy(os.path.join(cartes_essai, 'maison.pgm'),
                 os.path.join(DOSSIER_CARTES, 'atelier.pgm'))
     texte = open(os.path.join(DOSSIER_CARTES, 'maison.yaml'), encoding='utf-8').read()
     open(os.path.join(DOSSIER_CARTES, 'atelier.yaml'), 'w', encoding='utf-8').write(

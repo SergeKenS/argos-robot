@@ -524,6 +524,15 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
+## Cartes du robot hors du dépôt (2026-12-06) : en service
+
+Le dépôt GitHub est public : la carte de la maison et ses points n'y sont plus
+(retirés, l'historique les garde). Sur le Pi, cartes et points vivent dans
+`~/argos_cartes` (`robot.launch.py`, argument `dossier_cartes`) ; `maps/` du dépôt
+ne garde que les cartes de simulation. `outils/deployer.py` copie `~/argos_cartes`
+dans `sauvegardes/argos_cartes` du PC (ignoré par git) avant chaque déploiement.
+Tests de la page : carte inventée, `src/argos_web/test/cartes/`.
+
 ## Manuel avec LiDAR (2026-12-06) : garde_manuel ✔ (validé au robot)
 
 Comme un capteur à ultrasons : bouton en haut à droite de l'image (Manuel),

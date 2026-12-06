@@ -3,13 +3,14 @@
 Étapes (chacune s'arrête net si elle échoue, rien n'est forcé) :
   0. vérifie le code (outils/verifier.py : tests et style, environ 2 min) ;
      rouge : rien n'est envoyé au robot ;
-  1. envoie la branche au Pi (git push par SSH, sans toucher à GitHub) ;
-  2. sur le Pi : fusion « fast-forward » seulement. Les changements locaux du Pi
-     (ex. points ajoutés depuis la page dans maps/) sont gardés ; si la fusion
-     devait les écraser, git refuse et le script s'arrête ;
-  3. arrête le robot, recompile argos_base, argos_mission, argos_web et relance
+  1. copie les cartes du robot (~/argos_cartes sur le Pi, hors dépôt) dans
+     sauvegardes/argos_cartes de ce PC (dossier ignoré par git) ;
+  2. envoie la branche au Pi (git push par SSH, sans toucher à GitHub) ;
+  3. sur le Pi : fusion « fast-forward » seulement ; si elle devait écraser un
+     changement local du Pi, git refuse et le script s'arrête ;
+  4. arrête le robot, recompile argos_base, argos_mission, argos_web et relance
      (essais/navigation/nav.sh) ;
-  4. attend que la page et le répartiteur répondent.
+  5. attend que la page et le répartiteur répondent.
 Ensuite : python outils/recette_robot.py --tete
 
 Usage (depuis la racine du dépôt, robot allumé) :
@@ -66,25 +67,32 @@ def main():
     if lancer([sys.executable, os.path.join('outils', 'verifier.py')]).returncode:
         arreter('Vérification rouge (voir le bilan ci-dessus) : rien n\'a été envoyé.')
 
-    # 1. Envoi de la branche.
+    # 1. Sauvegarde des cartes du robot, avant tout changement.
+    os.makedirs('sauvegardes', exist_ok=True)
+    if lancer(['scp', '-q', '-r', '-i', CLE, '-o', 'ConnectTimeout=10',
+               f'{HOTE}:argos_cartes', 'sauvegardes']).returncode:
+        arreter('Sauvegarde des cartes impossible (robot éteint, ou ~/argos_cartes absent) : '
+                'rien n\'a été envoyé.')
+
+    # 2. Envoi de la branche.
     env = dict(os.environ, GIT_SSH_COMMAND=f'ssh -i "{CLE}" -o ConnectTimeout=10')
     if lancer(['git', 'push', f'ssh://{HOTE}{DEPOT_PI}',
                f'{branche}:refs/remotes/windows/{branche}'], env=env).returncode:
         arreter('Envoi impossible : robot éteint, autre Wi-Fi, ou clé SSH absente.')
 
-    # 2. Fusion sur le Pi (fast-forward seulement ; changements locaux gardés).
+    # 3. Fusion sur le Pi (fast-forward seulement ; changements locaux gardés).
     code, _ = sur_le_pi(f'cd {DEPOT_PI} && echo "Branche du Pi : $(git branch --show-current)" '
                         f'&& git status --short && git merge --ff-only windows/{branche}')
     if code:
         arreter('Fusion refusée sur le Pi (voir ci-dessus) : rien n\'a été changé.')
 
-    # 3. Arrêt, compilation, relance.
+    # 4. Arrêt, compilation, relance.
     code, sortie = sur_le_pi(f'cd {DEPOT_PI} && bash essais/navigation/nav.sh stop '
                              f'&& bash essais/navigation/nav.sh start {options.carte}')
     if code or 'Failed' in sortie:
         arreter('Compilation ou lancement en échec : ~/argos_claude/nav/build.log sur le Pi.')
 
-    # 4. Attente : page servie et répartiteur qui publie.
+    # 5. Attente : page servie et répartiteur qui publie.
     hote = HOTE.split('@')[1]
     for _ in range(60):
         try:

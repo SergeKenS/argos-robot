@@ -3,7 +3,8 @@
 Remettre la simulation en marche sur un PC neuf.
 
 Ce qui n'est pas sur GitHub est perdu avec le PC, dont les cartes créées depuis la page
-web. Les envoyer régulièrement : `git add maps && git commit && git push`.
+web. Les envoyer régulièrement : `git add maps && git commit && git push`. (Cartes du
+vrai robot : hors du dépôt, `~/argos_cartes` sur le Pi, copiées par `outils/deployer.py`.)
 
 ## 1. Ubuntu 24.04 LTS
 

@@ -11,3 +11,6 @@ __pycache__/
 
 # Compilations Arduino de flasher.ps1
 essais/tourelle/banc_mesure/build_*/
+
+# Cartes du robot copiées par outils/deployer.py (données, pas du code)
+sauvegardes/

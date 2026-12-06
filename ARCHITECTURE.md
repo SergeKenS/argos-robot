@@ -106,13 +106,19 @@ src/
         └── polices/             ✔ copies locales (la page marche sans Internet)
     serveur_page.py          ✔ sert web/ (port 8080), fichiers revérifiés à chaque chargement
     test/                    ✔ robot_factice.py (vrai code du robot sans ROS), test_page.py
-                               (navigateur) ; lancés par outils/verifier.py
+                               (navigateur) ; lancés par outils/verifier.py ;
+                               cartes/ : carte inventée des tests
 
 outils/                      ✔ verifier.py (tous les tests sans robot), recette_robot.py
                                (vrai robot, depuis le PC, rapport dans essais/recettes/),
-                               deployer.py (installe la branche sur le Pi),
+                               deployer.py (copie les cartes du Pi dans sauvegardes/,
+                               puis installe la branche sur le Pi),
                                essai_navigation.py (trajets mesurés),
                                mesure_processeur.py (feuille essais/processeur/MESURES.md)
+
+maps/                        cartes de la simulation seulement. Celles du vrai robot sont
+                               des données, pas du code : ~/argos_cartes sur le Pi
+                               (robot.launch.py, dossier_cartes), hors du dépôt public.
 
 firmware/tourelle/           ★ programme de l'ESP32 (aujourd'hui : essais/tourelle/suivi_fluide/)
 ```

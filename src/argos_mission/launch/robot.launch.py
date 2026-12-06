@@ -59,9 +59,11 @@ def generate_launch_description():
     dossier_cartes = LaunchConfiguration('dossier_cartes')
     arguments = [
         DeclareLaunchArgument('carte', default_value='maison',
-                              description='Nom de la carte (fichier maps/<carte>.yaml)'),
+                              description='Nom de la carte (fichier <carte>.yaml)'),
+        # Hors du dépôt : cartes et points du robot sont des données, pas du code
+        # (deployer.py les copie sur le PC avant chaque déploiement).
         DeclareLaunchArgument('dossier_cartes',
-                              default_value=os.path.expanduser('~/Documents/Projet/argos_ws/maps'),
+                              default_value=os.path.expanduser('~/argos_cartes'),
                               description='Dossier des cartes et des fichiers de points'),
     ]
     fichier_carte = PathJoinSubstitution([dossier_cartes, [carte, '.yaml']])

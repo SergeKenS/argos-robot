@@ -18,7 +18,7 @@ Commandes communes, traitées ici (texte sur /argos/commande) :
   « ajouter <nom> <x> <y> »    : enregistre un point choisi sur la carte
   « supprimer <nom> »
   « definir_patrouille <nom> <nom>... » : ordre de patrouille (vide = aucune)
-  « carte <nom> »              : charge maps/<nom>.yaml et ses points maps/<nom>_points.yaml
+  « carte <nom> »              : charge <nom>.yaml et ses points <nom>_points.yaml
   « redemarrer_navigation »    : relance Nav2 si son démarrage a avorté
   « placer <x> <y> <theta> »   : indique à la navigation où est le robot (m, m, rad)
   « actualiser »               : republie état, points, position et carte
@@ -158,7 +158,7 @@ class Repartiteur(BasicNavigator):
         # Messages pour l'utilisateur, affichés dans le journal de la page web.
         self.pub_journal = self.create_publisher(String, '/argos/journal', 10)
 
-        # Fichier de points passé au lancement : maps/<carte>_points.yaml.
+        # Fichier de points passé au lancement : <dossier des cartes>/<carte>_points.yaml.
         self.cartes = Cartes(self.declare_parameter('fichier_points', '').value)
         # Place du LiDAR sur le robot (base_link → laser), pour la localisation.
         # robot.launch.py les donne ; 0 par défaut (simulation : LiDAR au centre, à l'endroit).
