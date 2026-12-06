@@ -472,6 +472,10 @@ class Navigateur(Noeud):
         BUS.publier('initialpose', Msg(header=pose.header, pose=Msg(pose=pose.pose)))
 
 
+# Ordres « redemarrer » et « eteindre » reçus (au lieu de les exécuter).
+ORDRES_SYSTEME = []
+
+
 def faux_cycle_de_vie():
     """cycle_de_vie.py factice : SLAM toujours d'accord, carte « enregistrée » copiée."""
     cycle = types.ModuleType('argos_mission.cycle_de_vie')
@@ -836,6 +840,8 @@ def demarrer(port_page=8080, port_rosbridge=9090, port_camera=8081, place=False,
     import argos_mission
     argos_mission.cycle_de_vie = sys.modules['argos_mission.cycle_de_vie']
     repartiteur_module = importlib.import_module('argos_mission.repartiteur')
+    # Redémarrer, éteindre : notés, jamais exécutés (systeme.py).
+    repartiteur_module.systeme.programmer = lambda action: ORDRES_SYSTEME.append(action)
     tourelle_module = importlib.import_module('argos_base.tourelle')
     from argos_base import liaison_tourelle
 

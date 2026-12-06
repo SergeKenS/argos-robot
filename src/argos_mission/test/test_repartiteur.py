@@ -753,3 +753,36 @@ def test_placement_nav2_pas_active_rien_a_effacer(robot):
     robot.recevoir_pose(pose_amcl(1, 2))
     robot.tour()
     assert ('clearAllCostmaps',) not in robot.appels
+
+
+# --- Menu ⏻ : réveiller, redémarrer, éteindre ---------------------------------------
+
+def test_eteindre_sans_reveil_et_role_arrete(robot, monkeypatch):
+    module = sys.modules['argos_mission.repartiteur']
+    vu = []
+    monkeypatch.setattr(module.systeme, 'programmer', lambda action: vu.append(action))
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.traiter_commande('veille')
+    robot.recevoir_commande(commande('eteindre', 'c1'))
+    robot.tour()
+    assert vu == ['eteindre']
+    assert robot.cycle.appels == ['endormir']        # pas réveillé pour rien
+    assert reponses(robot)[-1]['statut'] == 'ok'
+
+
+def test_redemarrer_refuse_hors_service(robot, monkeypatch):
+    module = sys.modules['argos_mission.repartiteur']
+    monkeypatch.setattr(module.systeme, 'disponible', lambda: False)
+    robot.recevoir_commande(commande('redemarrer', 'c1'))
+    robot.tour()
+    assert reponses(robot)[-1]['statut'] == 'erreur'
+
+
+def test_reveiller(robot):
+    robot.recevoir_pose(pose_amcl(0, 0))
+    robot.traiter_commande('veille')
+    robot.recevoir_commande(commande('reveiller', 'c1'))
+    robot.tour()
+    assert robot.cycle.appels == ['endormir', 'reveiller']
+    assert etats(robot)[-1] == 'REPOS'
+    assert reponses(robot)[-1]['statut'] == 'ok'

@@ -13,6 +13,9 @@ export function commandeEnClair(texte) {
     case "base": return "Retour à la base";
     case "repos": return "Repos";
     case "veille": return "Veille";
+    case "reveiller": return "Réveiller";
+    case "redemarrer": return "Redémarrer le robot";
+    case "eteindre": return "Éteindre le robot";
     case "manuel": return "Prendre les commandes";
     case "aligner": return "Aligner le corps sur la tête";
     case "ajouter": return `Enregistrer le point ${nom}`;
@@ -39,6 +42,7 @@ export function succesEnClair(texte) {
     case "patrouille": return "Patrouille lancée.";
     case "repos": return "Le robot est au repos.";
     case "veille": return "Le robot est en veille.";
+    case "reveiller": return "Le robot est réveillé.";
     case "manuel": return "Le robot obéit maintenant à la page.";
     case "cartographier": return "Promenez le robot pour dessiner la carte.";
     default: return "Fait.";

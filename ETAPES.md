@@ -481,6 +481,15 @@ Après chaque « placer », une fois qu'AMCL a pris la position, les obstacles m
 par Nav2 sont effacés : peints quand le robot se croyait ailleurs, ils étaient
 décalés et pouvaient fermer des passages. Seulement si Nav2 est actif.
 
+## Menu ⏻ : veille, redémarrer, éteindre (2026-12-05)
+
+Bouton ⏻ de l'en-tête (téléphone : dans le menu ☰) : **Veille** (arrête la tâche,
+devient **Réveiller** en veille), **Redémarrer** (tout le programme du robot, ~1 min,
+puis replacer) et **Éteindre** (le Pi ; attendre 10 s puis couper la batterie), avec
+confirmation. `systeme.py` : ordre donné par `sudo systemd-run` 2 s plus tard (la
+réponse arrive à la page) ; refusé hors du service argos. « Redémarrer la navigation »
+(Réglages) reste : il ne relance que Nav2 et garde la position.
+
 ## Repos et veille (2026-12-05) : en service, essayée sur le robot
 
 État **REPOS** : robot arrêté, prêt (ex-« VEILLE »). Le bouton de l'en-tête est

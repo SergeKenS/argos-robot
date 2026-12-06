@@ -11,6 +11,9 @@ arrêté, pour la batterie). Toute commande sauf « actualiser » réveille le r
 Commandes communes, traitées ici (texte sur /argos/commande) :
   « repos »                    : arrête le rôle actif
   « veille »                   : arrête le rôle actif et met le robot en veille
+  « reveiller »                : sort de la veille (comme toute commande), sans rien d'autre
+  « redemarrer »               : relance tout le programme du robot (service argos)
+  « eteindre »                 : éteint le Pi (menu ⏻ de la page ; systeme.py)
   « ajouter <nom> »            : enregistre la position actuelle du robot
   « ajouter <nom> <x> <y> »    : enregistre un point choisi sur la carte
   « supprimer <nom> »
@@ -68,6 +71,7 @@ from std_msgs.msg import String
 
 from argos_mission import cycle_de_vie
 from argos_mission import protocole
+from argos_mission import systeme
 from argos_mission.cartes import Cartes, ORIGINE
 from argos_mission import localisation
 from argos_mission.processeur import Processeur
@@ -97,6 +101,9 @@ LIDAR_MUET = 1.0
 PERIODE_LOCALISATION = 5.0
 ARRET_LINEAIRE = 0.01            # m/s
 ARRET_ANGULAIRE = 0.02           # rad/s
+# Commandes qui ne réveillent pas le robot : elles ne font que lire, l'endormir,
+# ou arrêter tout le programme (le réveiller serait inutile).
+SANS_REVEIL = ('actualiser', 'veille', 'redemarrer', 'eteindre')
 # Veille : après tant de secondes au REPOS sans commande (décision utilisateur
 # 2026-12-05 : 2 min). « actualiser » ne compte pas : une page ouverte ne réveille pas.
 DELAI_VEILLE = 120.0
@@ -205,6 +212,9 @@ class Repartiteur(BasicNavigator):
             'redemarrer_navigation': (self.redemarrer_navigation, None),
             'placer': (self.placer_robot, (3,)),
             'actualiser': (self.actualiser, (0,)),
+            'reveiller': (lambda arguments: None, (0,)),   # le réveil a déjà eu lieu
+            'redemarrer': (lambda arguments: self.arreter_systeme('redemarrer'), (0,)),
+            'eteindre': (lambda arguments: self.arreter_systeme('eteindre'), (0,)),
         }
 
         # « TRANSIENT_LOCAL » : le dernier message reste disponible, même pour un
@@ -454,7 +464,7 @@ class Repartiteur(BasicNavigator):
         self.commande_en_cours = (texte, time.monotonic())
         self.identifiant_courant, self.reponse_reportee = identifiant, False
         try:
-            if protocole.premier_mot(texte) not in ('actualiser', 'veille'):
+            if protocole.premier_mot(texte) not in SANS_REVEIL:
                 self.heure_activite = time.monotonic()
                 if self.endormi:
                     self.reveiller()
@@ -893,6 +903,18 @@ class Repartiteur(BasicNavigator):
             self.pub_position.publish(self.message_pose)
         if self.message_carte is not None:
             self.pub_carte.publish(self.message_carte)
+
+    def arreter_systeme(self, action):
+        """« redemarrer » (le programme) ou « eteindre » (le Pi) : rôle arrêté, puis l'ordre."""
+        self.basculer(None)
+        erreur = systeme.programmer(action)
+        if erreur is not None:
+            self.signaler('erreur', erreur)
+        elif action == 'eteindre':
+            self.signaler('info', "Le robot s'éteint. Attendre 10 s, puis couper la batterie.")
+        else:
+            self.signaler('info', 'Le robot redémarre : environ 1 min, puis le replacer '
+                          'sur la carte.')
 
     def redemarrer_navigation(self, arguments):
         """Relance les serveurs de Nav2 si leur démarrage a avorté (voir cycle_de_vie.py)."""

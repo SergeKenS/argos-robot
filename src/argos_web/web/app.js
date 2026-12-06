@@ -10,6 +10,7 @@ import { demarrerCommandes, envoyer, brancher } from "./noyau/commandes.js";
 import { etatEnClair } from "./noyau/textes.js";
 import { demarrerSante, ouvrir as ouvrirSante } from "./ui/sante.js";
 import { demarrerJournal, deplacerJournal } from "./ui/journal.js";
+import { confirmer } from "./ui/dialogue.js";
 import { clavier } from "./ui/clavier.js";
 import service from "./panneaux/service.js";
 import cartographie from "./panneaux/cartographie.js";
@@ -148,13 +149,13 @@ function demarrer() {
     else if (!actualise) actualiser();
   });
 
-  for (const id of ["btn-veille", "btn-veille-tiroir"]) {
-    brancher($(id), () => { fermerMenu(); return "veille"; });
-  }
+  brancherAlimentation();
   // Menu : ouvert par ☰, fermé par la croix, à côté, ou Échap.
   document.addEventListener("ouvrir-menu", ouvrirMenu);
   document.addEventListener("montrer-panneau", (e) => montrer(e.detail));
-  document.addEventListener("echap", () => { fermerMenu(); ouvrirSante(false); });
+  document.addEventListener("echap", () => {
+    fermerMenu(); ouvrirSante(false); ouvrirAlimentation(false);
+  });
   $("btn-menu-entete").addEventListener("click", ouvrirMenu);
   $("btn-fermer-tiroir").addEventListener("click", fermerMenu);
   $("fond-tiroir").addEventListener("click", fermerMenu);
@@ -176,6 +177,55 @@ function demarrer() {
 
   robot.noter("Connexion au robot...");
   liaison.demarrer();
+}
+
+// ===== Menu ⏻ : veille (ou réveil), redémarrer, éteindre =========================
+// « Veille » arrête aussi la tâche en cours. Redémarrer et éteindre demandent
+// confirmation : le robot ne répond plus pendant un moment (ou jusqu'au rallumage).
+function ouvrirAlimentation(ouvrir) {
+  $("menu-alimentation").hidden = !ouvrir;
+  $("btn-alimentation").setAttribute("aria-expanded", String(ouvrir));
+}
+
+function majVeille() {
+  for (const id of ["btn-veille", "btn-veille-tiroir"]) {
+    $(id).textContent = robot.etat.mode === "VEILLE" ? "Réveiller" : "Veille";
+  }
+}
+
+// Ferme le menu ⏻ et le menu ☰ (téléphone) avant d'agir.
+function fermerMenus() { ouvrirAlimentation(false); fermerMenu(); }
+
+function brancherAlimentation() {
+  $("btn-alimentation").addEventListener("click", () => ouvrirAlimentation($("menu-alimentation").hidden));
+  document.addEventListener("click", (e) => {
+    if (!$("menu-alimentation").contains(e.target) && !$("btn-alimentation").contains(e.target)) {
+      ouvrirAlimentation(false);
+    }
+  });
+  robot.ecouter("etat", majVeille);
+  for (const id of ["btn-veille", "btn-veille-tiroir"]) {
+    brancher($(id), () => {
+      fermerMenus();
+      return robot.etat.mode === "VEILLE" ? "reveiller" : "veille";
+    });
+  }
+  for (const id of ["btn-redemarrer-robot", "btn-redemarrer-tiroir"]) {
+    brancher($(id), async () => {
+      fermerMenus();
+      return (await confirmer({ titre: "Redémarrer le robot ?", bouton: "Redémarrer", danger: true,
+        texte: "Il ne répond plus pendant environ 1 min ; il faudra ensuite le replacer sur la carte." }))
+        && "redemarrer";
+    });
+  }
+  for (const id of ["btn-eteindre", "btn-eteindre-tiroir"]) {
+    brancher($(id), async () => {
+      fermerMenus();
+      return (await confirmer({ titre: "Éteindre le robot ?", bouton: "Éteindre", danger: true,
+        texte: "Attendre 10 s, puis couper la batterie. Pour le rallumer : remettre la batterie." }))
+        && "eteindre";
+    });
+  }
 }
 
 demarrer();
