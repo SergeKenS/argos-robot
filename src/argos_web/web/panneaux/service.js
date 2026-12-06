@@ -39,7 +39,7 @@ function initialiser(r) {
 
   // Les boutons des points ne sont refaits qu'au changement d'état ou de points,
   // jamais à chaque position (10 fois/s) : un bouton refait pendant un clic le perdrait.
-  robot.ecouter("etat", () => { majEnCours(); afficherPoints(); });
+  robot.ecouter("etat", () => { majEnCours(); afficherPoints(); majCamera(); });
   robot.ecouter("pose", () => { majEnCours(); majBoutonsAjout(); });
   robot.ecouter("points", () => { afficherPoints(); majEnCours(); afficherCartes(); });
   robot.ecouter("carte", majBoutonPlacer);
@@ -321,7 +321,8 @@ async function appliquerMarge() {
 
 // ===== Caméra : regard du robot ================================================
 // Le flux et les angles ne tournent que si le bloc est ouvert, ce panneau visible
-// et l'onglet affiché. Changer de panneau referme le bloc.
+// et l'onglet affiché. Changer de panneau referme le bloc. En veille, l'image est
+// coupée (caméra et Wi-Fi consomment) ; elle revient seule au réveil.
 function initialiserCamera() {
   flux = new Flux($("service-video"), afficherFlux);
   piloteTete = new PiloteTete({
@@ -359,7 +360,8 @@ function ouvrirCamera(ouvrir) {
 
 function majCamera() {
   if (robot.visible !== "service") return;   // l'autre panneau gère la tête
-  const regarde = cameraOuverte && robot.connecte && !document.hidden;
+  const enVeille = robot.etat.mode === "VEILLE";
+  const regarde = cameraOuverte && robot.connecte && !document.hidden && !enVeille;
   piloteTete.actif = regarde;
   if (regarde) {
     flux.demarrer();
@@ -371,6 +373,8 @@ function majCamera() {
   afficherAngles(null);
   if (cameraOuverte && !robot.connecte) {
     $("service-message-video").textContent = "ROBOT HORS LIGNE";
+  } else if (cameraOuverte && enVeille) {
+    $("service-message-video").textContent = "ROBOT EN VEILLE · UNE COMMANDE LE RÉVEILLE";
   }
 }
 

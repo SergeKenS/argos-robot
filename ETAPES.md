@@ -482,11 +482,13 @@ Après un patinage, `pont_moteurs` ramène l'odométrie là où le robot est res
 « veille »), navigation en pause (PAUSE de `lifecycle_manager_navigation`) et LiDAR
 arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne
 compte pas) ; toute autre commande réveille le robot (environ 5 s visé) puis
-s'exécute. La caméra était déjà fermée quand personne ne regarde.
+s'exécute.
 Pilote du LiDAR corrigé pour que `/stop_motor` l'arrête vraiment
 (`essais/lidar/sllidar_arret.patch`, voir `essais/lidar/README.md`).
 Essayé sur le robot : endormir 1,6 s, réveil 5,9 s (LiDAR qui redémarre). Processeur :
 16,2 % au repos, 5,9 % en veille (`essais/processeur/MESURES.md`).
+Page : en veille, l'image de la caméra (bloc Caméra de Service) est coupée ; elle
+revient seule au réveil (caméra et Wi-Fi consomment tant qu'on regarde).
 Reste à essayer : la veille automatique après 2 min.
 
 ## Monde plus grand : entrepôt (à tester)

@@ -359,6 +359,17 @@ def test_tete_depuis_service(page, factice):
     attendre_toast(page, 'Recentrer la tête', 'ok', 'droit devant')
 
 
+def test_camera_coupee_en_veille_rendue_au_reveil(page, factice):
+    placer(page)
+    page.click('#btn-camera')
+    expect(page.locator('#service-en-direct')).to_have_text('EN DIRECT', timeout=LONG)
+    factice.bus.publier('/argos/commande', rf.Msg(data='veille'))
+    expect(page.locator('#service-message-video')).to_contain_text('EN VEILLE', timeout=LONG)
+    expect(page.locator('#service-video')).not_to_have_attribute('src', re.compile('.'))
+    page.click('#btn-repos')
+    expect(page.locator('#service-en-direct')).to_have_text('EN DIRECT', timeout=LONG)
+
+
 def test_manuel_tete_conduite_et_stop(page, factice):
     prendre_les_commandes(page)
     # Tête : I = regarder vers le haut.
