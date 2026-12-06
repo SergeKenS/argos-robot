@@ -121,12 +121,16 @@ DELAI_PLACEMENT = 5.0      # AMCL confirme la position donnée par « placer »
 # mettrait toutes ses hypothèses au point cliqué et ne corrigerait plus l'erreur du doigt.
 COVARIANCE_PLACEMENT = {0: 0.25, 7: 0.25, 35: 0.06853891945200942}
 
-# Arbre de comportement fourni par Nav2 : il ne recalcule le chemin que si le
-# chemin actuel devient bloqué. Évite que le robot hésite entre deux chemins
-# de coût presque égal (comportement par défaut : recalcul chaque seconde).
+# Arbre de comportement fourni par Nav2 (celui par défaut) : recalcule le chemin
+# chaque seconde. Le robot prend un raccourci dès que le LiDAR le voit (ex. porte
+# fermée sur la carte mais ouverte : combination_method 0 dans nav2_params.yaml).
+# Jusqu'au 2026-12-06 : « replanning only if path becomes invalid », choisi pour
+# éviter que le robot hésite entre deux chemins de coût presque égal ; si cette
+# hésitation revient, essayer nav_to_pose_with_consistent_replanning_and_if_path_
+# becomes_invalid.xml (recalcul toutes les 10 s ou si le chemin est bloqué).
 ARBRE_NAVIGATION = os.path.join(
     get_package_share_directory('nav2_bt_navigator'), 'behavior_trees',
-    'navigate_w_recovery_and_replanning_only_if_path_becomes_invalid.xml')
+    'navigate_to_pose_w_replanning_and_recovery.xml')
 
 
 def pose_vers_point(pose):

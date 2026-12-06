@@ -242,6 +242,12 @@ global_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
+        # ARGOS : 1 (le maximum) par défaut, le mur de la carte gagnait toujours.
+        # 0 = ce que voit le LiDAR remplace la carte : une porte fermée à la
+        # cartographie mais vue ouverte devient un passage (le fichier de carte ne
+        # change pas). Limite : ce que le LiDAR ne voit pas (verre, objet bas, marche)
+        # peut effacer un vrai mur ; d'autres capteurs compenseront plus tard.
+        combination_method: 0
         observation_sources: scan
         scan:
           topic: /scan

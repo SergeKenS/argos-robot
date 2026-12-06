@@ -105,6 +105,15 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
     décalage de temps entre le scan et la position (le LiDAR met 0,1 s par tour), ou
     entraxe des roues. Essai à faire : tourner vite puis lentement ; si l'écart
     grandit avec la vitesse, c'est le temps.
+11. **Porte fermée sur la carte, ouverte en vrai** (remède à essayer, 2026-12-06).
+    Point « chambre » derrière une porte fermée pendant la cartographie : le robot
+    partait à gauche de couloir2 (chemin par le gris, `allow_unknown`). Le LiDAR
+    voyait la porte ouverte mais n'effaçait pas le mur de la carte (la carte
+    gardait le maximum des deux), et le chemin n'était recalculé que s'il devenait
+    bloqué. Remède : `combination_method: 0` (le LiDAR remplace la carte, carte
+    globale) et recalcul du chemin chaque seconde (arbre par défaut de Nav2).
+    Limites : verre, objet bas ou marche peuvent effacer un vrai mur ; le robot peut
+    de nouveau hésiter entre deux chemins presque égaux (raison de l'ancien arbre).
 
 ## Reste à faire
 

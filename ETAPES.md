@@ -1,6 +1,6 @@
 # Feuille de route
 
-Mise à jour le 2026-12-05. Principe : un composant, un essai, une mesure. Peu de
+Mise à jour le 2026-12-06. Principe : un composant, un essai, une mesure. Peu de
 fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE.md`.
 
 | Phase | Contenu | État |
@@ -215,7 +215,8 @@ ros2 run argos_mission aller_a alpha
 - `maps/arene_points.yaml` : points + ordre de patrouille (un fichier par carte)
 - `argos_mission/repartiteur.py` : états REPOS (appelé VEILLE jusqu'au 2026-12-05) /
   APPEL / PATROUILLE (+ ECHEC).
-  Ne recalcule le chemin que s'il devient bloqué. Depuis le 2026-11-13, la logique
+  Recalculait le chemin seulement s'il devenait bloqué ; depuis le 2026-12-06,
+  chaque seconde (voir essais/navigation/README.md, problème 11). Depuis le 2026-11-13, la logique
   est rangée par rôle (`roles/service.py`), voir `ARCHITECTURE.md`.
 - `config/nav2_params.yaml` : copie des paramètres Nav2, marge d'obstacle
   `inflation_radius` 0.70 → **0.25** (jamais sous 0.22, le rayon du robot)
