@@ -126,11 +126,7 @@ class PontMoteurs(Node):
         self.heure_consigne = self.get_clock().now()
 
     def recevoir_etat(self, msg):
-        veille = msg.data == 'VEILLE'
-        if veille != self.en_veille:
-            # Veille : la carte moteurs ne transmet plus ses compteurs (plus rien à lire).
-            self.carte.envoi_compteurs(not veille)
-        self.en_veille = veille
+        self.en_veille = msg.data == 'VEILLE'
 
     def recevoir_scan(self, msg):
         self.distances = msg.ranges      # gardé tel quel : copié seulement s'il sert

@@ -72,7 +72,6 @@ class CarteYahboom:
         self.compteurs = None        # derniers compteurs reçus (a, b, c, d)
         self.heure_compteurs = None  # heure de leur réception (time.monotonic)
         self.derniere_demande = time.monotonic()
-        self.envoi = True            # la carte doit envoyer ses compteurs (faux en veille)
         self.actif = True
         self.envoyer('$upload:1,0,0#')
         self.fil = threading.Thread(target=self._ecouter, daemon=True)
@@ -90,16 +89,6 @@ class CarteYahboom:
     def arret_rapide(self):
         self.envoyer('$pwm:0,0,0,0#')
 
-    def envoi_compteurs(self, oui):
-        """Demande à la carte d'envoyer ses compteurs (oui) ou de se taire (veille).
-
-        Les compteurs continuent de compter sur la carte : à la reprise, un robot
-        poussé à la main pendant la veille retrouve son déplacement.
-        """
-        self.envoi = oui
-        self.derniere_demande = time.monotonic()
-        self.envoyer('$upload:1,0,0#' if oui else '$upload:0,0,0#')
-
     def derniers_compteurs(self):
         """(heure, (a, b, c, d)) des derniers compteurs reçus, ou (None, None)."""
         with self.verrou:
@@ -111,7 +100,7 @@ class CarteYahboom:
             # Plus rien depuis DELAI_RELANCE : demande perdue ou carte redémarrée
             maintenant = time.monotonic()
             dernier = self.heure_compteurs or 0.0
-            if (self.envoi and maintenant - dernier > DELAI_RELANCE
+            if (maintenant - dernier > DELAI_RELANCE
                     and maintenant - self.derniere_demande > DELAI_RELANCE):
                 self.envoyer('$upload:1,0,0#')
                 self.derniere_demande = maintenant

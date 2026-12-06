@@ -13,7 +13,7 @@ import { lisible } from "../noyau/textes.js";
 const LOCALISATION_SURE = 70;    // %
 
 // Veille (économie de batterie) : navigation et LiDAR arrêtés exprès, pas en panne.
-const EN_VEILLE = { niveau: "ok", valeur: "en veille", aide: "Arrêté pour économiser la "
+const EN_VEILLE = { niveau: "ok", valeur: "en veille", aide: "Arrêté ou ralenti pour économiser la "
   + "batterie. Toute commande réveille le robot (environ 5 s)." };
 
 // Chaque témoin : (santé) → {niveau: ok|attention|panne|inconnu, valeur, aide}.
@@ -67,7 +67,7 @@ const TEMOINS = [
   } },
   { nom: "Roues", court: "ROUES", lire: (s) => {
     if (!robot.vivant) return inconnu();
-    if (s.veille) return EN_VEILLE;    // la carte moteurs ne transmet plus ses compteurs
+    if (s.veille) return EN_VEILLE;    // odométrie ralentie (2 Hz) en veille
     return s.roues ? { niveau: "ok", valeur: "ok", aide: "La carte moteurs répond (odométrie reçue)." }
       : { niveau: "panne", valeur: "muettes", aide: "Pas d'odométrie : carte moteurs éteinte ou débranchée. "
         + "Le robot ne peut pas rouler." };
