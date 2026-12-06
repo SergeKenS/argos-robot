@@ -23,6 +23,9 @@
 //   "A,2000"    accélération maximale, en degrés par seconde carrée
 //   "G,15"      gain d'approche (plus grand = arrivée plus vive)
 //   "J,2.4,2.1" jeu du servo du bas et du haut, en degrés (0 = pas de rattrapage)
+//   "R,1"       relâche les servos (plus d'impulsions : ils ne forcent plus, la
+//               tête peut bouger à la main) ; "R,0" ou une cible les reprend.
+//               Sert à la veille du robot (batterie).
 // Envoyé : "P,temps_ms,bas,haut" à chaque changement de position.
 // Test sans Python : moniteur série à 115200 bauds, taper "120,40" puis Entrée.
 //
@@ -74,6 +77,7 @@ const float SEUIL_SENS = 0.1;
 // Un axe de la tourelle : son signal et son mouvement
 struct Axe {
   mcpwm_cmpr_handle_t comparateur;  // règle la largeur de l'impulsion
+  mcpwm_gen_handle_t generateur;    // la broche du servo
   uint32_t impulsion;               // largeur en cours, en microsecondes
   float centre;                     // degrés
   float cible;                      // où le PC veut aller (degrés)
@@ -90,6 +94,9 @@ Axe haut;
 // Minuterie commune aux deux servos, et heure du prochain tour de boucle (µs)
 mcpwm_timer_handle_t minuterie;
 unsigned long prochainTour;
+
+// Servos relâchés (ordre "R,1") : broches tenues à 0, aucune impulsion
+bool relache = false;
 
 // Ligne en cours de réception sur le port série
 char ligne[32];
@@ -144,7 +151,7 @@ void preparerAxe(Axe &axe, int broche, float centre, float jeu) {
   // la minuterie atteint le comparateur
   mcpwm_generator_config_t configGenerateur = {};
   configGenerateur.gen_gpio_num = broche;
-  mcpwm_gen_handle_t generateur;
+  mcpwm_gen_handle_t &generateur = axe.generateur;
   ESP_ERROR_CHECK(mcpwm_new_generator(operateur, &configGenerateur, &generateur));
   ESP_ERROR_CHECK(mcpwm_generator_set_action_on_timer_event(
     generateur,
@@ -204,12 +211,25 @@ bool avancer(Axe &axe) {
   return true;
 }
 
+// Relâche les servos (broches forcées à 0, plus d'impulsions) ou les reprend
+// (-1 : le générateur reprend la main, les impulsions repartent à la position
+// gardée en mémoire). Sans impulsion, un servo SG90 ne force plus.
+void relacher(bool oui) {
+  relache = oui;
+  int niveau = oui ? 0 : -1;
+  ESP_ERROR_CHECK(mcpwm_generator_set_force_level(bas.generateur, niveau, true));
+  ESP_ERROR_CHECK(mcpwm_generator_set_force_level(haut.generateur, niveau, true));
+}
+
 // Applique une ligne reçue : une cible "bas,haut" ou un réglage "lettre,valeur"
 void traiterLigne() {
   float a, b;
   char lettre;
   if (sscanf(ligne, "%f,%f", &a, &b) == 2) {
     if (isfinite(a) && isfinite(b)) {
+      if (relache) {
+        relacher(false);
+      }
       bas.cible = limiter(a, bas.centre);
       haut.cible = limiter(b, haut.centre);
     }
@@ -227,9 +247,11 @@ void traiterLigne() {
     } else if (lettre == 'J' && lus == 3 && isfinite(b)) {
       bas.jeu = constrain(a, 0.0f, 5.0f);
       haut.jeu = constrain(b, 0.0f, 5.0f);
+    } else if (lettre == 'R') {
+      relacher(a != 0);
     }
-    Serial.printf("Réglages : V %.0f, A %.0f, G %.1f, J %.2f %.2f\n",
-                  vitesseMax, accelerationMax, gain, bas.jeu, haut.jeu);
+    Serial.printf("Réglages : V %.0f, A %.0f, G %.1f, J %.2f %.2f, R %d\n",
+                  vitesseMax, accelerationMax, gain, bas.jeu, haut.jeu, relache ? 1 : 0);
   }
 }
 

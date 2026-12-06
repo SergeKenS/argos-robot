@@ -257,3 +257,12 @@ def test_ecriture_bloquee_redemarre_le_noeud(tete):
     tour(tete, 0.05)                                   # l'écriture échoue : liaison perdue
     with pytest.raises(SystemExit):
         tour(tete, 0.05)                               # le nœud s'arrête, launch le relance
+
+
+def test_veille_relache_les_servos_puis_les_reprend(tete):
+    tete.abonnements['/argos/etat'](message(data='VEILLE'))
+    assert tete.esp32.ecrit[-1] == 'R,1'
+    tete.abonnements['/argos/etat'](message(data='VEILLE'))      # déjà relâchés
+    assert tete.esp32.ecrit.count('R,1') == 1
+    tete.abonnements['/argos/etat'](message(data='APPEL alpha'))
+    assert tete.esp32.ecrit[-1] == 'R,0'

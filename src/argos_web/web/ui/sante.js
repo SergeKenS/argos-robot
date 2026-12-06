@@ -67,6 +67,7 @@ const TEMOINS = [
   } },
   { nom: "Roues", court: "ROUES", lire: (s) => {
     if (!robot.vivant) return inconnu();
+    if (s.veille) return EN_VEILLE;    // la carte moteurs ne transmet plus ses compteurs
     return s.roues ? { niveau: "ok", valeur: "ok", aide: "La carte moteurs répond (odométrie reçue)." }
       : { niveau: "panne", valeur: "muettes", aide: "Pas d'odométrie : carte moteurs éteinte ou débranchée. "
         + "Le robot ne peut pas rouler." };

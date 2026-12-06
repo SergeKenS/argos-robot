@@ -3,6 +3,7 @@
 Protocole, vérifié aux essais (essais/tourelle/README.md) : 115 200 bauds, texte.
   envoyé : « bas,haut\\n »         angles visés des deux servos, en degrés
   reçu   : « P,temps_ms,bas,haut » position annoncée pendant le mouvement
+  envoyé : « R,1\\n » ou « R,0\\n » relâche les servos (veille) ou les reprend
   envoyé : « Q,0\\n »              sonde : le croquis répond « Réglages : ... » sans
                                    rien changer (lettre inconnue de traiterLigne)
 Au repos, l'ESP32 se tait : la sonde permet de savoir s'il est toujours là.
@@ -77,6 +78,13 @@ class LiaisonTourelle:
     def viser(self, bas, haut):
         """Demande à la tête d'aller à ces angles (degrés, servo du bas et du haut)."""
         self._ecrire(f'{bas:.2f},{haut:.2f}\n'.encode())
+
+    def relacher(self, oui):
+        """Relâche les servos (plus d'impulsions : ils ne forcent plus) ou les reprend.
+
+        Une cible (viser) les reprend aussi. Sert à la veille du robot (batterie).
+        """
+        self._ecrire(b'R,1\n' if oui else b'R,0\n')
 
     def sonder(self):
         """Demande à l'ESP32 de répondre (voir SONDE), sans bouger la tête."""

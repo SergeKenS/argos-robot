@@ -16,6 +16,8 @@ modes, par exemple pour regarder pendant que Nav2 conduit (rôle Service).
 Angles : x vers la gauche +, y vers le haut + ; limités à ± « amplitude » autour
 du centre, et à la course d'un servo (0 à 180°) : le servo du haut, centré à 30°,
 ne descend que de 30°. Mesures : essais/tourelle/README.md (« Paramètres de la tourelle »).
+  reçoit /argos/etat         (String)  : en « VEILLE », servos relâchés (ils ne forcent
+          plus, batterie) ; repris à la sortie de la veille ou au premier ordre.
 Sobriété : boucle rapide seulement pendant un mouvement, une fois par seconde sinon.
 Pour l'instant, la tête obéit à qui la commande (page, rôle Manuel). Quand un rôle
 en aura besoin pour lui seul (Suivi), le répartiteur arbitrera.
@@ -88,9 +90,18 @@ class Tourelle(Node):
         self.pub_etat = self.create_publisher(String, '/argos/tete/etat', qos)
         self.create_subscription(Vector3, '/argos/tete/vitesse', self.recevoir_vitesse, 10)
         self.create_subscription(Vector3, '/argos/tete/viser', self.recevoir_viser, 10)
+        self.relache = False             # servos relâchés (veille du robot)
+        self.create_subscription(String, '/argos/etat', self.recevoir_etat, qos)
         self.envoyer()                   # tête au centre au démarrage
         self.minuterie = self.create_timer(self.periode, self.boucle)
         self.get_logger().info(f'Tête sur {port}, centre {self.centre}, course {self.bornes}')
+
+    def recevoir_etat(self, msg):
+        """Robot en veille : servos relâchés ; à la sortie, repris à leur position."""
+        veille = msg.data == 'VEILLE'
+        if veille != self.relache:
+            self.relache = veille
+            self.liaison.relacher(veille)
 
     def recevoir_vitesse(self, msg):
         v = self.vitesse_max

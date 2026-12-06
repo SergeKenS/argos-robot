@@ -298,7 +298,7 @@ def test_veille_puis_reveil(page, factice):
     factice.bus.publier('/argos/commande', rf.Msg(data='veille'))
     expect(page.locator('#etiquette-etat')).to_have_text('VEILLE', timeout=LONG)
     # Navigation et LiDAR arrêtés exprès : pas en panne.
-    for nom in ('Navigation', 'LiDAR'):
+    for nom in ('Navigation', 'LiDAR', 'Roues'):
         expect(temoin(page, nom)).to_have_attribute('data-niveau', 'ok', timeout=LONG)
     page.click('#sante')
     expect(page.locator('#sante-detail')).to_contain_text('économiser la batterie')
