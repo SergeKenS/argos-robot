@@ -350,7 +350,7 @@ class Repartiteur(BasicNavigator):
         Robot à l'arrêt seulement (le scan et la position datent alors du même instant),
         au plus toutes les PERIODE_LOCALISATION s ; sinon on garde la dernière valeur.
         """
-        if not self.place or self.etat_publie == 'CARTOGRAPHIE':
+        if not self.place or (self.etat_publie or '').startswith('CARTOGRAPHIE'):
             self.localisation = None
             return
         if self.endormi:
@@ -710,6 +710,19 @@ class Repartiteur(BasicNavigator):
     def sauvegarder_carte(self, nom):
         """Enregistre la carte en cours de création : <dossier>/<nom>.yaml et .pgm."""
         return cycle_de_vie.sauvegarder(self, os.path.join(self.cartes.dossier, nom))
+
+    def ecrire_memoire(self, nom):
+        """Enregistre la mémoire de SLAM de la carte « nom » (pour la compléter plus tard)."""
+        return cycle_de_vie.ecrire_memoire(self, self.cartes.chemin_memoire(nom))
+
+    def relire_memoire(self, nom, point):
+        """SLAM reprend la carte « nom », le robot étant au point {x, y, theta} donné."""
+        return cycle_de_vie.relire_memoire(self, self.cartes.chemin_memoire(nom),
+                                           point['x'], point['y'], point['theta'])
+
+    def position_amcl(self):
+        """Position du robot sur la carte chargée ({x, y, theta}), None s'il n'est pas placé."""
+        return pose_vers_point(self.pose_robot) if self.place and self.pose_robot else None
 
     def position_slam(self):
         return pose_vers_point(self.pose_slam)

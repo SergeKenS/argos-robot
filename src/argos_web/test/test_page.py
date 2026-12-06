@@ -620,3 +620,28 @@ def test_cartographie_complete(page, factice):
     page.click('#btn-enregistrer')
     attendre_toast(page, 'Enregistrer la carte essai page', 'ok', timeout=15000)
     expect(page.locator('#etiquette-etat')).not_to_have_text('CARTOGRAPHIE')
+
+
+def test_completer_la_carte_actuelle(page, factice):
+    nom = page.evaluate("async () => (await import('/noyau/robot.js')).robot.carteNom")
+    # Carte enregistrée avec sa mémoire de SLAM (sinon le robot refuse de la compléter).
+    for extension in ('.posegraph', '.data'):
+        with open(os.path.join(rf.DOSSIER_CARTES, nom + extension), 'w') as fichier:
+            fichier.write('factice')
+    # Robot placé (déjà fait si le test précédent vient d'enregistrer une carte).
+    if temoin(page, 'Placé').get_attribute('data-niveau') != 'ok':
+        placer(page)
+    montrer(page, 'cartographie')
+    page.click('#btn-completer')
+    confirmer(page, 'Compléter')
+    attendre_toast(page, 'Compléter la carte', 'ok', timeout=10000)
+    expect(page.locator('#etiquette-etat')).to_have_text('CARTOGRAPHIE')
+    # Pas de nom à choisir : la carte garde le sien.
+    expect(page.locator('#carto-titre-pendant')).to_have_text(f'Compléter {nom}')
+    expect(page.locator('#nom-carte')).to_be_hidden()
+    page.click('#btn-enregistrer-completee')
+    confirmer(page, 'Enregistrer')
+    attendre_toast(page, 'Enregistrer la carte complétée', 'ok', timeout=15000)
+    expect(page.locator('#etiquette-etat')).not_to_have_text('CARTOGRAPHIE')
+    assert os.path.isfile(os.path.join(rf.DOSSIER_CARTES, nom + '_avant.yaml'))
+    expect(page.locator('#carto-completer')).to_be_visible()

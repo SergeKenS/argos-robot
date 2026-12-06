@@ -493,6 +493,8 @@ def faux_cycle_de_vie():
     cycle.redemarrer_navigation = redemarrer_navigation
 
     def sauvegarder(noeud, chemin):
+        if os.path.basename(chemin) == 'maison':
+            return True          # carte complétée : « maison » écrasée par elle-même
         for extension in ('.yaml', '.pgm'):
             shutil.copy(os.path.join(DOSSIER_CARTES, 'maison' + extension), chemin + extension)
         texte = open(chemin + '.yaml', encoding='utf-8').read()
@@ -501,6 +503,14 @@ def faux_cycle_de_vie():
             texte.replace('maison.pgm', nom + '.pgm'))
         return True
     cycle.sauvegarder = sauvegarder
+
+    # Mémoire de SLAM : deux fichiers témoins (de quoi « compléter » la carte ensuite).
+    def ecrire_memoire(noeud, chemin):
+        for extension in ('.posegraph', '.data'):
+            open(chemin + extension, 'w', encoding='utf-8').write('factice')
+        return True
+    cycle.ecrire_memoire = ecrire_memoire
+    cycle.relire_memoire = lambda noeud, chemin, x, y, theta: True
     return cycle
 
 

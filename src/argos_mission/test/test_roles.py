@@ -39,6 +39,9 @@ class FauxRobot:
         self.slam_arrete = True
         self.carte_chargee = True
         self.sauvegarde_reussit = True
+        self.memoire_ecrite = True
+        self.memoire_relue = True
+        self.position = {'x': 1.0, 'y': 2.0, 'theta': 0.5}   # AMCL ; None = pas placé
 
     def signaler(self, niveau, texte):
         self.messages.append((niveau, texte))
@@ -71,6 +74,17 @@ class FauxRobot:
     def sauvegarder_carte(self, nom):
         self.appels.append(('sauvegarder_carte', nom))
         return self.sauvegarde_reussit
+
+    def ecrire_memoire(self, nom):
+        self.appels.append(('ecrire_memoire', nom))
+        return self.memoire_ecrite
+
+    def relire_memoire(self, nom, point):
+        self.appels.append(('relire_memoire', nom, point))
+        return self.memoire_relue
+
+    def position_amcl(self):
+        return self.position
 
     def position_slam(self):
         return {'x': 5.0, 'y': 6.0, 'theta': 1.0}
@@ -250,15 +264,30 @@ def test_sortir_annule_le_trajet(robot):
 
 # --- Cartographie -------------------------------------------------------------
 
-def test_cartographie_enregistrer(robot):
+def cartographie(robot, *mots):
+    """Rôle Cartographie démarré comme le fait le répartiteur : entrer, puis la commande."""
     carto = Cartographie(robot)
     assert carto.entrer()
+    carto.commande(list(mots) or ['cartographier'])
+    return carto
+
+
+def memoire(robot, nom='test'):
+    """Crée les fichiers d'une carte enregistrée avec sa mémoire de SLAM."""
+    for extension in ('.pgm', '.posegraph', '.data'):
+        with open(robot.cartes.chemin_memoire(nom) + extension, 'w') as fichier:
+            fichier.write(nom + extension)
+
+
+def test_cartographie_enregistrer(robot):
+    carto = cartographie(robot)
     assert carto.etat() == 'CARTOGRAPHIE'
     carto.commande(['enregistrer', 'etage_2'])
     assert carto.etat() is None
     noms = [appel[0] for appel in robot.appels]
-    # L'ordre compte : sauvegarder avant d'arrêter SLAM, charger la carte avant de placer.
-    assert noms == ['demarrer_slam', 'sauvegarder_carte', 'arreter_slam',
+    # L'ordre compte : sauvegarder (carte et mémoire de SLAM) avant d'arrêter SLAM,
+    # charger la carte avant de placer.
+    assert noms == ['demarrer_slam', 'sauvegarder_carte', 'ecrire_memoire', 'arreter_slam',
                     'afficher_carte', 'placer', 'publier_points']
     assert robot.cartes.actuelle == 'etage_2'
     assert robot.cartes.points == {'base': {'x': 0.5, 'y': 0.5, 'theta': 0.0}}
@@ -266,9 +295,17 @@ def test_cartographie_enregistrer(robot):
     assert os.path.isfile(robot.cartes.chemin_points('etage_2'))
 
 
+def test_cartographie_memoire_ratee_carte_gardee(robot):
+    robot.memoire_ecrite = False
+    carto = cartographie(robot)
+    carto.commande(['enregistrer', 'etage_2'])
+    assert carto.etat() is None
+    assert robot.cartes.actuelle == 'etage_2'
+    assert robot.niveaux() == ['avertissement', 'info']
+
+
 def test_cartographie_refuse_un_nom_pris_ou_invalide(robot):
-    carto = Cartographie(robot)
-    carto.entrer()
+    carto = cartographie(robot)
     carto.commande(['enregistrer', 'test'])
     carto.commande(['enregistrer', 'Mon-Étage'])
     carto.commande(['enregistrer'])
@@ -279,8 +316,7 @@ def test_cartographie_refuse_un_nom_pris_ou_invalide(robot):
 
 def test_cartographie_sauvegarde_ratee_on_peut_reessayer(robot):
     robot.sauvegarde_reussit = False
-    carto = Cartographie(robot)
-    carto.entrer()
+    carto = cartographie(robot)
     carto.commande(['enregistrer', 'etage_2'])
     assert carto.etat() == 'CARTOGRAPHIE'
     assert ('arreter_slam',) not in robot.appels
@@ -288,8 +324,7 @@ def test_cartographie_sauvegarde_ratee_on_peut_reessayer(robot):
 
 
 def test_cartographie_abandonner_revient_a_l_ancienne_carte(robot):
-    carto = Cartographie(robot)
-    carto.entrer()
+    carto = cartographie(robot)
     carto.commande(['abandonner'])
     assert carto.etat() is None
     assert robot.appels[-2:] == [('arreter_slam',), ('afficher_carte', 'test')]
@@ -302,8 +337,7 @@ def test_cartographie_localisation_non_redemarree(robot):
     # Le robot doit le dire et ne jamais rester bloqué.
     robot.slam_arrete = False
     robot.carte_chargee = False
-    carto = Cartographie(robot)
-    carto.entrer()
+    carto = cartographie(robot)
     carto.commande(['enregistrer', 'etage_2'])
     assert carto.etat() is None
     assert robot.niveaux() == ['erreur']
@@ -313,10 +347,72 @@ def test_cartographie_localisation_non_redemarree(robot):
 
 def test_cartographie_demarrage_impossible(robot):
     robot.slam_demarre = False
-    carto = Cartographie(robot)
-    assert not carto.entrer()
-    assert carto.etat() is None
+    carto = cartographie(robot)
+    assert carto.etat() is None          # le répartiteur repasse au repos
     assert robot.niveaux() == ['erreur']
+
+
+# --- Compléter la carte actuelle ------------------------------------------------
+
+def test_completer_puis_enregistrer_ecrase_et_garde_l_ancienne(robot):
+    memoire(robot)
+    carto = cartographie(robot, 'completer')
+    assert carto.etat() == 'CARTOGRAPHIE test'
+    # SLAM reprend la mémoire de la carte, depuis la position donnée par AMCL.
+    assert robot.appels[:2] == [('demarrer_slam',),
+                                ('relire_memoire', 'test', {'x': 1.0, 'y': 2.0, 'theta': 0.5})]
+    carto.commande(['cartographier'])    # déjà en cours : sans effet
+    carto.commande(['enregistrer', 'autre'])
+    assert robot.niveaux()[-1] == 'avertissement'
+    assert carto.etat() == 'CARTOGRAPHIE test'
+
+    carto.commande(['enregistrer'])
+    assert carto.etat() is None
+    noms = [appel[0] for appel in robot.appels]
+    assert noms == ['demarrer_slam', 'relire_memoire', 'sauvegarder_carte', 'ecrire_memoire',
+                    'arreter_slam', 'afficher_carte', 'placer', 'publier_points']
+    assert ('sauvegarder_carte', 'test') in robot.appels
+    # Ancienne version gardée, avec ses points ; ceux de la carte ne changent pas.
+    cartes = robot.cartes
+    assert cartes.actuelle == 'test' and 'test_avant' in cartes.lister()
+    assert list(cartes.points) == ['base', 'alpha', 'beta']
+    assert cartes.a_memoire('test_avant')
+    with open(cartes.chemin_carte('test_avant')) as fichier:
+        assert fichier.read() == 'image: test_avant.pgm\n'
+    assert os.path.isfile(cartes.chemin_points('test_avant'))
+    assert robot.messages[-1] == ('info', 'Carte test complétée et chargée. '
+                                          'Ancienne version : test_avant.')
+
+
+def test_completer_refuse_sans_placement_ou_sans_memoire(robot):
+    robot.position = None
+    memoire(robot)
+    assert cartographie(robot, 'completer').etat() is None
+    robot.position = {'x': 0.0, 'y': 0.0, 'theta': 0.0}
+    for extension in ('.posegraph', '.data'):
+        os.remove(robot.cartes.chemin_memoire('test') + extension)
+    assert cartographie(robot, 'completer').etat() is None
+    assert robot.niveaux() == ['avertissement'] * 2
+    assert ('demarrer_slam',) not in robot.appels       # SLAM jamais démarré
+
+
+def test_completer_memoire_non_relue_revient_a_la_carte(robot):
+    memoire(robot)
+    robot.memoire_relue = False
+    carto = cartographie(robot, 'completer')
+    assert carto.etat() is None
+    assert robot.appels[-2:] == [('arreter_slam',), ('afficher_carte', 'test')]
+    assert robot.niveaux()[0] == 'erreur'
+
+
+def test_completer_sauvegarde_ratee_ancienne_carte_intacte(robot):
+    memoire(robot)
+    robot.sauvegarde_reussit = False
+    carto = cartographie(robot, 'completer')
+    carto.commande(['enregistrer'])
+    assert carto.etat() == 'CARTOGRAPHIE test'           # on peut réessayer
+    assert 'test_avant' in robot.messages[-1][1]
+    assert ('arreter_slam',) not in robot.appels
 
 
 # --- Rôle Manuel : un test par bouton de la page ---------------------------------

@@ -105,7 +105,7 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
     décalage de temps entre le scan et la position (le LiDAR met 0,1 s par tour), ou
     entraxe des roues. Essai à faire : tourner vite puis lentement ; si l'écart
     grandit avec la vitesse, c'est le temps.
-11. **Porte fermée sur la carte, ouverte en vrai** (remède à essayer, 2026-12-06).
+11. **Porte fermée sur la carte, ouverte en vrai** (passage ✔, localisation : compléter la carte, 2026-12-06).
     Point « chambre » derrière une porte fermée pendant la cartographie : le robot
     partait à gauche de couloir2 (chemin par le gris, `allow_unknown`). Le LiDAR
     voyait la porte ouverte mais n'effaçait pas le mur de la carte (la carte
@@ -114,6 +114,9 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
     globale) et recalcul du chemin chaque seconde (arbre par défaut de Nav2).
     Limites : verre, objet bas ou marche peuvent effacer un vrai mur ; le robot peut
     de nouveau hésiter entre deux chemins presque égaux (raison de l'ancien arbre).
+    Essayé ✔ : le robot passe par la porte. Mais dans la chambre, absente de la
+    carte, AMCL l'a cru à la cuisine (rien à comparer). Remède : compléter la carte
+    (ETAPES.md, « Porte ouverte et carte complétée »).
 
 ## Reste à faire
 

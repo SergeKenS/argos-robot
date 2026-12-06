@@ -24,8 +24,9 @@ export function commandeEnClair(texte) {
     case "carte": return `Charger la carte ${nom}`;
     case "redemarrer_navigation": return "Redémarrer la navigation";
     case "cartographier": return "Commencer une nouvelle carte";
-    case "enregistrer": return `Enregistrer la carte ${nom}`;
-    case "abandonner": return "Abandonner la nouvelle carte";
+    case "completer": return "Compléter la carte";
+    case "enregistrer": return nom ? `Enregistrer la carte ${nom}` : "Enregistrer la carte complétée";
+    case "abandonner": return "Abandonner la cartographie";
     case "placer": return "Placer le robot";
     case "actualiser": return "Actualiser";
     default: return texte;
@@ -45,6 +46,7 @@ export function succesEnClair(texte) {
     case "reveiller": return "Le robot est réveillé.";
     case "manuel": return "Le robot obéit maintenant à la page.";
     case "cartographier": return "Promenez le robot pour dessiner la carte.";
+    case "completer": return "Promenez le robot dans les zones à ajouter.";
     default: return "Fait.";
   }
 }
@@ -58,7 +60,9 @@ export function etatEnClair(mode, cible) {
     case "APPEL": return `Le robot se rend à ${nom}.`;
     case "PATROUILLE": return `Patrouille : en route vers ${nom}.`;
     case "ECHEC": return `Le robot n'a pas pu atteindre ${nom}. Il attend une commande.`;
-    case "CARTOGRAPHIE": return "Cartographie : promenez le robot pour dessiner la carte.";
+    case "CARTOGRAPHIE": return cible
+      ? `Complément de la carte ${nom} : promenez le robot dans les zones à ajouter.`
+      : "Cartographie : promenez le robot pour dessiner la carte.";
     case "MANUEL": return "Commandes prises : le robot obéit à la page.";
     default: return `État : ${[mode, cible].filter(Boolean).join(" ")}`;
   }

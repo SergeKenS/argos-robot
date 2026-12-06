@@ -1,7 +1,7 @@
 """Cycle de vie des nœuds de Nav2 et de SLAM Toolbox.
 
 Sert à basculer entre navigation (carte enregistrée) et cartographie (nouvelle
-carte), et à redémarrer la navigation. Ce sont des outils : le répartiteur les
+carte, ou carte reprise grâce à la mémoire de SLAM), et à redémarrer la navigation. Ce sont des outils : le répartiteur les
 appelle, le rôle Cartographie (roles/cartographie.py) décide
 de l'enchaînement.
 
@@ -25,9 +25,11 @@ import subprocess
 import tempfile
 
 import rclpy
+from geometry_msgs.msg import Pose2D
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from nav2_msgs.srv import ManageLifecycleNodes
+from slam_toolbox.srv import DeserializePoseGraph, SerializePoseGraph
 from std_srvs.srv import Empty
 
 # Serveurs de navigation, dans l'ordre de démarrage (mêmes noms que argos.launch.py).
@@ -46,6 +48,12 @@ ARRET_LIDAR, DEPART_LIDAR = '/stop_motor', '/start_motor'
 DELAI_REPRISE = 30.0
 DELAI_LIDAR = 10.0          # premières mesures après la relance
 DELAI_SERVICE_LIDAR = 3.0   # simulation : pas de pilote, on n'attend pas plus
+
+# Mémoire de SLAM Toolbox (compléter une carte). Ses services n'existent que
+# lorsqu'il est actif (créés à l'activation).
+ECRIRE_MEMOIRE = 'slam_toolbox/serialize_map'
+RELIRE_MEMOIRE = 'slam_toolbox/deserialize_map'
+DELAI_MEMOIRE = 30.0        # écrire ou relire tous les scans : quelques secondes
 
 
 def client(noeud, type_service, nom):
@@ -70,6 +78,8 @@ def preparer(noeud):
     client(noeud, Empty, ARRET_LIDAR)
     client(noeud, Empty, DEPART_LIDAR)
     client(noeud, ChangeState, 'slam_toolbox/change_state')
+    client(noeud, SerializePoseGraph, ECRIRE_MEMOIRE)
+    client(noeud, DeserializePoseGraph, RELIRE_MEMOIRE)
     for nom in SERVEURS_NAVIGATION:
         client(noeud, GetState, f'{nom}/get_state')
         client(noeud, ChangeState, f'{nom}/change_state')
@@ -218,6 +228,35 @@ def arreter(noeud):
     """
     slam_arrete = slam(noeud, Transition.TRANSITION_DEACTIVATE, Transition.TRANSITION_CLEANUP)
     return localisation(noeud, ManageLifecycleNodes.Request.STARTUP) and slam_arrete
+
+
+def ecrire_memoire(noeud, chemin_sans_extension):
+    """Enregistre la mémoire de SLAM : crée <chemin>.posegraph et <chemin>.data.
+
+    C'est elle, et non l'image de la carte, qui permet de compléter la carte plus
+    tard. Chemin absolu : un chemin relatif partirait du dossier de SLAM Toolbox.
+    """
+    reponse = appeler_service(noeud, SerializePoseGraph, ECRIRE_MEMOIRE,
+                              SerializePoseGraph.Request(filename=chemin_sans_extension),
+                              DELAI_MEMOIRE)
+    return reponse is not None and reponse.result == SerializePoseGraph.Response.RESULT_SUCCESS
+
+
+def relire_memoire(noeud, chemin_sans_extension, x, y, theta):
+    """Recharge une mémoire de SLAM (SLAM déjà actif) pour continuer la carte.
+
+    START_AT_GIVEN_POSE : SLAM part de la position donnée (celle d'AMCL), la vérifie
+    sur les murs déjà connus autour, puis ajoute les nouveaux scans à la carte. Les
+    murs connus restent dans le même repère : les points nommés restent valables.
+    SLAM ne signale pas un fichier illisible (il l'écrit seulement dans son journal) :
+    l'appelant vérifie avant que le fichier existe.
+    """
+    requete = DeserializePoseGraph.Request(
+        filename=chemin_sans_extension,
+        match_type=DeserializePoseGraph.Request.START_AT_GIVEN_POSE,
+        initial_pose=Pose2D(x=float(x), y=float(y), theta=float(theta)))
+    return appeler_service(noeud, DeserializePoseGraph, RELIRE_MEMOIRE, requete,
+                           DELAI_MEMOIRE) is not None
 
 
 def sauvegarder(noeud, chemin_sans_extension):

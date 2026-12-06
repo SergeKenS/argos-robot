@@ -183,7 +183,7 @@
   </aside>
 </section>
 
-<!-- ===== Panneau CARTOGRAPHIE : dessiner une nouvelle carte ================= -->
+<!-- ===== Panneau CARTOGRAPHIE : dessiner une nouvelle carte, ou compléter l'actuelle ===== -->
 <section class="panneau" data-panneau="cartographie" hidden>
   <div class="principal">
     <div class="zone-carte visee">
@@ -202,8 +202,15 @@
       <button id="btn-cartographier" type="button" class="violet">Commencer</button>
     </section>
 
+    <section class="bloc violet commande" id="carto-completer">
+      <h2>Compléter la carte</h2>
+      <p class="aide" id="aide-completer">Ajoute de nouvelles zones à la carte actuelle (robot
+        placé dessus). Ses points restent ; l'ancienne version est gardée.</p>
+      <button id="btn-completer" type="button" class="violet">Compléter</button>
+    </section>
+
     <section class="bloc violet commande" id="carto-pendant" hidden>
-      <h2>Promener le robot</h2>
+      <h2 id="carto-titre-pendant">Promener le robot</h2>
       <p class="aide">Maintenir appuyé, ou touches W A S D (flèches aussi).
         Le robot tourne lentement exprès : la carte reste nette.</p>
       <div class="croix orange" id="carto-croix" style="margin: 0 auto">
@@ -212,11 +219,12 @@
         <button type="button" data-sens="bas" aria-label="Reculer (touche S)">S</button>
         <button type="button" data-sens="droite" aria-label="Tourner à droite (touche D)">D</button>
       </div>
-      <input id="nom-carte" type="text" placeholder="Nom de la carte (ex. etage_2)"
+      <input id="nom-carte" type="text" data-nouvelle-seulement placeholder="Nom de la carte (ex. etage_2)"
              autocomplete="off" spellcheck="false" aria-label="Nom de la nouvelle carte" aria-describedby="aide-nom-carte">
-      <p class="aide" id="aide-nom-carte">Quand tout est dessiné : un nom (minuscules, chiffres, « _ »), puis Enregistrer.</p>
+      <p class="aide" id="aide-nom-carte" data-nouvelle-seulement>Quand tout est dessiné : un nom (minuscules, chiffres, « _ »), puis Enregistrer.</p>
       <div class="grille-2">
         <button id="btn-enregistrer" type="button" class="principal" disabled>Enregistrer</button>
+        <button id="btn-enregistrer-completee" type="button" class="principal" hidden>Enregistrer</button>
         <button id="btn-abandonner" type="button" class="contour-danger">Abandonner</button>
       </div>
     </section>

@@ -360,6 +360,7 @@ sur sa position, glisser vers où il regarde). Délai : 5 min (`initial_transfor
 3. **Enregistrer** (commande `enregistrer <nom>`) : `maps/<nom>.yaml` + `.pgm`, un point
    `base` au point de départ, retour en navigation, robot replacé automatiquement.
    **Abandonner** (commande `abandonner`) : retour à la carte d'avant, replacer le robot.
+4. **Compléter la carte actuelle** (2026-12-06, écrit, à essayer) : voir plus bas.
 
 Note : les cartes créées depuis la page n'existent que sur la machine du robot tant
 qu'on ne les a pas envoyées sur GitHub (`git add maps && git commit && git push`).
@@ -498,6 +499,27 @@ confirmation. `systeme.py` : ordre donné par `sudo systemd-run` 2 s plus tard (
 réponse arrive à la page) ; refusé hors du service argos. « Redémarrer la navigation »
 (Réglages) reste : il ne relance que Nav2 et garde la position.
 Essayé sur le robot : Redémarrer ✔ ; Éteindre ✔ (essayé par l'utilisateur).
+
+## Porte ouverte et carte complétée (2026-12-06)
+
+Porte fermée à la cartographie, ouverte ensuite (problème 11 de
+`essais/navigation/README.md`) :
+- **Le LiDAR remplace la carte** (`combination_method: 0`, carte globale) et chemin
+  recalculé chaque seconde : essayé ✔, le robot passe par la porte de la chambre.
+- Mais dans une pièce absente de la carte, AMCL se perd (robot dans la chambre, vu
+  à la cuisine) : il compare le LiDAR aux murs de la carte, et il n'y en a pas.
+
+D'où **Compléter la carte** (écrit, testé sans robot, **à essayer**) : bouton de
+l'onglet Cartographie, commande `completer`. Robot placé ; SLAM Toolbox repart de
+sa mémoire de la carte (`maps/<nom>.posegraph` + `.data`, service `deserialize_map`,
+depuis la position d'AMCL) ; on promène le robot dans les nouvelles zones, puis
+`enregistrer` (sans nom) écrase la carte, l'ancienne étant gardée sous
+`<nom>_avant` (choisissable dans Service). Repère inchangé : les points restent.
+Coût : seulement pendant la séance (SLAM à la place d'AMCL).
+- Toute carte enregistrée depuis le 2026-12-06 garde sa mémoire (`serialize_map`).
+  « maison » n'en a pas : la refaire une fois, porte de la chambre ouverte.
+- À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
+  revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
 ## Repos et veille (2026-12-05) : en service, essayée sur le robot
 

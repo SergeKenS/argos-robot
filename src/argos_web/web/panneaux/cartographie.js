@@ -1,5 +1,8 @@
-// panneaux/cartographie.js : rôle Cartographie (dessiner une nouvelle carte).
-// Commandes envoyées au répartiteur : cartographier, enregistrer <nom>, abandonner.
+// panneaux/cartographie.js : rôle Cartographie (dessiner une nouvelle carte, ou
+// compléter la carte actuelle).
+// Commandes envoyées au répartiteur : cartographier, completer, enregistrer <nom>
+// (nouvelle carte), enregistrer (carte complétée, écrasée), abandonner.
+// État du robot : « CARTOGRAPHIE » (nouvelle) ou « CARTOGRAPHIE <carte> » (complétée).
 // Pendant la cartographie, on promène le robot : les vitesses partent sur
 // /cmd_vel_nav, là où Nav2 publie les siennes, pour passer par le lisseur de
 // vitesse puis par collision_monitor (arrêt devant un obstacle vu par le LiDAR).
@@ -40,6 +43,12 @@ function initialiser(r) {
     texte: "Le robot s'arrête ; promenez-le ensuite. La base sera placée là où il se trouve maintenant.",
     bouton: "Commencer",
   })) && "cartographier");
+  brancher($("btn-completer"), async () => (await confirmer({
+    titre: `Compléter la carte ${robot.carteNom} ?`,
+    texte: "Le robot doit être bien placé : sinon les nouvelles zones seront de travers. "
+      + "Promenez-le ensuite dans les zones à ajouter.",
+    bouton: "Compléter",
+  })) && "completer");
 
   $("nom-carte").addEventListener("input", (e) => {
     e.target.value = e.target.value.toLowerCase().replace(/[\s-]/g, "_");
@@ -49,8 +58,15 @@ function initialiser(r) {
   brancher($("btn-enregistrer"), () => nomCarte() && `enregistrer ${nomCarte()}`, (reponse) => {
     if (reponse.statut === "ok") { $("nom-carte").value = ""; majNom(); }
   });
+  brancher($("btn-enregistrer-completee"), async () => (await confirmer({
+    titre: `Enregistrer la carte ${robot.etat.cible} ?`,
+    texte: `Elle remplace l'ancienne, gardée sous « ${robot.etat.cible}_avant ». Les points restent.`,
+    bouton: "Enregistrer",
+  })) && "enregistrer");
   brancher($("btn-abandonner"), async () => (await confirmer({
-    titre: "Abandonner la nouvelle carte ?", texte: "Elle sera perdue.", bouton: "Abandonner", danger: true,
+    titre: completee() ? "Abandonner les ajouts ?" : "Abandonner la nouvelle carte ?",
+    texte: completee() ? "La carte reste comme avant." : "Elle sera perdue.",
+    bouton: "Abandonner", danger: true,
   })) && "abandonner");
 
   // Clavier (ui/clavier.js) : W A S D et flèches, seulement pendant la cartographie.
@@ -65,6 +81,8 @@ function initialiser(r) {
 }
 
 function enCartographie() { return robot.etat.mode === "CARTOGRAPHIE"; }
+// Nom de la carte complétée, ou null pour une nouvelle carte.
+function completee() { return enCartographie() ? robot.etat.cible : null; }
 // Promener le robot : seulement s'il répond (santé reçue récemment).
 function conduitePermise() { return enCartographie() && robot.vivant === true; }
 
@@ -86,7 +104,14 @@ function majNom() {
 function majEtat() {
   const actif = enCartographie();
   $("carto-avant").hidden = actif;
+  $("carto-completer").hidden = actif;
   $("carto-pendant").hidden = !actif;
+  // Carte complétée : pas de nom à choisir, elle garde le sien.
+  const nom = completee();
+  for (const e of document.querySelectorAll("#carto-pendant [data-nouvelle-seulement]")) e.hidden = Boolean(nom);
+  $("btn-enregistrer").hidden = Boolean(nom);
+  $("btn-enregistrer-completee").hidden = !nom;
+  $("carto-titre-pendant").textContent = nom ? `Compléter ${nom}` : "Promener le robot";
   croix.actif = actif;
   if (!actif) arreter();
 }

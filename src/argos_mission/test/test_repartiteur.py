@@ -164,7 +164,8 @@ def robot(tmp_path, monkeypatch):
     cycle.reussite = True
     cycle.preparer = lambda noeud: None
     for nom in ('demarrer', 'arreter', 'sauvegarder', 'redemarrer_navigation',
-                'endormir', 'reveiller', 'cartes_de_couts_actives'):
+                'endormir', 'reveiller', 'cartes_de_couts_actives',
+                'ecrire_memoire', 'relire_memoire'):
         def fonction(*_, nom=nom):
             cycle.appels.append(nom)
             return cycle.reussite
@@ -346,7 +347,7 @@ def test_cartographie_enregistrer(robot):
 
     robot.traiter_commande('enregistrer etage_2')
     assert etats(robot)[-1] == 'REPOS'
-    assert robot.cycle.appels == ['demarrer', 'sauvegarder', 'arreter']
+    assert robot.cycle.appels == ['demarrer', 'sauvegarder', 'ecrire_memoire', 'arreter']
     assert robot.appels[-3:] == [('changeMap', 'etage_2.yaml'), ('clearAllCostmaps',),
                                  ('setInitialPose', 0.0, 0.0)]
     assert points_publies(robot)['carte'] == 'etage_2'
@@ -371,6 +372,22 @@ def test_cartographie_abandonner(robot):
     assert etats(robot) == ['REPOS', 'CARTOGRAPHIE', 'REPOS']
     assert robot.cycle.appels == ['demarrer', 'arreter']
     assert robot.appels[-2:] == [('changeMap', 'test.yaml'), ('clearAllCostmaps',)]
+
+
+def test_completer_la_carte_actuelle(robot, tmp_path):
+    for extension in ('.pgm', '.posegraph', '.data'):
+        (tmp_path / ('test' + extension)).write_text('x')
+    robot.traiter_commande('completer')            # pas placé : refusé
+    assert robot.cycle.appels == []
+    robot.recevoir_pose(pose_amcl(1, 2))
+    robot.traiter_commande('completer')
+    assert etats(robot)[-1] == 'CARTOGRAPHIE test'
+    assert robot.cycle.appels == ['demarrer', 'relire_memoire']
+    robot.traiter_commande('enregistrer')
+    assert etats(robot)[-1] == 'REPOS'
+    assert robot.cycle.appels[2:] == ['sauvegarder', 'ecrire_memoire', 'arreter']
+    assert (tmp_path / 'test_avant.yaml').read_text() == 'image: test_avant.pgm\n'
+    assert points_publies(robot)['carte'] == 'test'
 
 
 def test_cartographie_impossible_a_demarrer(robot):
@@ -529,7 +546,8 @@ def test_file_pleine(robot):
 
 def pose_amcl(x, y):
     """Faux message amcl_pose."""
-    return Objet(pose=Objet(pose=Objet(position=Objet(x=x, y=y))))
+    return Objet(pose=Objet(pose=Objet(position=Objet(x=x, y=y),
+                                       orientation=Objet(z=0.0, w=1.0))))
 
 
 def test_placer_confirme_par_amcl(robot):

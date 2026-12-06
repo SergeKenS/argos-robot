@@ -126,7 +126,7 @@ Les fichiers marqués « OBSOLÈTE » seront supprimés au nettoyage.
 | `repartiteur.py` | Nœud ROS : reçoit les commandes, les aiguille, publie l'état. Fournit les outils du robot | oui |
 | `roles/__init__.py` | Le modèle commun `Role` et les règles | non |
 | `roles/service.py` | Appel, base, patrouille, échec | non |
-| `roles/cartographie.py` | Nouvelle carte : enregistrer ou abandonner | non |
+| `roles/cartographie.py` | Nouvelle carte, ou carte actuelle complétée : enregistrer ou abandonner | non |
 | `roles/manuel.py` | Conduite depuis la page, aligner le corps sur la tête | non |
 | `protocole.py` | Format des commandes et des réponses, file | non |
 | `localisation.py` | Part des points du LiDAR sur les murs (témoin Localisation) | non |
