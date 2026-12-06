@@ -521,6 +521,25 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
+## Manuel avec LiDAR (2026-12-06) : écrit, à essayer
+
+En simulation, la conduite à la main passait par `collision_monitor` (Nav2, mode
+« approach » : contour du robot projeté 1,2 s en avant, vitesse réduite pour ne
+jamais toucher) : impossible de cogner un mur. Sur le robot, le rôle Manuel parle
+directement aux roues (`cmd_vel`) : il le contourne.
+- Bouton en haut à droite de l'image (Manuel) : **SANS LIDAR** (conduite libre,
+  inchangée, choix par défaut) ou **AVEC LIDAR** (ordres sur `cmd_vel_smoothed`,
+  l'entrée de `collision_monitor`). Commandes `manuel libre` / `manuel lidar`, état
+  `MANUEL` / `MANUEL lidar`. STOP et sortie freinent toujours en direct.
+- Avec LiDAR, il faut Nav2 actif (robot placé) : sinon le robot ne bouge pas (le
+  bouton l'écrit). Repasser en SANS LIDAR si la protection gêne.
+- Contour du robot écrit dans `nav2_robot.yaml` (`FootprintApproach.points`) au
+  lieu du topic de la carte de coûts locale.
+- Témoin **Obstacle** (OBST) dans l'en-tête : orange quand `collision_monitor`
+  ralentit ou arrête le robot (trajets, cartographie, Manuel avec LiDAR).
+- À essayer : rouler vers un mur à plusieurs vitesses, en avant, en arrière, en
+  tournant ; objets bas et verre ne sont pas vus.
+
 ## Point choisi sur la carte avec sa direction (2026-12-06) : écrit, à essayer
 
 Avant : un point créé d'un clic avait `theta: 0`, le robot se tournait vers la droite

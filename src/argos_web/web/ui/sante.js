@@ -1,7 +1,7 @@
 // ui/sante.js : barre d'état du robot, dans l'en-tête. Un témoin par maillon :
 // Liaison (la page atteint le robot), Robot (le répartiteur répond), Navigation,
 // Localisation (le LiDAR colle à la carte),
-// Placé, Roues, LiDAR, Tête. Vert = bon, orange = à faire, rouge = en panne,
+// Placé, Roues, LiDAR, Obstacle (collision_monitor retient le robot), Tête. Vert = bon, orange = à faire, rouge = en panne,
 // gris = inconnu. Un appui ouvre le détail : ce qui ne va pas et quoi faire.
 // Le bandeau sous les onglets répète le problème le plus grave.
 // En petit à droite des témoins : processeur du Pi (part des 4 cœurs) et température.
@@ -78,6 +78,15 @@ const TEMOINS = [
     return s.lidar ? { niveau: "ok", valeur: "ok", aide: "Le LiDAR envoie ses mesures." }
       : { niveau: "panne", valeur: "muet", aide: "Pas de mesure du LiDAR : câble ou pilote. Sans lui, pas "
         + "de navigation ni de cartographie." };
+  } },
+  // Obstacle : collision_monitor (Nav2) ralentit ou arrête le robot devant ce que voit
+  // le LiDAR (trajets, cartographie, Manuel avec LiDAR ; pas en Manuel libre).
+  { nom: "Obstacle", court: "OBST", lire: (s) => {
+    if (!robot.vivant || s.obstacle == null) return inconnu();
+    if (s.obstacle) return { niveau: "attention", valeur: "proche", aide: "Un obstacle vu par le LiDAR "
+      + "est proche : le robot ralentit, ou s'arrête juste avant (sauf en Manuel libre)." };
+    return { niveau: "ok", valeur: "dégagé", aide: "Rien ne retient le robot. En Manuel libre, "
+      + "rien ne le retiendrait : seul le Manuel avec LiDAR ralentit devant les obstacles." };
   } },
   { nom: "Tête", court: "TÊTE", lire: (s) => {
     if (!robot.vivant) return inconnu();

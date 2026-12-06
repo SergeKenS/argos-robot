@@ -5,6 +5,8 @@
 // Écran tactile : deux joysticks.
 // Les ordres ne partent que si le robot est en mode MANUEL et ce panneau visible.
 // L'image de la caméra aussi : aucun flux sous le voile « Prendre les commandes ».
+// Bouton en haut à droite de l'image : conduite libre (à vue, comme avant) ou avec
+// LiDAR (collision_monitor de Nav2 ralentit puis arrête le robot devant un obstacle).
 
 import { Croix } from "../outils/croix.js";
 import { Joystick } from "../outils/joystick.js";
@@ -17,6 +19,7 @@ import { clavier } from "../ui/clavier.js";
 // ----- Liaison avec le robot --------------------------------------------------
 const COMMANDE_ENTRER = "manuel";              // commande au répartiteur
 const COMMANDE_ALIGNER = "aligner";            // le corps pivote vers le regard de la tête
+// Façon de conduire : « manuel lidar » ou « manuel libre » ; état « MANUEL lidar » ou « MANUEL ».
 const TOPIC_CORPS = "/argos/manuel/corps";     // geometry_msgs/Twist : avance m/s, rotation rad/s
 // La tête (vitesse, recentrage, angles) passe par outils/tete.js.
 // Toutes les commandes au répartiteur passent par noyau/commandes.js (toast de suivi).
@@ -56,6 +59,7 @@ function initialiser(r) {
   nommerTouches(piloteTete.croix.touches, $("croix-tete"));
 
   brancher($("btn-prendre"), () => COMMANDE_ENTRER);
+  brancher($("btn-mode-lidar"), () => `${COMMANDE_ENTRER} ${avecLidar() ? "libre" : "lidar"}`);
   $("btn-stop").addEventListener("click", stop);
   for (const id of ["btn-recentrer", "btn-recentrer-hud"]) {
     $(id).addEventListener("click", recentrer);
@@ -67,7 +71,8 @@ function initialiser(r) {
 
   robot.ecouter("connexion", majVoile);
   robot.ecouter("deconnexion", () => { stop(); majVoile(); });
-  robot.ecouter("etat", () => { if (!commandesPermises()) stop(); majVoile(); });
+  robot.ecouter("etat", () => { if (!commandesPermises()) stop(); majVoile(); majModeLidar(); });
+  robot.ecouter("sante", majModeLidar);
   // Robot muet (Wi-Fi qui décroche sans couper la liaison...) : on freine et on
   // n'accepte plus d'ordre de mouvement jusqu'à son retour.
   robot.ecouter("vivant", (vivant) => { if (!vivant && robot.visible === "manuel") stop(); });
@@ -95,6 +100,24 @@ function initialiser(r) {
   document.addEventListener("visibilitychange", () => { if (robot.visible === "manuel") majVoile(); });
 
   majVoile();
+  majModeLidar();
+}
+
+// ===== Conduite libre ou avec LiDAR ===============================================
+function avecLidar() { return robot.etat.mode === "MANUEL" && robot.etat.cible === "lidar"; }
+function majModeLidar() {
+  const bouton = $("btn-mode-lidar"), lidar = avecLidar();
+  // Avec LiDAR, les ordres passent par Nav2 : s'il n'est pas actif, rien ne passe.
+  const bloque = lidar && robot.sante && robot.sante.navigation !== "active";
+  bouton.classList.toggle("avec-lidar", lidar && !bloque);
+  bouton.replaceChildren(lidar ? "AVEC LIDAR" : "SANS LIDAR");
+  const suite = document.createElement("span");
+  suite.className = "long";
+  suite.textContent = !lidar ? " · CONDUITE À VUE"
+    : bloque ? " · NAVIGATION ARRÊTÉE, LE ROBOT NE BOUGE PAS" : " · FREINE DEVANT LES OBSTACLES";
+  bouton.append(suite);
+  bouton.title = lidar ? "Appuyer pour conduire sans LiDAR (libre, à vue)"
+    : "Appuyer pour conduire avec le LiDAR (ralentit puis s'arrête devant un obstacle)";
 }
 
 // ===== Permissions ===============================================================

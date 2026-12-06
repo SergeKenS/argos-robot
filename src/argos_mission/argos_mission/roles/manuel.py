@@ -4,7 +4,14 @@ La tête, elle, se commande dans tous les modes (nœud tourelle, topics /argos/t
 ce rôle ne s'en sert que pour « aligner ».
 
 Entrée : « manuel » (bouton « Prendre les commandes ») ; sortie : « repos » ou un
-autre rôle. État publié : « MANUEL ».
+autre rôle. État publié : « MANUEL » (libre) ou « MANUEL lidar ».
+
+Deux façons de conduire (choix gardé jusqu'au prochain changement, libre au départ) :
+  « manuel libre » : ordres envoyés tels quels aux roues (comportement d'origine) ;
+  « manuel lidar » : ordres passés par collision_monitor de Nav2, qui ralentit puis
+                     arrête le robot devant un obstacle vu par le LiDAR. Ne marche
+                     que si Nav2 est actif (robot placé) ; sinon le robot ne bouge pas.
+Le freinage (STOP, sortie du rôle) va toujours directement aux roues.
 
 Conduite, reçue de la page (/argos/manuel/corps) et relayée aussitôt, bornée à
 AVANCE_MAX et ROTATION_MAX. Comportement validé au banc d'essai (essais/appli/) :
@@ -44,8 +51,9 @@ class Manuel(Role):
     entrees = ('manuel',)
 
     def __init__(self, robot):
-        """Au départ : pas d'alignement en cours."""
+        """Au départ : pas d'alignement en cours, conduite libre."""
         super().__init__(robot)
+        self.lidar = False       # vrai : conduite par collision_monitor (« manuel lidar »)
         self.alignement = None   # (cap de départ, angle à tourner en rad, hauteur de la tête)
         self.tics = 0            # tics restants avant d'abandonner l'alignement
 
@@ -56,8 +64,13 @@ class Manuel(Role):
         return True
 
     def commande(self, mots):
-        if mots[0] != 'aligner':
-            return               # « manuel » : déjà entré
+        if mots[0] == 'manuel':
+            # « manuel » seul : déjà entré, la façon de conduire ne change pas.
+            if mots[1:] in (['libre'], ['lidar']):
+                self.lidar = mots[1] == 'lidar'
+            elif len(mots) > 1:
+                self.robot.signaler('avertissement', 'Manuel : « libre » ou « lidar ».')
+            return
         angles, cap = self.robot.angles_tete(), self.robot.cap_corps()
         if angles is None or cap is None:
             self.robot.signaler('avertissement',
@@ -69,7 +82,8 @@ class Manuel(Role):
 
     def conduite(self, avance, rotation):
         if self.alignement is None:
-            self.robot.conduire(borner(avance, AVANCE_MAX), borner(rotation, ROTATION_MAX))
+            self.robot.conduire(borner(avance, AVANCE_MAX), borner(rotation, ROTATION_MAX),
+                                lidar=self.lidar)
         elif avance == 0 and rotation == 0:
             self.arreter_alignement('Alignement annulé (STOP).')
 
@@ -101,11 +115,12 @@ class Manuel(Role):
             return
         # La tête compense ce que le corps a déjà tourné : le regard ne bouge pas.
         self.robot.viser_tete(math.degrees(reste), hauteur)
-        self.robot.conduire(0.0, borner(GAIN_ALIGNER * reste, ROTATION_ALIGNER))
+        self.robot.conduire(0.0, borner(GAIN_ALIGNER * reste, ROTATION_ALIGNER),
+                            lidar=self.lidar)
 
     def sortir(self):
         self.alignement = None
         self.robot.arreter_roues()
 
     def etat(self):
-        return 'MANUEL'
+        return 'MANUEL lidar' if self.lidar else 'MANUEL'

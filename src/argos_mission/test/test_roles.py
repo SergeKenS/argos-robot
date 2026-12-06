@@ -99,8 +99,9 @@ class FauxRobot:
     angles = (30.0, 5.0)     # angles de la tête (°, gauche +, haut +)
     cap = 0.0                # cap du corps (rad)
 
-    def conduire(self, avance, rotation):
-        self.appels.append(('conduire', round(avance, 3), round(rotation, 3)))
+    def conduire(self, avance, rotation, lidar=False):
+        appel = ('conduire', round(avance, 3), round(rotation, 3))
+        self.appels.append(appel + ('lidar',) if lidar else appel)
 
     def arreter_roues(self):
         self.appels.append(('arreter_roues',))
@@ -435,6 +436,29 @@ def test_manuel_conduite_bornee_et_stop(robot):
     manuel.conduite(0.0, 0.0)          # STOP : ordre 0 = freinage
     assert robot.appels == [('conduire', 0.3, -0.5), ('conduire', 0.7, -2.0),
                             ('conduire', 0.0, 0.0)]
+
+
+def test_manuel_avec_lidar_puis_libre(robot):
+    """« manuel lidar » : ordres par collision_monitor ; « manuel libre » : comme avant."""
+    manuel = Manuel(robot)
+    manuel.entrer()
+    manuel.commande(['manuel', 'lidar'])
+    assert manuel.etat() == 'MANUEL lidar'
+    robot.appels.clear()
+    manuel.conduite(0.3, 0.0)
+    manuel.sortir()                     # freinage : toujours direct aux roues
+    assert robot.appels == [('conduire', 0.3, 0.0, 'lidar'), ('arreter_roues',)]
+    # Le choix est gardé quand on reprend les commandes.
+    manuel.entrer()
+    manuel.commande(['manuel'])
+    assert manuel.etat() == 'MANUEL lidar'
+    manuel.commande(['manuel', 'libre'])
+    assert manuel.etat() == 'MANUEL'
+    manuel.commande(['manuel', 'danser'])
+    assert robot.niveaux() == ['avertissement']
+    robot.appels.clear()
+    manuel.conduite(0.3, 0.0)
+    assert robot.appels == [('conduire', 0.3, 0.0)]
 
 
 def test_manuel_aligner(robot):

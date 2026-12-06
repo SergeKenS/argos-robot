@@ -1,9 +1,9 @@
 """Cycle de vie des nœuds de Nav2 et de SLAM Toolbox.
 
 Sert à basculer entre navigation (carte enregistrée) et cartographie (nouvelle
-carte, ou carte reprise grâce à la mémoire de SLAM), et à redémarrer la navigation. Ce sont des outils : le répartiteur les
-appelle, le rôle Cartographie (roles/cartographie.py) décide
-de l'enchaînement.
+carte, ou carte reprise grâce à la mémoire de SLAM), et à redémarrer la
+navigation. Ce sont des outils : le répartiteur les appelle, le rôle Cartographie
+(roles/cartographie.py) décide de l'enchaînement.
 
 Les deux ne peuvent pas tourner en même temps : chacun publierait sa propre idée
 de la position du robot sur la carte (transformation map → odom).
