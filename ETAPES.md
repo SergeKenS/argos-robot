@@ -538,7 +538,7 @@ Validé au robot : plus fiable qu'un premier essai fait main (`freinage.py`, cô
 de ±30°, retiré). Limite : objets bas et verre ne sont pas vus. Sur le Pi :
 `ros2 lifecycle get /garde_manuel` doit donner `active`.
 
-## Point choisi sur la carte avec sa direction (2026-12-06) : écrit, à essayer
+## Point choisi sur la carte avec sa direction (2026-12-06) : ✔ (essayé au robot)
 
 Avant : un point créé d'un clic avait `theta: 0`, le robot se tournait vers la droite
 de la carte à chaque arrivée. Maintenant, même geste que le placement (et que
