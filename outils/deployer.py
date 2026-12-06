@@ -1,6 +1,8 @@
 """Installe la branche courante sur le robot et le relance, en une commande.
 
 Étapes (chacune s'arrête net si elle échoue, rien n'est forcé) :
+  0. vérifie le code (outils/verifier.py : tests et style, environ 2 min) ;
+     rouge : rien n'est envoyé au robot ;
   1. envoie la branche au Pi (git push par SSH, sans toucher à GitHub) ;
   2. sur le Pi : fusion « fast-forward » seulement. Les changements locaux du Pi
      (ex. points ajoutés depuis la page dans maps/) sont gardés ; si la fusion
@@ -59,6 +61,10 @@ def main():
     racine = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
     os.chdir(racine)
     branche = subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip()
+
+    # 0. Vérification : jamais de code rouge sur le robot.
+    if lancer([sys.executable, os.path.join('outils', 'verifier.py')]).returncode:
+        arreter('Vérification rouge (voir le bilan ci-dessus) : rien n\'a été envoyé.')
 
     # 1. Envoi de la branche.
     env = dict(os.environ, GIT_SSH_COMMAND=f'ssh -i "{CLE}" -o ConnectTimeout=10')

@@ -16,7 +16,8 @@ setup(
     zip_safe=True,
     maintainer='serge',
     maintainer_email='serge@todo.todo',
-    description='Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01), tête (ESP32) et sa caméra',
+    description=('Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01), '
+                 'tête (ESP32) et sa caméra'),
     license='MIT',
     extras_require={'test': ['pytest']},
     entry_points={

@@ -399,6 +399,9 @@ Vérifier sans robot (Windows ou Ubuntu, depuis la racine du dépôt) :
 python -m pip install pytest flake8 playwright websockets pyyaml pillow
 python outils/verifier.py
 ```
+Depuis le 2026-12-06 : style vérifié sur tous les paquets (lancements, tests, page,
+outils), comme `colcon test` ; `outils/deployer.py` lance cette vérification
+d'abord (environ 2 min) et n'envoie rien au robot si elle est rouge.
 Montrer la page sans robot : `python src/argos_web/test/robot_factice.py`, puis
 http://localhost:8080.
 

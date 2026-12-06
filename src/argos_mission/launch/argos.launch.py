@@ -4,7 +4,8 @@
   ros2 launch argos_mission argos.launch.py carte:=arene rviz:=false gazebo_gui:=false
 
 Contenu (repris des fichiers de lancement de nav2_bringup, branche jazzy, réduits) :
-  1. Simulation : Gazebo (monde entrepôt) + TurtleBot3 (à remplacer par les pilotes sur le vrai robot)
+  1. Simulation : Gazebo (monde entrepôt) + TurtleBot3 (sur le vrai robot : les
+     pilotes, voir robot.launch.py)
   2. Localisation : map_server + AMCL (localization_launch.py de Nav2, inclus tel quel)
      + SLAM Toolbox à l'arrêt, démarré seulement pour créer une carte
   3. Navigation : seulement les serveurs utiles, tous dans un seul processus.

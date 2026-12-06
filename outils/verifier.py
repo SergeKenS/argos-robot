@@ -26,10 +26,12 @@ ETAPES = [
      [sys.executable, '-m', 'pytest', '-q', 'src/argos_mission/test', *SANS_AMENT]),
     ('Code du robot (argos_base)', [sys.executable, '-m', 'pytest', '-q', 'src/argos_base/test']),
     ('Style Python (flake8)',
-     [sys.executable, '-m', 'flake8', '--max-line-length', '99',
-      'src/argos_mission/argos_mission', 'src/argos_base/argos_base']),
+     # Paquets entiers (lancements, tests, page compris) : comme colcon test sur le Pi.
+     [sys.executable, '-m', 'flake8', '--max-line-length', '99', '--exclude', '__pycache__',
+      'src/argos_mission', 'src/argos_base', 'src/argos_web', 'outils']),
     # Processus à part : le robot factice remplace rclpy pour tout le processus.
-    ('Page web + robot factice', [sys.executable, '-m', 'pytest', '-q', 'src/argos_web/test/test_page.py']),
+    ('Page web + robot factice',
+     [sys.executable, '-m', 'pytest', '-q', 'src/argos_web/test/test_page.py']),
 ]
 
 

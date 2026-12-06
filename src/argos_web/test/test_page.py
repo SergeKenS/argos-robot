@@ -95,8 +95,8 @@ def page(factice, navigateur):
 
 def attendre_robot(page):
     """Page reliée et robot qui répond (santé reçue récemment)."""
-    expect(page.locator('body')).not_to_have_class(re.compile('deconnecte|robot-attente|robot-muet'),
-                                                   timeout=8000)
+    expect(page.locator('body')).not_to_have_class(
+        re.compile('deconnecte|robot-attente|robot-muet'), timeout=8000)
 
 
 def toast(page, titre):
@@ -530,7 +530,8 @@ def test_conduite_refusee_quand_le_robot_est_muet(page, factice):
     expect(page.locator('body')).to_have_class(re.compile('robot-muet'), timeout=6000)
     avant = len(corps)
     tenir(page, 'w', 0.5)
-    assert all(m['linear']['x'] <= 0 for m in corps[avant:]), "ordre d'avancer envoyé à un robot muet"
+    assert all(m['linear']['x'] <= 0 for m in corps[avant:]), (
+        "ordre d'avancer envoyé à un robot muet")
     factice.repartiteur_suspendu.clear()
     attendre_robot(page)
     tenir(page, 'w', 0.3)                         # le robot répond de nouveau : on peut rouler

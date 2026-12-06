@@ -167,7 +167,8 @@ def verifier_page_http(r, hote):
         return r.noter('Page web (port 8080)', False, str(erreur),
                        'Serveur de la page arrêté, ou ancienne page installée : '
                        'recompiler argos_web (colcon build) et relancer le robot.')
-    return r.noter('Page web (port 8080)', ok, 'nouvelle page servie' if ok else 'réponse inattendue',
+    return r.noter('Page web (port 8080)', ok,
+                   'nouvelle page servie' if ok else 'réponse inattendue',
                    'Recompiler argos_web et relancer le robot.')
 
 
@@ -206,7 +207,8 @@ def verifier_sante(r, ros):
     sante = attendre(ros.abonner('/argos/sante', CHAINE), 3.0)
     if not r.noter('Santé du robot (/argos/sante)', sante is not None,
                    'reçue' if sante else 'rien en 3 s',
-                   'Ancien répartiteur installé (recompiler argos_mission), ou répartiteur bloqué.'):
+                   'Ancien répartiteur installé (recompiler argos_mission), '
+                   'ou répartiteur bloqué.'):
         return None
     s = json.loads(sante['data'])
     r.noter('Navigation (Nav2)', s['navigation'] in ('active', 'inactive'), str(s['navigation']),
@@ -221,7 +223,8 @@ def verifier_sante(r, ros):
     if s['place']:
         r.noter('Robot placé sur la carte', True, 'oui')
     else:
-        r.sauter('Robot placé sur la carte', 'non : à placer depuis la page (Service, « Placer le robot »)')
+        r.sauter('Robot placé sur la carte',
+                 'non : à placer depuis la page (Service, « Placer le robot »)')
     return s
 
 
@@ -236,8 +239,8 @@ def verifier_flux(r, ros):
             f'{len(scan.get("ranges", []))} mesures' if scan is not None else 'rien en 3 s',
             'Voir le témoin LiDAR.')
     odom = attendre(ros.abonner('/odom', 'nav_msgs/msg/Odometry', 200), 3.0)
-    r.noter('Odométrie (/odom via rosbridge)', odom is not None, 'reçue' if odom else 'rien en 3 s',
-            'Voir le témoin Roues.')
+    r.noter('Odométrie (/odom via rosbridge)', odom is not None,
+            'reçue' if odom else 'rien en 3 s', 'Voir le témoin Roues.')
     etat_tete = attendre(ros.abonner('/argos/tete/etat', CHAINE), 6.0)
     r.noter('Tête (/argos/tete/etat)', etat_tete is not None and etat_tete['data'] == 'ok',
             etat_tete['data'] if etat_tete else 'rien en 6 s',
@@ -250,7 +253,8 @@ def verifier_camera(r, hote):
             type_ = rep.headers.get('Content-Type', '')
             debut = rep.read(4096)
         ok = 'multipart' in type_ and b'\xff\xd8' in debut
-        r.noter('Caméra (flux MJPEG, port 8081)', ok, f'{type_}, image JPEG {"reçue" if ok else "absente"}',
+        r.noter('Caméra (flux MJPEG, port 8081)', ok,
+                f'{type_}, image JPEG {"reçue" if ok else "absente"}',
                 'Caméra débranchée ou nœud camera arrêté.')
     except OSError as erreur:
         r.noter('Caméra (flux MJPEG, port 8081)', False, str(erreur),
@@ -270,7 +274,8 @@ def verifier_tete(r, ros):
         ros.publier('/argos/tete/viser', VECTEUR, {'x': cible[0], 'y': cible[1], 'z': 0.0})
         atteint = angles_vers(ros, angles, cible)
         r.noter(f'Tête : viser {cible[0]:+.0f}°, {cible[1]:+.0f}°', atteint is not None,
-                f'atteint ({atteint["x"]:.1f}°, {atteint["y"]:.1f}°)' if atteint else 'non atteint en 3 s',
+                (f'atteint ({atteint["x"]:.1f}°, {atteint["y"]:.1f}°)' if atteint
+                 else 'non atteint en 3 s'),
                 'Lignes P absentes : croquis suivi_fluide.ino, câble, ou nœud tourelle.')
     # 2. Vitesse tenue (croix et joystick de Manuel et Service) : 30 °/s pendant 0,6 s.
     while not angles.empty():
@@ -308,18 +313,21 @@ def verifier_roues(r, ros):
     depart = attendre(odom, 2.0)
     for _ in range(10):        # 0,1 m/s pendant 1 s
         ros.publier('/argos/manuel/corps', 'geometry_msgs/msg/Twist',
-                    {'linear': {'x': 0.1, 'y': 0.0, 'z': 0.0}, 'angular': {'x': 0.0, 'y': 0.0, 'z': 0.0}})
+                    {'linear': {'x': 0.1, 'y': 0.0, 'z': 0.0},
+                     'angular': {'x': 0.0, 'y': 0.0, 'z': 0.0}})
         time.sleep(0.1)
     for _ in range(10):        # freinage
         ros.publier('/argos/manuel/corps', 'geometry_msgs/msg/Twist',
-                    {'linear': {'x': 0.0, 'y': 0.0, 'z': 0.0}, 'angular': {'x': 0.0, 'y': 0.0, 'z': 0.0}})
+                    {'linear': {'x': 0.0, 'y': 0.0, 'z': 0.0},
+                     'angular': {'x': 0.0, 'y': 0.0, 'z': 0.0}})
         time.sleep(0.1)
     while not odom.empty():
         odom.get()
     arrivee = attendre(odom, 2.0)
     commande('repos')
     if depart is None or arrivee is None:
-        r.noter('Roues : avancer', False, 'pas d\'odométrie', 'Carte moteurs : voir le témoin Roues.')
+        r.noter('Roues : avancer', False, 'pas d\'odométrie',
+                'Carte moteurs : voir le témoin Roues.')
         return
     p0, p1 = depart['pose']['pose']['position'], arrivee['pose']['pose']['position']
     distance = math.hypot(p1['x'] - p0['x'], p1['y'] - p0['y'])
@@ -351,7 +359,8 @@ def verifier_page_navigateur(r, hote):
         page.goto(f'http://{hote}:8080/#service')
         try:
             page.wait_for_function("!document.body.classList.contains('deconnecte') && "
-                                   "!document.body.classList.contains('robot-attente')", timeout=10000)
+                                   "!document.body.classList.contains('robot-attente')",
+                                   timeout=10000)
             relie = True
         except Exception:  # délai dépassé : la page n'a pas eu signe de vie du robot
             relie = False
