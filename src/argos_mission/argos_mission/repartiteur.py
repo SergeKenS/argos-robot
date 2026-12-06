@@ -169,6 +169,9 @@ class Repartiteur(BasicNavigator):
         self.identifiant_courant = None
         self.reponse_reportee = False  # la commande en cours répondra plus tard (placer)
         self.attente_placement = None  # (identifiant, x, y, heure) : « placer » attend AMCL
+        # Après un placement : obstacles de Nav2 à effacer (1 = attendre la position
+        # d'AMCL, 2 = à faire dans la boucle principale).
+        self.obstacles_a_effacer = 0
         # Une position AMCL reçue depuis le dernier chargement de carte (ou placement).
         self.place = False
         self.etat_tete = None          # « ok » ou « muette » (nœud tourelle)
@@ -293,6 +296,8 @@ class Repartiteur(BasicNavigator):
         self.odom_amcl = self.odom
         self.message_pose = msg
         self.place = True
+        if self.obstacles_a_effacer == 1:
+            self.obstacles_a_effacer = 2       # AMCL a pris la nouvelle position
         if self.attente_placement is not None:
             identifiant, x, y, _ = self.attente_placement
             position = msg.pose.pose.position
@@ -399,6 +404,11 @@ class Repartiteur(BasicNavigator):
             self.heure_tic = maintenant
             self.active.tic()
             self.faire_le_point()
+        if self.obstacles_a_effacer == 2:
+            self.obstacles_a_effacer = 0
+            # Nav2 pas encore actif (premier placement) : rien à effacer.
+            if cycle_de_vie.cartes_de_couts_actives(self) and self.effacer_obstacles(0.0):
+                self.signaler('info', 'Obstacles mémorisés effacés (robot replacé).')
         self.surveiller_inactivite(maintenant)
 
     def surveiller_inactivite(self, maintenant):
@@ -642,14 +652,22 @@ class Repartiteur(BasicNavigator):
         # Bloque jusqu'à la réponse (quelques dixièmes de seconde).
         self.changeMap(self.cartes.chemin_carte(nom))
         # Les obstacles vus sur l'ancienne carte n'ont plus de sens sur la nouvelle.
-        # clearAllCostmaps attend ses services sans limite : on vérifie d'abord
-        # qu'ils sont là (noms des clients : robot_navigator.py de Nav2 Jazzy).
+        if not self.effacer_obstacles(DELAI_COSTMAPS):
+            self.signaler('avertissement', 'Cartes de coûts non effacées : Nav2 ne répond pas.')
+        return True
+
+    def effacer_obstacles(self, delai):
+        """Efface les obstacles mémorisés par Nav2 (cartes de coûts locale et globale).
+
+        clearAllCostmaps attend ses services sans limite : on vérifie d'abord qu'ils
+        sont là, au plus delai s (noms des clients : robot_navigator.py de Nav2 Jazzy).
+        Renvoie False s'ils ne répondent pas.
+        """
         clients = [getattr(self, nom, None)
                    for nom in ('clear_costmap_local_srv', 'clear_costmap_global_srv')]
-        if all(c is None or self.attendre(c.service_is_ready, DELAI_COSTMAPS) for c in clients):
-            self.clearAllCostmaps()
-        else:
-            self.signaler('avertissement', 'Cartes de coûts non effacées : Nav2 ne répond pas.')
+        if not all(c is None or self.attendre(c.service_is_ready, delai) for c in clients):
+            return False
+        self.clearAllCostmaps()
         return True
 
     def placer(self, point):
@@ -778,6 +796,9 @@ class Repartiteur(BasicNavigator):
         message.pose.covariance = covariance
         self.pub_placement.publish(message)
         self.place = False
+        # Obstacles peints pendant que le robot se croyait ailleurs : décalés, on les
+        # efface dès qu'AMCL a pris la nouvelle position (essais/navigation/README.md).
+        self.obstacles_a_effacer = 1
         self.signaler('info', f'Placement demandé : x {x:.2f}, y {y:.2f}.')
         if self.identifiant_courant is not None:
             if self.attente_placement is not None:      # placement précédent pas encore confirmé

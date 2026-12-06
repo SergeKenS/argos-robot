@@ -155,6 +155,19 @@ def navigation(noeud, commande, delai=10.0):
     return reponse is not None and reponse.success
 
 
+def cartes_de_couts_actives(noeud):
+    """Vrai si les serveurs qui portent les cartes de coûts sont actifs.
+
+    À vérifier avant clearAllCostmaps (BasicNavigator) : il attend la réponse sans
+    limite, et un serveur en cours d'activation ne répond pas (jusqu'à 5 min).
+    """
+    for nom in ('controller_server', 'planner_server'):
+        reponse = appeler_service(noeud, GetState, f'{nom}/get_state', GetState.Request(), 2.0)
+        if reponse is None or reponse.current_state.id != State.PRIMARY_STATE_ACTIVE:
+            return False
+    return True
+
+
 def endormir(noeud):
     """Veille : serveurs de navigation en pause, puis LiDAR arrêté.
 

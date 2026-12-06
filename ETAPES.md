@@ -475,6 +475,12 @@ part des points du LiDAR qui tombent sur les murs de la carte (`localisation.py`
 Mesuré : 91 % bien placé, 33 % placé faux. Orange sous 70 % : replacer le robot.
 Après un patinage, `pont_moteurs` ramène l'odométrie là où le robot est resté.
 
+## Placement : obstacles mémorisés effacés (2026-12-05) : écrit, à essayer
+
+Après chaque « placer », une fois qu'AMCL a pris la position, les obstacles mémorisés
+par Nav2 sont effacés : peints quand le robot se croyait ailleurs, ils étaient
+décalés et pouvaient fermer des passages. Seulement si Nav2 est actif.
+
 ## Repos et veille (2026-12-05) : en service, essayée sur le robot
 
 « Veille » s'appelle maintenant **REPOS** (bouton et état) : robot arrêté, prêt.

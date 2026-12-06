@@ -164,7 +164,7 @@ def robot(tmp_path, monkeypatch):
     cycle.reussite = True
     cycle.preparer = lambda noeud: None
     for nom in ('demarrer', 'arreter', 'sauvegarder', 'redemarrer_navigation',
-                'endormir', 'reveiller'):
+                'endormir', 'reveiller', 'cartes_de_couts_actives'):
         def fonction(*_, nom=nom):
             cycle.appels.append(nom)
             return cycle.reussite
@@ -732,3 +732,24 @@ def test_veille_impossible_reessayee_plus_tard(robot, horloge):
     horloge['t'] += 121
     robot.tour()
     assert robot.cycle.appels == ['endormir', 'endormir']
+
+
+# --- Placement : obstacles mémorisés effacés ------------------------------------------
+
+def test_placement_efface_les_obstacles_une_fois_amcl_d_accord(robot):
+    robot.traiter_commande('placer 1 2 0')
+    robot.tour()
+    assert ('clearAllCostmaps',) not in robot.appels      # AMCL n'a pas encore répondu
+    robot.recevoir_pose(pose_amcl(1, 2))
+    robot.tour()
+    assert robot.appels.count(('clearAllCostmaps',)) == 1
+    robot.tour()
+    assert robot.appels.count(('clearAllCostmaps',)) == 1   # une seule fois
+
+
+def test_placement_nav2_pas_active_rien_a_effacer(robot):
+    robot.cycle.reussite = False                   # serveurs pas encore actifs
+    robot.traiter_commande('placer 1 2 0')
+    robot.recevoir_pose(pose_amcl(1, 2))
+    robot.tour()
+    assert ('clearAllCostmaps',) not in robot.appels
