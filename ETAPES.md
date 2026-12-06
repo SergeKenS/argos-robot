@@ -16,8 +16,8 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
 
 1. **Valider la réorganisation en simulation** ✔ (2026-11-13) : 25 vérifications sur
    25, scénario automatique `essais/architecture/non_regression.py`. Reste à faire à
-   la main : Ctrl+C pendant un trajet. Branche `revue-architecture`, à fusionner
-   dans `main` quand l'utilisateur l'a vue.
+   la main : Ctrl+C pendant un trajet. Branche `revue-architecture`, fusionnée
+   dans `main` (supprimée le 2026-12-06).
 2. ✔ **Lancement sans simulation** (2026-12-01) : `robot.launch.py` (pilotes, Nav2
    sans nav2_bringup, répartiteur, page) et `config/nav2_robot.yaml` (réglages du
    vrai robot par-dessus ceux de la simulation : repères, portée du LiDAR,
