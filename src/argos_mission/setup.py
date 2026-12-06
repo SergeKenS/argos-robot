@@ -16,7 +16,8 @@ setup(
             ['config/points.yaml', 'config/nav2_params.yaml', 'config/nav2_robot.yaml',
              'config/slam_robot.yaml', 'config/garde_manuel.yaml']),
         ('share/' + package_name + '/launch',
-            ['launch/argos.launch.py', 'launch/robot.launch.py']),
+            ['launch/argos.launch.py', 'launch/robot.launch.py',
+             'launch/autonomie.launch.py']),
         # Monde Gazebo de la simulation (lu par argos.launch.py)
         ('share/' + package_name + '/worlds', ['worlds/warehouse.sdf']),
     ],
