@@ -420,11 +420,14 @@ def test_redemarrer_la_navigation(robot):
 def test_points_ajouter_et_refus(robot):
     robot.traiter_commande('ajouter chambre_101 2.5 -1')
     assert points_publies(robot)['points']['chambre_101'] == {'x': 2.5, 'y': -1.0, 'theta': 0.0}
+    # Direction choisie sur la carte (glissé) : le robot regardera par là en arrivant.
+    robot.traiter_commande('ajouter lit 1 2 1.5708')
+    assert points_publies(robot)['points']['lit'] == {'x': 1.0, 'y': 2.0, 'theta': 1.57}
     for commande in ('ajouter ici', 'ajouter chambre x y', 'ajouter', 'ajouter a 1',
                      'supprimer', 'supprimer inconnu', 'definir_patrouille alpha nulle_part',
                      'danser'):
         robot.traiter_commande(commande)
-    assert journal(robot) == ['info'] + ['avertissement'] * 8
+    assert journal(robot) == ['info'] * 2 + ['avertissement'] * 8
     assert points_publies(robot)['patrouille'] == ['alpha', 'beta']
     robot.traiter_commande('definir_patrouille')
     assert points_publies(robot)['patrouille'] == []

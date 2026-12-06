@@ -210,7 +210,7 @@ class Repartiteur(BasicNavigator):
 
         # Commandes communes : premier mot → (fonction, nombres de mots acceptés après lui).
         self.outils = {
-            'ajouter': (self.ajouter_point, (1, 3)),
+            'ajouter': (self.ajouter_point, (1, 3, 4)),
             'supprimer': (self.supprimer_point, (1,)),
             'definir_patrouille': (self.definir_patrouille, None),
             'carte': (self.changer_carte, (1,)),
@@ -761,16 +761,17 @@ class Repartiteur(BasicNavigator):
             self.active.points_modifies()
 
     def ajouter_point(self, arguments):
-        """Ajoute (ou remplace) un point : position du robot, ou x y donnés."""
+        """Ajoute (ou remplace) un point : position du robot, ou x y [theta] donnés."""
         nom, coordonnees = arguments[0], arguments[1:]
         if coordonnees:
-            # Point choisi sur la carte : orientation 0 par défaut.
+            # Point choisi sur la carte (geste appuyer, glisser, relâcher) : theta =
+            # direction du regard à l'arrivée, 0 (droite de la carte) si absente.
             try:
-                x, y = (float(valeur) for valeur in coordonnees)
+                x, y, theta = (float(valeur) for valeur in (coordonnees + ['0'])[:3])
             except ValueError:
                 self.signaler('avertissement', f'Coordonnées invalides : {coordonnees}')
                 return
-            point = {'x': round(x, 2), 'y': round(y, 2), 'theta': 0.0}
+            point = {'x': round(x, 2), 'y': round(y, 2), 'theta': round(theta, 2)}
         else:
             # Position actuelle du robot, telle qu'estimée par AMCL.
             if self.pose_robot is None:

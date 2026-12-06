@@ -360,6 +360,28 @@ def test_points_ajout_patrouille_suppression(page):
     expect(ligne).to_have_count(0)
 
 
+def test_point_choisi_sur_la_carte_avec_sa_direction(page):
+    """Appuyer à l'endroit, glisser vers le haut de la carte, relâcher : regard 90°."""
+    base = page.evaluate("async () => (await import('/noyau/robot.js')).robot.points.base")
+    x0, y0 = ecran(page, 'service-canvas', base['x'] + 0.5, base['y'])
+    x1, y1 = ecran(page, 'service-canvas', base['x'] + 0.5, base['y'] + 1.0)
+    page.mouse.move(x0, y0)
+    page.mouse.down()
+    page.mouse.move(x1, y1, steps=5)
+    page.mouse.up()
+    expect(page.locator('#service-info-selection')).to_contain_text('regard 90°')
+    ouvrir_details(page, 'points')
+    page.fill('#nom-point', 'lit')
+    page.click('#btn-ajout-clic')
+    attendre_toast(page, 'Enregistrer le point lit', 'ok')
+    theta = page.evaluate("async () => (await import('/noyau/robot.js')).robot.points.lit.theta")
+    assert abs(theta - 1.57) < 0.02
+    ligne = page.locator('#liste-points li', has=page.locator('.nom', has_text='lit'))
+    ligne.locator('button').click()
+    confirmer(page, 'Supprimer')
+    attendre_toast(page, 'Supprimer le point lit', 'ok')
+
+
 def test_marge_de_securite(page):
     ouvrir_details(page, 'réglages')
     page.evaluate("""() => {

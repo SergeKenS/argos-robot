@@ -302,7 +302,7 @@ Paquet `argos_web` (dans `src/`) :
 - `launch/argos_web.launch.py` : démarre rosbridge (port 9090) + serveur HTTP (port 8080)
 
 Le répartiteur publie aussi `/argos/points` et accepte : `base`, `ajouter <nom>`,
-`ajouter <nom> <x> <y>`, `supprimer <nom>`, `definir_patrouille <nom>...`.
+`ajouter <nom> <x> <y> [<theta>]`, `supprimer <nom>`, `definir_patrouille <nom>...`.
 Point **`base`** = point de retour (bouton « Retour à la base »).
 
 Première fois seulement (sinon rosdep n'installe rien, en silence) :
@@ -520,6 +520,15 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
   « maison » n'en a pas : la refaire une fois, porte de la chambre ouverte.
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
+
+## Point choisi sur la carte avec sa direction (2026-12-06) : écrit, à essayer
+
+Avant : un point créé d'un clic avait `theta: 0`, le robot se tournait vers la droite
+de la carte à chaque arrivée. Maintenant, même geste que le placement (et que
+« 2D Goal Pose » de RViz) : appuyer à l'endroit, glisser vers où le robot regardera,
+relâcher ; commande `ajouter <nom> <x> <y> <theta>`. Sans glissé : theta 0, la page
+le signale. Sur téléphone, glisser sur la carte de Service ne fait plus défiler la
+page. Les points existants gardent leur theta : les recréer pour le corriger.
 
 ## Repos et veille (2026-12-05) : en service, essayée sur le robot
 

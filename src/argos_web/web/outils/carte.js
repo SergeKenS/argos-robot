@@ -1,8 +1,9 @@
 // outils/carte.js : dessine la carte du bâtiment, les points et le robot.
 // Utilisée par les panneaux Service et Cartographie (une instance par canvas).
-// Fonctions en option : choisir un emplacement d'un clic, placer le robot
-// (appuyer là où il est, glisser vers là où il regarde, relâcher), montrer les
-// obstacles que Nav2 a vus en plus de la carte (avecObstacles).
+// Fonctions en option : choisir un emplacement et sa direction (appuyer à
+// l'endroit, glisser vers où le robot regardera, relâcher), placer le robot (même
+// geste : là où il est, vers où il regarde), montrer les obstacles que Nav2 a vus
+// en plus de la carte (avecObstacles). Même geste que « 2D Goal Pose » de RViz.
 
 // Contour du robot en mètres, depuis le milieu de l'axe des roues (footprint de
 // config/nav2_robot.yaml) : dessiné à sa vraie taille.
@@ -18,7 +19,8 @@ function rgb(hex) {
 
 export class Carte {
   // canvas : l'élément <canvas> ; message : texte affiché tant que la carte n'est pas arrivée.
-  // avecPoints : dessiner les points nommés ; surSelection(point) : appelée après un clic.
+  // avecPoints : dessiner les points nommés ; surSelection(point) : appelée après le
+  // geste de choix, point = {x, y, t (radians), oriente (faux : simple appui, t = 0)}.
   // avecObstacles : montrer les obstacles vus par le LiDAR et gardés par Nav2 (demandés
   // au robot seulement tant que cette carte est à l'écran).
   constructor(canvas, robot, { message = null, avecPoints = true, surSelection = null,
@@ -29,11 +31,11 @@ export class Carte {
     this.message = message;
     this.avecPoints = avecPoints;
     this.surSelection = surSelection;
-    this.selection = null;       // emplacement choisi {x, y} en mètres
+    this.selection = null;       // emplacement choisi {x, y, t, oriente}, mètres et radians
+    this.choix = null;           // choix en cours {depart, fin}
     this.placement = null;       // placement en cours {depart, fin, fini}
     this.image = null;           // carte déjà convertie en image
     this.source = null;          // message /map d'où vient l'image
-    this.ignorerClic = false;
     this.prevu = false;
     this.avecObstacles = avecObstacles;
     this.imageObstacles = null;  // obstacles déjà convertis en image
@@ -57,10 +59,13 @@ export class Carte {
       this.dessiner();
     }).observe(canvas);
 
-    canvas.addEventListener("click", (e) => this.cliquer(e));
     canvas.addEventListener("pointerdown", (e) => this.appuyer(e));
     canvas.addEventListener("pointermove", (e) => this.glisser(e));
     canvas.addEventListener("pointerup", () => this.relacher());
+    canvas.addEventListener("pointercancel", () => { this.choix = null; this.dessiner(); });
+    // Sur écran tactile, glisser sur la carte choisit une direction : pas de défilement.
+    this.toucherNormal = surSelection ? "none" : "";
+    canvas.style.touchAction = this.toucherNormal;
   }
 
   // ----- Placement du robot (équivalent de « 2D Pose Estimate » de RViz) -----
@@ -72,7 +77,7 @@ export class Carte {
   }
   annulerPlacement() {
     this.placement = null;
-    this.canvas.style.touchAction = "";
+    this.canvas.style.touchAction = this.toucherNormal;
     this.dessiner();
   }
 
@@ -105,38 +110,43 @@ export class Carte {
   }
 
   // ----- Gestes -----
-  cliquer(e) {
-    if (this.ignorerClic) { this.ignorerClic = false; return; }
-    if (!this.surSelection || this.placement) return;
-    const p = this.pointeur(e);
-    if (!p) return;
-    this.selection = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 };
-    this.surSelection(this.selection);
-    this.dessiner();
-  }
+  // Un geste (placement, sinon choix d'un emplacement) : appuyer, glisser, relâcher.
+  geste() { return this.placement || this.choix; }
   appuyer(e) {
-    if (!this.placement) return;
+    if (!this.placement && !this.surSelection) return;
     const p = this.pointeur(e);
     if (!p) return;
-    this.placement.depart = p;
+    if (this.placement) this.placement.depart = p;
+    else this.choix = { depart: p, fin: null };
     this.canvas.setPointerCapture(e.pointerId);   // suivre le geste même hors du canvas
     this.dessiner();
   }
   glisser(e) {
-    if (!this.placement || !this.placement.depart) return;
-    this.placement.fin = this.pointeur(e) || this.placement.fin;
+    const geste = this.geste();
+    if (!geste || !geste.depart) return;
+    geste.fin = this.pointeur(e) || geste.fin;
     this.dessiner();
   }
   relacher() {
-    if (!this.placement || !this.placement.depart) return;
-    const { depart, fin, fini } = this.placement;
-    // Orientation = direction du glissé. Glissé trop court : on garde l'orientation actuelle.
-    const glisse = fin && Math.hypot(fin.x - depart.x, fin.y - depart.y) > 0.1;
-    const pose = this.robot.pose;
-    const t = glisse ? Math.atan2(fin.y - depart.y, fin.x - depart.x) : (pose ? pose.t : 0);
-    this.ignorerClic = true;   // le « click » qui suit ne doit pas devenir une sélection
-    this.annulerPlacement();
-    fini(depart.x, depart.y, t);
+    const geste = this.geste();
+    if (!geste || !geste.depart) return;
+    const { depart, fin } = geste;
+    // Orientation = direction du glissé (glissé de moins de 10 cm : pas de direction).
+    const glisse = Boolean(fin) && Math.hypot(fin.x - depart.x, fin.y - depart.y) > 0.1;
+    const angle = glisse ? Math.atan2(fin.y - depart.y, fin.x - depart.x) : null;
+    if (this.placement) {
+      // Placement sans direction : on garde l'orientation actuelle du robot.
+      const fini = this.placement.fini, pose = this.robot.pose;
+      this.annulerPlacement();
+      fini(depart.x, depart.y, angle ?? (pose ? pose.t : 0));
+      return;
+    }
+    // Choix sans direction : 0 (vers la droite de la carte), signalé par oriente.
+    const arrondi = (v) => Math.round(v * 100) / 100;
+    this.choix = null;
+    this.selection = { x: arrondi(depart.x), y: arrondi(depart.y), t: arrondi(angle ?? 0), oriente: glisse };
+    this.surSelection(this.selection);
+    this.dessiner();
   }
 
   // ----- Dessin -----
@@ -237,14 +247,18 @@ export class Carte {
       }
     }
 
-    // Emplacement choisi : une croix.
-    if (this.selection) {
+    // Emplacement choisi : une croix, et un trait vers où le robot regardera.
+    if (this.selection && !this.choix) {
       const [x, y] = this.versEcran(v, this.selection.x, this.selection.y);
       const t = 7 * dpr;
       ctx.strokeStyle = couleur("--carte-selection"); ctx.lineWidth = 2.5 * dpr;
       ctx.beginPath();
       ctx.moveTo(x - t, y - t); ctx.lineTo(x + t, y + t);
       ctx.moveTo(x + t, y - t); ctx.lineTo(x - t, y + t);
+      if (this.selection.oriente) {
+        const l = 22 * dpr;   // y de l'écran vers le bas : -sin
+        ctx.moveTo(x, y); ctx.lineTo(x + l * Math.cos(this.selection.t), y - l * Math.sin(this.selection.t));
+      }
       ctx.stroke();
     }
 
@@ -267,17 +281,20 @@ export class Carte {
       ctx.restore();
     }
 
-    // Placement en cours : flèche pointillée du point pressé vers le pointeur.
-    if (this.placement && this.placement.depart) {
-      const [x1, y1] = this.versEcran(v, this.placement.depart.x, this.placement.depart.y);
-      const fin = this.placement.fin || this.placement.depart;
+    // Geste en cours : flèche pointillée du point pressé vers le pointeur
+    // (orange pour le placement du robot, couleur de sélection pour un emplacement).
+    const geste = this.geste();
+    if (geste && geste.depart) {
+      const teinte = couleur(this.placement ? "--orange" : "--carte-selection");
+      const [x1, y1] = this.versEcran(v, geste.depart.x, geste.depart.y);
+      const fin = geste.fin || geste.depart;
       const [x2, y2] = this.versEcran(v, fin.x, fin.y);
       ctx.setLineDash([6 * dpr, 4 * dpr]);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-      ctx.strokeStyle = couleur("--orange"); ctx.lineWidth = 3 * dpr; ctx.stroke();
+      ctx.strokeStyle = teinte; ctx.lineWidth = 3 * dpr; ctx.stroke();
       ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(x1, y1, 6 * dpr, 0, 2 * Math.PI);
-      ctx.fillStyle = couleur("--orange"); ctx.fill();
+      ctx.fillStyle = teinte; ctx.fill();
     }
   }
 }

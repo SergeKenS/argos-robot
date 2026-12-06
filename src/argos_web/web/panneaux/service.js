@@ -32,7 +32,10 @@ function initialiser(r) {
     message: $("service-message-carte"),
     avecObstacles: true,
     surSelection: (p) => {
-      $("service-info-selection").textContent = `Emplacement choisi : x ${p.x} · y ${p.y}`;
+      // Direction en degrés, comme une boussole de la carte : 0 = droite, 90 = haut.
+      const direction = p.oriente ? `regard ${Math.round(p.t * 180 / Math.PI)}°`
+        : "sans direction : glissez pour choisir où le robot regardera";
+      $("service-info-selection").textContent = `Emplacement choisi : x ${p.x} · y ${p.y} · ${direction}`;
       majBoutonsAjout();
     },
   });
@@ -82,7 +85,8 @@ function initialiser(r) {
   };
   brancher($("btn-ajout-robot"), () => nomValide() && `ajouter ${nomValide()}`, viderNom);
   brancher($("btn-ajout-clic"),
-    () => nomValide() && carte.selection && `ajouter ${nomValide()} ${carte.selection.x} ${carte.selection.y}`,
+    () => nomValide() && carte.selection
+      && `ajouter ${nomValide()} ${carte.selection.x} ${carte.selection.y} ${carte.selection.t}`,
     viderNom);
 
   // ----- Réglages -----
@@ -114,7 +118,7 @@ function basculerPlacement() {
   $("btn-placer").classList.add("orange");
   $("service-info-selection").textContent = "Appuyez là où se trouve le robot, glissez vers où il regarde, relâchez.";
 }
-function finPlacement(texte = "Touchez la carte pour choisir un emplacement (pour y créer un point).") {
+function finPlacement(texte = "Pour créer un point : appuyez à l'endroit voulu, glissez vers où le robot regardera, relâchez.") {
   $("btn-placer").textContent = "Placer le robot";
   $("btn-placer").classList.remove("orange");
   $("service-info-selection").textContent = texte;
@@ -264,7 +268,7 @@ function majBoutonsAjout() {
   let aide = "";
   if (!nom) aide = "Donnez d'abord un nom au point.";
   else if (nom in robot.points) aide = `« ${nom} » existe déjà : il sera remplacé.`;
-  else if (!robot.pose && !carte.selection) aide = "Placez le robot, ou touchez la carte à l'endroit voulu.";
+  else if (!robot.pose && !carte.selection) aide = "Placez le robot, ou choisissez l'endroit sur la carte (appuyer, glisser, relâcher).";
   $("aide-ajout").textContent = aide;
 }
 
