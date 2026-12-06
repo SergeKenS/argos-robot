@@ -388,7 +388,9 @@ class Repartiteur(BasicNavigator):
             termine = self.isTaskComplete()
         else:
             # Pas de trajet : on laisse simplement ROS recevoir les messages.
-            rclpy.spin_once(self, timeout_sec=0.1)
+            # En veille, tours plus espacés : une commande reçue réveille quand même
+            # spin_once aussitôt (pas de délai ajouté).
+            rclpy.spin_once(self, timeout_sec=0.5 if self.endormi else 0.1)
             termine = False
 
         # Les nouvelles commandes sont prioritaires sur la fin du trajet (si elles
@@ -553,12 +555,15 @@ class Repartiteur(BasicNavigator):
     def reveiller(self):
         """Fin de la veille, avant d'exécuter la commande qui l'a interrompue."""
         self.signaler('info', 'Réveil du robot...')
+        # État publié avant de relancer Nav2 : pont_moteurs reprend sa cadence normale
+        # (odométrie à 20 Hz) avant que les cartes de coûts la réclament. Même en cas
+        # d'échec, on ne prétend plus dormir (la page montre ce qui manque).
+        self.endormi = False
+        self.publier_etat()
         depart = time.monotonic()
         lidar = lambda: (self.heure_scan is not None           # noqa: E731
                          and self.heure_scan > depart)
         reprise = cycle_de_vie.reveiller(self, lidar)
-        # Même en cas d'échec : on ne prétend plus dormir (la page montre ce qui manque).
-        self.endormi = False
         if not reprise:
             self.signaler('erreur', 'Réveil incomplet : la navigation ne reprend pas. '
                           'Service, Réglages, « Redémarrer la navigation ».')

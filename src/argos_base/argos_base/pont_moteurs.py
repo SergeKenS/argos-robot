@@ -36,7 +36,8 @@ from geometry_msgs.msg import TransformStamped, Twist
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import (DurabilityPolicy, QoSProfile, qos_profile_sensor_data,
+                       ReliabilityPolicy)
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster
@@ -48,6 +49,10 @@ from argos_base.cinematique import approcher, limiter, Odometrie, vitesses_roues
 # Un même incident (Nav2 relance les roues après chaque pause) : un seul message
 # dans le journal de la page tant que les arrêts se suivent à moins de ce délai (s).
 SILENCE_ALERTE = 30.0
+# Veille du robot (/argos/etat « VEILLE ») : roues à l'arrêt, personne ne lit
+# l'odométrie souvent (Nav2 en pause, LiDAR arrêté). La boucle ne travaille plus
+# qu'un tour sur VEILLE_UN_TOUR_SUR (20 Hz → 2 Hz).
+VEILLE_UN_TOUR_SUR = 10
 
 
 class PontMoteurs(Node):
@@ -96,11 +101,17 @@ class PontMoteurs(Node):
         self.fin_pause = None            # heure (s) de fin de la pause après un blocage
         self.sens_bloque = 0             # +1 avancer, -1 reculer, 0 tout (rotation bloquée)
         self.derniere_alerte = None      # heure (s) du dernier arrêt pour blocage
+        self.en_veille = False           # robot en veille (/argos/etat)
+        self.tours_sautes = 0
 
         self.pub_odom = self.create_publisher(Odometry, 'odom', 10)
         self.pub_journal = self.create_publisher(String, '/argos/journal', 10)
         self.diffuseur_tf = TransformBroadcaster(self) if self.publier_tf else None
         self.create_subscription(Twist, 'cmd_vel', self.recevoir_cmd_vel, 10)
+        # État du robot : même QoS que le répartiteur (dernier message gardé).
+        qos_etat = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(String, '/argos/etat', self.recevoir_etat, qos_etat)
         if self.surveillance is not None:
             # Qualité « capteur » : reçoit le LiDAR qu'il publie en fiable ou non.
             self.create_subscription(LaserScan, 'scan', self.recevoir_scan,
@@ -113,6 +124,9 @@ class PontMoteurs(Node):
     def recevoir_cmd_vel(self, msg):
         self.voulu = (msg.linear.x, msg.angular.z)
         self.heure_consigne = self.get_clock().now()
+
+    def recevoir_etat(self, msg):
+        self.en_veille = msg.data == 'VEILLE'
 
     def recevoir_scan(self, msg):
         self.distances = msg.ranges      # gardé tel quel : copié seulement s'il sert
@@ -135,6 +149,13 @@ class PontMoteurs(Node):
         secondes = maintenant.nanoseconds / 1e9
         perime = (self.heure_consigne is None or
                   (maintenant - self.heure_consigne).nanoseconds / 1e9 > self.delai_chien)
+        # Veille, roues à l'arrêt, aucun ordre : un tour sur VEILLE_UN_TOUR_SUR.
+        # Un ordre (cmd_vel) rend aussitôt la cadence normale.
+        if self.en_veille and perime and self.arrete:
+            self.tours_sautes += 1
+            if self.tours_sautes < VEILLE_UN_TOUR_SUR:
+                return
+        self.tours_sautes = 0
         if not perime:
             # Rampe : la vitesse envoyée rejoint la vitesse voulue sans à-coup.
             voulu = self.consigne(secondes)
