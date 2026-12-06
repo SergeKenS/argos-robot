@@ -524,6 +524,14 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
+## Santé sortie du répartiteur (2026-12-06)
+
+`argos_mission/sante.py` (classe `Sante`, créée par le répartiteur comme les rôles) :
+témoins de la page (`/argos/sante`), mesure de localisation, état de Nav2. Elle lit
+l'état du répartiteur et n'écrit que le sien. Répartiteur : 978 → 870 lignes ; la
+suite de son allègement viendra des compétences (pas 2 de la fin d'ARCHITECTURE.md).
+Règle : le nouveau code va dans un module ou un rôle, plus dans `repartiteur.py`.
+
 ## Lancement commun robot et simulation (2026-12-06) : en service sur le robot
 
 `launch/autonomie.launch.py` : localisation, SLAM, Nav2, garde_manuel, répartiteur,

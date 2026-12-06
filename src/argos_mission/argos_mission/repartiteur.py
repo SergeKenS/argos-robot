@@ -37,7 +37,7 @@ Publié :
   /argos/carte    : dernière carte (/map), republiée sur « actualiser »
   /argos/reponse : réponses aux commandes qui portent un identifiant (JSON)
   /argos/sante   : santé du robot (JSON), une fois par seconde, seulement si
-                   quelqu'un écoute (la page)
+                   quelqu'un écoute (la page) : sante.py
   cmd_vel        : conduite du rôle Manuel libre (vers pont_moteurs)
   cmd_vel_manuel_lidar : conduite du rôle Manuel avec LiDAR (vers garde_manuel,
                    collision_monitor qui ralentit puis arrête le robot devant un mur)
@@ -61,12 +61,9 @@ import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist, Vector3
-from lifecycle_msgs.msg import State
-from lifecycle_msgs.srv import GetState
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rclpy.serialization import deserialize_message
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
@@ -75,11 +72,10 @@ from argos_mission import cycle_de_vie
 from argos_mission import protocole
 from argos_mission import systeme
 from argos_mission.cartes import Cartes, ORIGINE
-from argos_mission import localisation
-from argos_mission.processeur import Processeur
 from argos_mission.roles.cartographie import Cartographie
 from argos_mission.roles.manuel import Manuel
 from argos_mission.roles.service import Service
+from argos_mission.sante import Sante
 
 # Les rôles du robot. En ajouter un = une ligne ici.
 ROLES = [Service, Cartographie, Manuel]
@@ -89,21 +85,9 @@ ROLES = [Service, Cartographie, Manuel]
 # venait de la bibliothèque ESP32Servo ; le croquis suivi_fluide en accepte 500.)
 PERIODE_TIC = 0.1
 
-# Surveillance (s) : santé publiée à chaque fois (si quelqu'un écoute), état de la
-# navigation demandé toutes les PERIODE_NAVIGATION s. Une minuterie, pas la boucle
-# principale : elle tourne aussi pendant que la boucle attend Nav2.
+# Surveillance (s) : délai du placement, santé (sante.py). Une minuterie, pas la
+# boucle principale : elle tourne aussi pendant que la boucle attend Nav2.
 PERIODE_SANTE = 1.0
-PERIODE_NAVIGATION = 5.0
-# Sans nouvelle de la tête depuis ce temps (s), elle est « absente » (le nœud
-# tourelle publie son état au moins toutes les 5 s).
-TETE_ABSENTE = 12.0
-# Sans scan depuis ce temps (s), le LiDAR est déclaré muet (il tourne à 10 Hz).
-LIDAR_MUET = 1.0
-# Localisation (LiDAR comparé à la carte, localisation.py) : calculée au plus toutes
-# les PERIODE_LOCALISATION s, robot à l'arrêt (vitesses sous ces seuils), si une page écoute.
-PERIODE_LOCALISATION = 5.0
-ARRET_LINEAIRE = 0.01            # m/s
-ARRET_ANGULAIRE = 0.02           # rad/s
 # Commandes qui ne réveillent pas le robot : elles ne font que lire, l'endormir,
 # ou arrêter tout le programme (le réveiller serait inutile).
 SANS_REVEIL = ('actualiser', 'veille', 'redemarrer', 'eteindre')
@@ -190,16 +174,11 @@ class Repartiteur(BasicNavigator):
         self.place = False
         self.etat_tete = None          # « ok » ou « muette » (nœud tourelle)
         self.heure_etat_tete = None
-        self.etat_navigation = None    # 'active', 'inactive', 'absente', ou None (inconnu)
-        self.heure_navigation = 0.0
         self.heure_scan = None         # dernier scan du LiDAR
         self.scan_brut = None          # dernier scan, non décodé (décodé seulement s'il sert)
         self.odom = None               # pose de l'odométrie (x, y, cap)
         self.vitesse_corps = (0.0, 0.0)  # |avance| m/s, |rotation| rad/s (odométrie)
         self.odom_amcl = None          # odométrie au moment de la dernière pose AMCL
-        self.murs = None               # (carte, localisation.Murs) : calculé une fois par carte
-        self.localisation = None       # % des points du LiDAR sur les murs (None : inconnu)
-        self.heure_localisation = 0.0
         self.pose_robot = None         # dernière position estimée par AMCL
         self.message_pose = None       # le message AMCL entier (republié par « actualiser »)
         self.message_carte = None      # dernière carte reçue (republiée par « actualiser »)
@@ -237,8 +216,6 @@ class Repartiteur(BasicNavigator):
         self.create_subscription(OccupancyGrid, '/map',
                                  lambda msg: setattr(self, 'message_carte', msg), qos_dernier)
         self.pub_reponse = self.create_publisher(String, '/argos/reponse', 50)
-        self.pub_sante = self.create_publisher(String, '/argos/sante', 1)
-        self.processeur = Processeur()   # charge et température, affichées par la page
         self.pub_placement = self.create_publisher(PoseWithCovarianceStamped, 'initialpose', 10)
         # Profondeur 50 : des commandes envoyées d'affilée ne sont pas perdues par ROS.
         self.create_subscription(String, '/argos/commande', self.recevoir_commande, 50)
@@ -261,7 +238,7 @@ class Repartiteur(BasicNavigator):
         self.create_subscription(LaserScan, 'scan', self.recevoir_scan, 1, raw=True)
         # Clients des services de cycle de vie créés tout de suite (voir cycle_de_vie.client).
         cycle_de_vie.preparer(self)
-        self.client_etat_navigation = self.create_client(GetState, 'bt_navigator/get_state')
+        self.sante = Sante(self)       # /argos/sante, pour les témoins de la page
         self.create_timer(PERIODE_SANTE, self.surveiller)
 
         self.publier_etat()
@@ -347,42 +324,6 @@ class Repartiteur(BasicNavigator):
         p = msg.pose.pose.position
         self.odom = (p.x, p.y, self.cap)
         self.vitesse_corps = (abs(msg.twist.twist.linear.x), abs(msg.twist.twist.angular.z))
-
-    def mesurer_localisation(self, maintenant):
-        """Part des points du LiDAR sur les murs de la carte, en % (localisation.py).
-
-        Robot à l'arrêt seulement (le scan et la position datent alors du même instant),
-        au plus toutes les PERIODE_LOCALISATION s ; sinon on garde la dernière valeur.
-        """
-        if not self.place or (self.etat_publie or '').startswith('CARTOGRAPHIE'):
-            self.localisation = None
-            return
-        if self.endormi:
-            return                      # LiDAR arrêté : on garde la dernière mesure
-        if (maintenant - self.heure_localisation < PERIODE_LOCALISATION
-                or self.vitesse_corps[0] > ARRET_LINEAIRE
-                or self.vitesse_corps[1] > ARRET_ANGULAIRE
-                or None in (self.pose_robot, self.scan_brut, self.message_carte,
-                            self.odom, self.odom_amcl)):
-            return
-        self.heure_localisation = maintenant
-        try:
-            carte = self.message_carte
-            if self.murs is None or self.murs[0] is not carte:
-                i = carte.info
-                self.murs = (carte, localisation.Murs(
-                    i.width, i.height, i.resolution, i.origin.position.x,
-                    i.origin.position.y, carte.data))
-            q = self.pose_robot.orientation
-            amcl = (self.pose_robot.position.x, self.pose_robot.position.y,
-                    math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
-            pose = localisation.pose_actuelle(amcl, self.odom_amcl, self.odom)
-            scan = deserialize_message(self.scan_brut, LaserScan)
-            part = localisation.accord(self.murs[1], pose, self.lidar, scan.ranges,
-                                       scan.angle_min, scan.angle_increment)
-        except (AttributeError, TypeError, ValueError):
-            part = None                 # message incomplet (robot factice) : inconnu
-        self.localisation = None if part is None else round(100 * part)
 
     def recevoir_angles(self, msg):
         self.angles = (msg.x, msg.y)
@@ -846,7 +787,7 @@ class Repartiteur(BasicNavigator):
             self.reponse_reportee = True
 
     def surveiller(self):
-        """Minuterie (1 fois par seconde) : délai du placement, santé du robot.
+        """Minuterie (1 fois par seconde) : délai du placement, santé du robot (sante.py).
 
         Tourne aussi pendant que la boucle principale attend Nav2 : la page sait
         alors que le robot est occupé, et à quoi.
@@ -860,57 +801,7 @@ class Repartiteur(BasicNavigator):
                          'démarrée ? (LiDAR, carte chargée)')
                 self.signaler('erreur', texte)
                 self.repondre(identifiant, 'erreur', texte, self.etat_publie)
-        # Personne n'écoute : rien à calculer (sobriété).
-        if self.pub_sante.get_subscription_count() == 0:
-            return
-        if maintenant - self.heure_navigation >= PERIODE_NAVIGATION:
-            self.heure_navigation = maintenant
-            self.demander_etat_navigation()
-        self.mesurer_localisation(maintenant)
-        self.publier_sante(maintenant)
-
-    def demander_etat_navigation(self):
-        """Demande à bt_navigator son état de cycle de vie, sans attendre la réponse.
-
-        Le serveur NavigateToPose existe dès que bt_navigator est configuré, même
-        inactif (démarrage avorté) : seul l'état dit si une destination sera acceptée.
-        """
-        if not self.client_etat_navigation.service_is_ready():
-            self.etat_navigation = 'absente'
-            return
-
-        def recevoir(futur):
-            reponse = futur.result()
-            if reponse is not None:
-                actif = reponse.current_state.id == State.PRIMARY_STATE_ACTIVE
-                self.etat_navigation = 'active' if actif else 'inactive'
-        self.client_etat_navigation.call_async(GetState.Request()).add_done_callback(recevoir)
-
-    def publier_sante(self, maintenant):
-        """Santé du robot pour la page (appelée seulement si quelqu'un écoute)."""
-        if self.heure_etat_tete is None or maintenant - self.heure_etat_tete > TETE_ABSENTE:
-            tete = 'absente'
-        else:
-            tete = self.etat_tete
-        occupe = None
-        if self.commande_en_cours is not None:
-            texte, debut = self.commande_en_cours
-            occupe = {'texte': texte, 'depuis': round(maintenant - debut, 1)}
-        sante = {
-            'role': self.etat_publie,
-            'occupe': occupe,              # commande en cours de traitement, depuis quand (s)
-            'navigation': self.etat_navigation,
-            'place': self.place,
-            'roues': self.cap_corps() is not None,
-            'lidar': self.heure_scan is not None and maintenant - self.heure_scan < LIDAR_MUET,
-            'tete': tete,
-            'veille': self.endormi,       # navigation et LiDAR arrêtés exprès
-            'file': len(self.file),
-            'localisation': self.localisation,            # % des points du LiDAR sur les murs
-            'processeur': self.processeur.charge(),        # % du Pi entier, None hors Linux
-            'temperature': self.processeur.temperature(),  # °C
-        }
-        self.pub_sante.publish(String(data=json.dumps(sante, ensure_ascii=False)))
+        self.sante.tic(maintenant)
 
     def actualiser(self, arguments):
         """Republie état, points, position et carte (page qui vient de se connecter).

@@ -77,7 +77,8 @@ src/
 │
 ├── argos_mission/           autonomie
 │   ├── argos_mission/
-│   │   ├── repartiteur.py       ✔ aiguillage, file des commandes, santé du robot
+│   │   ├── repartiteur.py       ✔ aiguillage, file des commandes, veille, outils des rôles
+│   │   ├── sante.py             ✔ santé du robot pour la page (/argos/sante)
 │   │   ├── protocole.py         ✔ format des commandes et des réponses, sans ROS
 │   │   ├── localisation.py      ✔ le LiDAR colle-t-il à la carte ? (témoin), sans ROS
 │   │   ├── processeur.py        ✔ charge et température du Pi (santé), sans ROS
@@ -137,6 +138,7 @@ Les fichiers marqués « OBSOLÈTE » seront supprimés au nettoyage.
 | `roles/manuel.py` | Conduite depuis la page (libre ou avec LiDAR), aligner le corps sur la tête | non |
 | `protocole.py` | Format des commandes et des réponses, file | non |
 | `localisation.py` | Part des points du LiDAR sur les murs (témoin Localisation) | non |
+| `sante.py` | Santé pour la page : lit l'état du répartiteur, mesure la localisation, état de Nav2 | oui |
 | `processeur.py` | Charge et température du Pi | non |
 | `systeme.py` | Redémarrer le programme (service argos), éteindre le Pi | non |
 | `cartes.py` | Cartes, points nommés, patrouille, fichiers YAML | non |

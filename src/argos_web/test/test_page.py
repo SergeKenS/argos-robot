@@ -226,7 +226,7 @@ def test_placer_le_robot(page, factice):
 
 
 def test_robot_perdu_dit_par_le_temoin_localisation(page, factice):
-    r = factice.repartiteur
+    r = factice.repartiteur.sante
     mesurer = r.mesurer_localisation
     try:
         # Mesures factices (pas de vrai LiDAR) : bien placé, puis perdu.
