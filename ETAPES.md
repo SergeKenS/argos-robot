@@ -496,6 +496,9 @@ Essayé sur le robot : endormir 1,6 s, réveil 5,9 s (LiDAR qui redémarre). Pro
 16,2 % au repos, 5,9 % en veille ; puis **2,4 %** avec, en veille, la boucle des
 roues à 2 Hz (pont_moteurs lit /argos/etat) et celle du répartiteur espacée
 (`essais/processeur/MESURES.md`).
+En veille aussi : servos de la tête relâchés (ordre « R,1 » ajouté au croquis
+`essais/tourelle/suivi_fluide`, téléversé depuis le Pi avec `esptool --no-stub`),
+carte moteurs qui ne transmet plus ses compteurs. À vérifier : tête libre à la main.
 Page : en veille, l'image de la caméra (bloc Caméra de Service) est coupée ; elle
 revient seule au réveil (caméra et Wi-Fi consomment tant qu'on regarde).
 Reste à essayer : la veille automatique après 2 min.

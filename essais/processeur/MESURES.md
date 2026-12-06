@@ -29,3 +29,4 @@ Autres = ROS 2, système, SSH. Version = commit du code sur le Pi.
 | 2026-12-05 | c67383b | veille | 30 s | **7.0 %** | 6 | 9 | 7 | 0 | 0 | 0 | 7 | 0 | 0 | 53 °C | veille : avant cadences réduites (référence) |
 | 2026-12-05 | 393b114 | veille | 30 s | **11.9 %** | 20 | 11 | 6 | 1 | 0 | 1 | 6 | 0 | 1 | 54 °C | mesure ratée : prise juste après le placement, Nav2 encore en démarrage |
 | 2026-12-05 | 393b114 | veille | 30 s | **2.4 %** | 2 | 2 | 3 | 0 | 0 | 0 | 1 | 0 | 1 | 54 °C | veille : roues à 2 Hz, répartiteur espacé |
+| 2026-12-05 | d83693f | veille | 30 s | **3.1 %** | 2 | 2 | 2 | 0 | 0 | 0 | 1 | 0 | 5 | 50 °C | veille : servos relâchés, carte moteurs silencieuse |
