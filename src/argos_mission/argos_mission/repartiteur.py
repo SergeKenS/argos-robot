@@ -277,7 +277,7 @@ class Repartiteur(BasicNavigator):
             self.repondre(identifiant, 'recu')
 
     def passer_devant(self, arret):
-        """« repos » ou « veille » passe en tête de file ; les mouvements en attente sont annulés."""
+        """Un arrêt passe en tête de file ; les mouvements en attente sont annulés."""
         gardees = deque()
         for identifiant, texte, heure in self.file:
             if protocole.premier_mot(texte) in protocole.GARDEES_PAR_REPOS:
