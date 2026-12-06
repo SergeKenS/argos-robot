@@ -6,7 +6,7 @@
 // Les ordres ne partent que si le robot est en mode MANUEL et ce panneau visible.
 // L'image de la caméra aussi : aucun flux sous le voile « Prendre les commandes ».
 // Bouton en haut à droite de l'image : conduite libre (à vue) ou avec LiDAR (le
-// robot ralentit puis s'arrête devant un mur, roles/manuel.py et freinage.py).
+// robot ralentit puis s'arrête devant un mur, garde_manuel, roles/manuel.py).
 
 import { Croix } from "../outils/croix.js";
 import { Joystick } from "../outils/joystick.js";

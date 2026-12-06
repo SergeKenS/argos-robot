@@ -521,25 +521,22 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
-## Manuel avec LiDAR (2026-12-06) : garde_manuel écrit, à essayer
+## Manuel avec LiDAR (2026-12-06) : garde_manuel ✔ (validé au robot)
 
 Comme un capteur à ultrasons : bouton en haut à droite de l'image (Manuel),
 **SANS LIDAR** (conduite libre, inchangée, par défaut) ou **AVEC LIDAR**.
 Commandes `manuel lidar` / `manuel libre`, état `MANUEL lidar` / `MANUEL`.
 
-1. Version simple `freinage.py` (cône de ±30°, arrêt à 25 cm) : validée au robot.
-2. Remplacée par `garde_manuel` : une instance de collision_monitor (Nav2, déjà
-   installé) à part, lancée par `robot.launch.py` avec son propre gestionnaire,
-   réglée dans `config/garde_manuel.yaml`. Le répartiteur publie sur
-   `cmd_vel_manuel_lidar`, la garde sort sur `cmd_vel`. Mode « approach » : le
-   contour du robot est projeté sur sa trajectoire (courbes et rotations
-   comprises), le robot ralentit et s'arrête avant de toucher. Ni carte ni
-   placement requis. LiDAR muet (> 0,5 s) : robot arrêté. Pas en simulation.
-   `freinage.py` et son test restent, inutilisés, jusqu'à validation.
-
-À essayer : rouler vers un mur, en avant, en arrière, en tournant près d'un mur ;
-objets bas et verre ne sont pas vus. Sur le Pi : `ros2 lifecycle get /garde_manuel`
-doit donner `active`.
+`garde_manuel` : une instance de collision_monitor (Nav2, déjà installé) à part,
+lancée par `robot.launch.py` avec son propre gestionnaire, réglée dans
+`config/garde_manuel.yaml`. Le répartiteur publie sur `cmd_vel_manuel_lidar`, la
+garde sort sur `cmd_vel`. Mode « approach » : le contour du robot est projeté sur
+sa trajectoire (courbes et rotations comprises), le robot ralentit et s'arrête
+avant de toucher. Ni carte ni placement requis. LiDAR muet (> 0,5 s) : robot
+arrêté. Pas en simulation.
+Validé au robot : plus fiable qu'un premier essai fait main (`freinage.py`, cône
+de ±30°, retiré). Limite : objets bas et verre ne sont pas vus. Sur le Pi :
+`ros2 lifecycle get /garde_manuel` doit donner `active`.
 
 ## Point choisi sur la carte avec sa direction (2026-12-06) : écrit, à essayer
 

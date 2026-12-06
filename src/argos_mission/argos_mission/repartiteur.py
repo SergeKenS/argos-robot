@@ -72,7 +72,6 @@ from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 
 from argos_mission import cycle_de_vie
-from argos_mission import freinage
 from argos_mission import protocole
 from argos_mission import systeme
 from argos_mission.cartes import Cartes, ORIGINE
@@ -652,24 +651,6 @@ class Repartiteur(BasicNavigator):
 
     def arreter_roues(self):
         self.conduire(0.0, 0.0)
-
-    def obstacle(self, en_avant):
-        """Distance (m) du bord du robot au mur le plus proche devant (ou derrière).
-
-        Inutilisé depuis garde_manuel : retiré avec freinage.py après validation.
-
-        math.inf : rien dans le cône. None : pas de scan récent (LiDAR muet ou à
-        l'arrêt). Le scan n'est décodé qu'ici, seulement quand on en a besoin.
-        """
-        if self.scan_brut is None or time.monotonic() - self.heure_scan > LIDAR_MUET:
-            return None
-        try:
-            scan = deserialize_message(self.scan_brut, LaserScan)
-            distance = freinage.distance_obstacle(scan.ranges, scan.angle_min,
-                                                  scan.angle_increment, self.lidar[2], en_avant)
-        except (AttributeError, TypeError, ValueError):
-            return None                 # message incomplet (robot factice)
-        return math.inf if distance is None else distance
 
     def viser_tete(self, gauche, haut):
         """Angles visés par la tête (°, par rapport au centre ; gauche +, haut +)."""
