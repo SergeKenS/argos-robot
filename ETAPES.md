@@ -483,7 +483,8 @@ décalés et pouvaient fermer des passages. Seulement si Nav2 est actif.
 
 ## Repos et veille (2026-12-05) : en service, essayée sur le robot
 
-« Veille » s'appelle maintenant **REPOS** (bouton et état) : robot arrêté, prêt.
+État **REPOS** : robot arrêté, prêt (ex-« VEILLE »). Le bouton de l'en-tête est
+**Veille** : il arrête la tâche en cours et met le robot en veille.
 **VEILLE** = économie de batterie : après 2 min au REPOS sans commande (ou commande
 « veille »), navigation en pause (PAUSE de `lifecycle_manager_navigation`) et LiDAR
 arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne

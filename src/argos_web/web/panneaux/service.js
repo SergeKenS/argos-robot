@@ -143,7 +143,7 @@ function majEnCours() {
     surtitre += ` · à ${d.toFixed(1).replace(".", ",")} m`;
   }
   $("en-cours-surtitre").textContent = surtitre;
-  $("btn-annuler").textContent = mode === "ECHEC" ? "Repos" : "Annuler";
+  $("btn-annuler").textContent = "Annuler";
 }
 
 // ===== Points ==================================================================

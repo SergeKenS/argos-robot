@@ -445,12 +445,12 @@ button.stop {
 
 /* ===== Téléphone debout ======================================================== */
 @media (max-width: 600px) {
-  /* En-tête compact : les onglets et Repos passent dans le menu ☰. */
+  /* En-tête compact : les onglets et Veille passent dans le menu ☰. */
   .logo { font-size: 22px; letter-spacing: 4px; }
   .entete { padding: 8px 12px; flex-wrap: nowrap; }
   .marque { gap: 10px; }
   .entete-droite { gap: 10px; }
-  .onglets, #btn-repos { display: none; }
+  .onglets, #btn-veille { display: none; }
   /* Manuel : vitesses et tête se lisent déjà sur l'image ; les blocs détaillés sont de trop. */
   .hors-portrait { display: none !important; }
   #btn-menu-entete { display: inline-flex; }

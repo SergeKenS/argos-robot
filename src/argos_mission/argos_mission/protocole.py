@@ -25,11 +25,14 @@ PEREMPTION = 10.0
 # Au-delà de tant de commandes en attente, les suivantes sont refusées.
 TAILLE_FILE = 50
 
-# Jamais périmées : « actualiser » ne fait que republier, « repos » arrête.
-SANS_PEREMPTION = ('actualiser', 'repos')
+# Jamais périmées : « actualiser » ne fait que republier, « repos » et « veille » arrêtent.
+SANS_PEREMPTION = ('actualiser', 'repos', 'veille')
 
-# Commandes gardées dans la file quand « repos » arrive : elles ne font pas bouger
-# le robot. Toutes les autres, en attente, sont annulées : « repos » passe devant.
+# Arrêts : passent devant les commandes en attente (bouton Veille, Annuler).
+ARRETS = ('repos', 'veille')
+
+# Commandes gardées dans la file quand un arrêt arrive : elles ne font pas bouger
+# le robot. Toutes les autres, en attente, sont annulées : l'arrêt passe devant.
 GARDEES_PAR_REPOS = ('actualiser', 'ajouter', 'supprimer', 'definir_patrouille')
 
 

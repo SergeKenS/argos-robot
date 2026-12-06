@@ -249,8 +249,8 @@ def test_navigation_inactive_redemarree_depuis_le_toast(page, factice):
     expect(temoin(page, 'Navigation')).to_have_attribute('data-niveau', 'ok', timeout=8000)
     page.locator('#points-appel button', has_text='couloir').click()
     attendre_toast(page, 'Aller à couloir', 'ok')
-    page.click('#btn-repos')
-    attendre_toast(page, 'Repos', 'ok')
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'ok')
 
 
 def test_appel_puis_arrivee(page, factice):
@@ -284,13 +284,13 @@ def test_commandes_rapprochees_aucune_perdue(page, factice):
     expect(page.locator('#en-cours-titre')).to_contain_text('couloir')
 
 
-def test_repos_depuis_l_entete(page, factice):
+def test_veille_depuis_l_entete_arrete_le_trajet(page, factice):
     ramener_a_la_base(page, factice)
     page.locator('#points-appel button', has_text='salon').click()
     attendre_toast(page, 'Aller à salon', 'ok')
-    page.click('#btn-repos')
-    attendre_toast(page, 'Repos', 'ok')
-    expect(page.locator('#etiquette-etat')).to_have_text('REPOS')
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'ok')
+    expect(page.locator('#etiquette-etat')).to_have_text('VEILLE')
 
 
 def test_veille_puis_reveil(page, factice):
@@ -303,9 +303,8 @@ def test_veille_puis_reveil(page, factice):
     page.click('#sante')
     expect(page.locator('#sante-detail')).to_contain_text('économiser la batterie')
     page.keyboard.press('Escape')
-    page.click('#btn-repos')
-    attendre_toast(page, 'Repos', 'ok')
-    expect(page.locator('#etiquette-etat')).to_have_text('REPOS')
+    factice.bus.publier('/argos/commande', rf.Msg(data='repos'))    # toute commande réveille
+    expect(page.locator('#etiquette-etat')).to_have_text('REPOS', timeout=LONG)
 
 
 def test_points_ajout_patrouille_suppression(page):
@@ -366,7 +365,7 @@ def test_camera_coupee_en_veille_rendue_au_reveil(page, factice):
     factice.bus.publier('/argos/commande', rf.Msg(data='veille'))
     expect(page.locator('#service-message-video')).to_contain_text('EN VEILLE', timeout=LONG)
     expect(page.locator('#service-video')).not_to_have_attribute('src', re.compile('.'))
-    page.click('#btn-repos')
+    factice.bus.publier('/argos/commande', rf.Msg(data='repos'))    # réveil
     expect(page.locator('#service-en-direct')).to_have_text('EN DIRECT', timeout=LONG)
 
 
@@ -412,11 +411,11 @@ def test_repartiteur_muet_puis_reponse_tardive(page, factice):
     expect(page.locator('body')).to_have_class(re.compile('robot-muet'), timeout=6000)
     expect(page.locator('#bandeau-liaison')).to_be_visible()
     expect(page.locator('#bandeau-liaison')).to_contain_text('ne répond pas')
-    page.click('#btn-repos')
-    attendre_toast(page, 'Repos', 'erreur', 'ne répond pas', timeout=6000)
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'erreur', 'ne répond pas', timeout=6000)
     # Le robot repart : la commande attendait dans la file, le toast se met à jour.
     factice.repartiteur_suspendu.clear()
-    attendre_toast(page, 'Repos', 'ok', timeout=8000)
+    attendre_toast(page, 'Veille', 'ok', timeout=8000)
     expect(page.locator('#bandeau-liaison')).to_be_hidden(timeout=5000)
 
 
@@ -425,15 +424,16 @@ def test_liaison_coupee_resultat_inconnu_puis_reconnexion(page, factice):
     # être vraiment arrêté (robot muet), sinon il traite la commande avant la coupure.
     factice.repartiteur_suspendu.set()
     expect(page.locator('body')).to_have_class(re.compile('robot-muet'), timeout=6000)
-    page.click('#btn-repos')
-    expect(toast(page, 'Repos')).to_be_visible()
+    page.click('#btn-veille')
+    expect(toast(page, 'Veille')).to_be_visible()
     factice.rosbridge.couper_clients()
-    attendre_toast(page, 'Repos', 'erreur', 'résultat inconnu', timeout=5000)
+    attendre_toast(page, 'Veille', 'erreur', 'résultat inconnu', timeout=5000)
     expect(temoin(page, 'Liaison')).to_have_attribute('data-niveau', 'panne')
     factice.repartiteur_suspendu.clear()
     # Reconnexion seule (essai toutes les 3 s), puis état retrouvé.
     attendre_robot(page)
-    expect(page.locator('#etiquette-etat')).to_have_text('REPOS')
+    # « veille » traitée à la reprise : VEILLE si le robot est placé, sinon REPOS.
+    expect(page.locator('#etiquette-etat')).to_have_text(re.compile('^(VEILLE|REPOS)$'))
     expect(page.locator('#bandeau-liaison')).to_be_hidden()
 
 
@@ -502,8 +502,8 @@ def test_page_cachee_coupe_les_flux_sans_doublon(page, factice):
     }""")
     assert ecouteurs == 1
     attendre_robot(page)                                  # santé revenue, actualisation faite
-    page.click('#btn-repos')
-    attendre_toast(page, 'Repos', 'ok')
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'ok')
 
 
 def test_obstacles_de_nav2_seulement_carte_a_l_ecran(page, factice):
@@ -548,8 +548,8 @@ def test_rechargement_retrouve_l_etat(page, factice):
 
 def test_commande_sans_liaison_dite(page, factice):
     factice.rosbridge.bloque = True        # la page croit être reliée, rien ne passe
-    page.click('#btn-repos')
-    attendre_toast(page, 'Repos', 'erreur', 'ne répond pas', timeout=6000)
+    page.click('#btn-veille')
+    attendre_toast(page, 'Veille', 'erreur', 'ne répond pas', timeout=6000)
     factice.rosbridge.bloque = False
 
 

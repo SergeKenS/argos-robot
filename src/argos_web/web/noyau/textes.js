@@ -12,7 +12,7 @@ export function commandeEnClair(texte) {
     case "patrouille": return "Lancer la patrouille";
     case "base": return "Retour à la base";
     case "repos": return "Repos";
-    case "veille": return "Mettre en veille";
+    case "veille": return "Veille";
     case "manuel": return "Prendre les commandes";
     case "aligner": return "Aligner le corps sur la tête";
     case "ajouter": return `Enregistrer le point ${nom}`;

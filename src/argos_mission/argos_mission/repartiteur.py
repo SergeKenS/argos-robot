@@ -269,23 +269,23 @@ class Repartiteur(BasicNavigator):
                 self.repondre(identifiant, 'refus', 'Trop de commandes en attente : réessayer.')
             return
         commande = (identifiant, texte, time.monotonic())
-        if protocole.premier_mot(texte) == 'repos':
+        if protocole.premier_mot(texte) in protocole.ARRETS:
             self.passer_devant(commande)
         else:
             self.file.append(commande)
         if identifiant is not None:
             self.repondre(identifiant, 'recu')
 
-    def passer_devant(self, repos):
-        """« repos » passe en tête de file ; les mouvements en attente sont annulés."""
+    def passer_devant(self, arret):
+        """« repos » ou « veille » passe en tête de file ; les mouvements en attente sont annulés."""
         gardees = deque()
         for identifiant, texte, heure in self.file:
             if protocole.premier_mot(texte) in protocole.GARDEES_PAR_REPOS:
                 gardees.append((identifiant, texte, heure))
             elif identifiant is not None:
-                self.repondre(identifiant, 'refus', f'« {texte} » annulée : Repos demandé.')
+                self.repondre(identifiant, 'refus', f'« {texte} » annulée : arrêt demandé.')
         self.file = gardees
-        self.file.appendleft(repos)
+        self.file.appendleft(arret)
 
     def repondre(self, identifiant, statut, texte='', etat=None):
         self.pub_reponse.publish(String(data=protocole.reponse(identifiant, statut, texte, etat)))

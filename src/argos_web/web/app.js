@@ -148,8 +148,8 @@ function demarrer() {
     else if (!actualise) actualiser();
   });
 
-  for (const id of ["btn-repos", "btn-repos-tiroir"]) {
-    brancher($(id), () => { fermerMenu(); return "repos"; });
+  for (const id of ["btn-veille", "btn-veille-tiroir"]) {
+    brancher($(id), () => { fermerMenu(); return "veille"; });
   }
   // Menu : ouvert par ☰, fermé par la croix, à côté, ou Échap.
   document.addEventListener("ouvrir-menu", ouvrirMenu);
