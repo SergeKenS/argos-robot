@@ -18,7 +18,7 @@ dans la recette du matin (fin de ce fichier).
 |---|---|---|---|
 | Commandes texte (appel, base, patrouille, repos, veille, points, carte, cartographie, manuel, aligner, redémarrer) | page → `/argos/commande` → répartiteur → rôle → Nav2 / SLAM | Aucune : la page écrit « → Aller à X » au journal **avant** toute réponse | Répartiteur et rôles : oui (faux ROS). Page : non |
 | Refus d'une commande | rôle → `signaler()` → `/argos/journal` | Une ligne de journal, sans lien avec la commande | Oui côté robot |
-| Conduite Manuel | page → `/argos/manuel/corps` (10/s) → répartiteur → `cmd_vel` → `pont_moteurs` ; avec LiDAR (depuis 2026-12-06) : → `cmd_vel_smoothed` → `collision_monitor` → `cmd_vel` | Jauge de vitesse (odométrie) ; témoin Obstacle | Rôle : oui. Page : oui |
+| Conduite Manuel | page → `/argos/manuel/corps` (10/s) → répartiteur → `cmd_vel` → `pont_moteurs` | Jauge de vitesse (odométrie) | Rôle : oui. Page : non |
 | Tête (Manuel et bloc Caméra) | page → `/argos/tete/vitesse` (10/s) ou `/viser` → nœud `tourelle` → série → ESP32 | Angles sur `/argos/tete/angles`, **mais** le nœud publie la consigne quand l'ESP32 se tait (voir 1.2, point 4) | Lecture des lignes « P » seulement |
 | Placement du robot | page → `/initialpose` → AMCL | Le robot bouge sur la carte quelques secondes après ; la page écrit « Robot placé » sans attendre | Non |
 | Conduite en cartographie | page → `/cmd_vel_nav` → lisseur → collision_monitor | Carte qui se dessine | Non |

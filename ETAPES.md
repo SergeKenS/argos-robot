@@ -523,22 +523,16 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 
 ## Manuel avec LiDAR (2026-12-06) : écrit, à essayer
 
-En simulation, la conduite à la main passait par `collision_monitor` (Nav2, mode
-« approach » : contour du robot projeté 1,2 s en avant, vitesse réduite pour ne
-jamais toucher) : impossible de cogner un mur. Sur le robot, le rôle Manuel parle
-directement aux roues (`cmd_vel`) : il le contourne.
-- Bouton en haut à droite de l'image (Manuel) : **SANS LIDAR** (conduite libre,
-  inchangée, choix par défaut) ou **AVEC LIDAR** (ordres sur `cmd_vel_smoothed`,
-  l'entrée de `collision_monitor`). Commandes `manuel libre` / `manuel lidar`, état
-  `MANUEL` / `MANUEL lidar`. STOP et sortie freinent toujours en direct.
-- Avec LiDAR, il faut Nav2 actif (robot placé) : sinon le robot ne bouge pas (le
-  bouton l'écrit). Repasser en SANS LIDAR si la protection gêne.
-- Contour du robot écrit dans `nav2_robot.yaml` (`FootprintApproach.points`) au
-  lieu du topic de la carte de coûts locale.
-- Témoin **Obstacle** (OBST) dans l'en-tête : orange quand `collision_monitor`
-  ralentit ou arrête le robot (trajets, cartographie, Manuel avec LiDAR).
-- À essayer : rouler vers un mur à plusieurs vitesses, en avant, en arrière, en
-  tournant ; objets bas et verre ne sont pas vus.
+Comme un capteur à ultrasons : bouton en haut à droite de l'image (Manuel),
+**SANS LIDAR** (conduite libre, inchangée, par défaut) ou **AVEC LIDAR**. Avec
+LiDAR, le rôle Manuel prend le mur le plus proche dans le sens de la marche (cône
+de ±30°, `freinage.py`) : pleine vitesse au-delà de 60 cm du bord du robot, puis
+ralentit jusqu'à l'arrêt à 25 cm. Rotations sur place libres. LiDAR muet : avance
+bloquée. Sans Nav2 : marche aussi robot non placé. Commandes `manuel lidar` /
+`manuel libre`, état `MANUEL lidar` / `MANUEL`. (Premier essai par collision_monitor
+de Nav2 : retiré, il dépendait du démarrage de la navigation.)
+À essayer : rouler vers un mur, en avant et en arrière ; objets bas et verre ne
+sont pas vus.
 
 ## Point choisi sur la carte avec sa direction (2026-12-06) : écrit, à essayer
 

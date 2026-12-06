@@ -327,7 +327,7 @@ details.bloc[open] > summary::after { content: "−"; }
   font-weight: 700; font-size: 14px; letter-spacing: 2px;
   min-height: 0; clip-path: none;   /* bouton, mais même allure que l'ancien bandeau */
 }
-/* Conduite avec LiDAR : vert, comme un témoin « ok » */
+/* Conduite avec LiDAR : vert */
 .sans-lidar.avec-lidar { border-color: var(--ok); color: var(--ok); background: rgba(11, 46, 24, .75); }
 
 /* Cadre posé sur l'image affichée : sa place et sa taille sont calculées par manuel.js */
@@ -461,7 +461,7 @@ button.stop {
   .logo { font-size: 22px; letter-spacing: 4px; }
   .entete { padding: 8px 12px; flex-wrap: nowrap; }
   .marque { gap: 10px; }
-  .entete-droite { gap: 6px; }
+  .entete-droite { gap: 10px; }
   .onglets, #btn-alimentation { display: none; }
   /* Manuel : vitesses et tête se lisent déjà sur l'image ; les blocs détaillés sont de trop. */
   .hors-portrait { display: none !important; }
@@ -479,7 +479,7 @@ button.stop {
   .sans-lidar .long { display: none; }   /* écran étroit : « SANS LIDAR » suffit */
   .liaison { font-size: 12px; gap: 6px; }
   /* Barre d'état : les témoins seuls (couleurs) ; les noms sont dans le détail. */
-  button.sante { gap: 4px; padding: 0 6px; font-size: 0; }   /* 9 témoins : tout tient sur 360 px */
+  button.sante { gap: 5px; padding: 0 8px; font-size: 0; }
   .temoin { gap: 0; }
   .mesures { display: none; }   /* trop étroit : le détail (appui) les donne */
   .regle { top: 34px; width: 66%; }

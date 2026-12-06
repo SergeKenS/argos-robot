@@ -97,11 +97,14 @@ class FauxRobot:
 
     # Rôle Manuel : roues et tête
     angles = (30.0, 5.0)     # angles de la tête (°, gauche +, haut +)
+    mur = math.inf           # distance au mur devant le robot (m) ; None = LiDAR muet
+
+    def obstacle(self, en_avant):
+        return self.mur
     cap = 0.0                # cap du corps (rad)
 
-    def conduire(self, avance, rotation, lidar=False):
-        appel = ('conduire', round(avance, 3), round(rotation, 3))
-        self.appels.append(appel + ('lidar',) if lidar else appel)
+    def conduire(self, avance, rotation):
+        self.appels.append(('conduire', round(avance, 3), round(rotation, 3)))
 
     def arreter_roues(self):
         self.appels.append(('arreter_roues',))
@@ -438,27 +441,28 @@ def test_manuel_conduite_bornee_et_stop(robot):
                             ('conduire', 0.0, 0.0)]
 
 
-def test_manuel_avec_lidar_puis_libre(robot):
-    """« manuel lidar » : ordres par collision_monitor ; « manuel libre » : comme avant."""
+def test_manuel_avec_lidar_ralentit_devant_un_mur(robot):
     manuel = Manuel(robot)
     manuel.entrer()
+    robot.mur = 0.2                      # mur tout près : libre, rien ne freine
+    robot.appels.clear()
+    manuel.conduite(0.5, 0.0)
+    assert robot.appels == [('conduire', 0.5, 0.0)]
     manuel.commande(['manuel', 'lidar'])
     assert manuel.etat() == 'MANUEL lidar'
     robot.appels.clear()
-    manuel.conduite(0.3, 0.0)
-    manuel.sortir()                     # freinage : toujours direct aux roues
-    assert robot.appels == [('conduire', 0.3, 0.0, 'lidar'), ('arreter_roues',)]
-    # Le choix est gardé quand on reprend les commandes.
-    manuel.entrer()
-    manuel.commande(['manuel'])
-    assert manuel.etat() == 'MANUEL lidar'
+    manuel.conduite(0.5, 1.0)            # avance arrêtée, rotation libre
+    robot.mur = math.inf
+    manuel.conduite(0.5, 0.0)            # plus rien devant : pleine vitesse
+    assert robot.appels == [('conduire', 0.0, 1.0), ('conduire', 0.5, 0.0)]
+    # LiDAR muet : avance bloquée, signalé une seule fois.
+    robot.mur = None
+    manuel.conduite(0.5, 0.0)
+    manuel.conduite(0.5, 0.0)
+    assert robot.appels[-1] == ('conduire', 0.0, 0.0)
+    assert robot.niveaux() == ['avertissement']
     manuel.commande(['manuel', 'libre'])
     assert manuel.etat() == 'MANUEL'
-    manuel.commande(['manuel', 'danser'])
-    assert robot.niveaux() == ['avertissement']
-    robot.appels.clear()
-    manuel.conduite(0.3, 0.0)
-    assert robot.appels == [('conduire', 0.3, 0.0)]
 
 
 def test_manuel_aligner(robot):

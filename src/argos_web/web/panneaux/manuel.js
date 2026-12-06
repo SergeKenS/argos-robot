@@ -5,8 +5,8 @@
 // Écran tactile : deux joysticks.
 // Les ordres ne partent que si le robot est en mode MANUEL et ce panneau visible.
 // L'image de la caméra aussi : aucun flux sous le voile « Prendre les commandes ».
-// Bouton en haut à droite de l'image : conduite libre (à vue, comme avant) ou avec
-// LiDAR (collision_monitor de Nav2 ralentit puis arrête le robot devant un obstacle).
+// Bouton en haut à droite de l'image : conduite libre (à vue) ou avec LiDAR (le
+// robot ralentit puis s'arrête devant un mur, roles/manuel.py et freinage.py).
 
 import { Croix } from "../outils/croix.js";
 import { Joystick } from "../outils/joystick.js";
@@ -72,7 +72,6 @@ function initialiser(r) {
   robot.ecouter("connexion", majVoile);
   robot.ecouter("deconnexion", () => { stop(); majVoile(); });
   robot.ecouter("etat", () => { if (!commandesPermises()) stop(); majVoile(); majModeLidar(); });
-  robot.ecouter("sante", majModeLidar);
   // Robot muet (Wi-Fi qui décroche sans couper la liaison...) : on freine et on
   // n'accepte plus d'ordre de mouvement jusqu'à son retour.
   robot.ecouter("vivant", (vivant) => { if (!vivant && robot.visible === "manuel") stop(); });
@@ -107,17 +106,13 @@ function initialiser(r) {
 function avecLidar() { return robot.etat.mode === "MANUEL" && robot.etat.cible === "lidar"; }
 function majModeLidar() {
   const bouton = $("btn-mode-lidar"), lidar = avecLidar();
-  // Avec LiDAR, les ordres passent par Nav2 : s'il n'est pas actif, rien ne passe.
-  const bloque = lidar && robot.sante && robot.sante.navigation !== "active";
-  bouton.classList.toggle("avec-lidar", lidar && !bloque);
-  bouton.replaceChildren(lidar ? "AVEC LIDAR" : "SANS LIDAR");
+  bouton.classList.toggle("avec-lidar", lidar);
   const suite = document.createElement("span");
   suite.className = "long";
-  suite.textContent = !lidar ? " · CONDUITE À VUE"
-    : bloque ? " · NAVIGATION ARRÊTÉE, LE ROBOT NE BOUGE PAS" : " · FREINE DEVANT LES OBSTACLES";
-  bouton.append(suite);
+  suite.textContent = lidar ? " · RALENTIT DEVANT LES MURS" : " · CONDUITE À VUE";
+  bouton.replaceChildren(lidar ? "AVEC LIDAR" : "SANS LIDAR", suite);
   bouton.title = lidar ? "Appuyer pour conduire sans LiDAR (libre, à vue)"
-    : "Appuyer pour conduire avec le LiDAR (ralentit puis s'arrête devant un obstacle)";
+    : "Appuyer pour que le robot ralentisse puis s'arrête devant les murs";
 }
 
 // ===== Permissions ===============================================================

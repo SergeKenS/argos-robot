@@ -30,7 +30,7 @@ sont toutes traitées, dans l'ordre ; une commande trop ancienne est refusée.
 
 Publié :
   /argos/etat    : « REPOS », « VEILLE », « APPEL alpha », « PATROUILLE beta », « ECHEC alpha »,
-                   « CARTOGRAPHIE », « CARTOGRAPHIE <carte> », « MANUEL », « MANUEL lidar »
+                   « CARTOGRAPHIE »
   /argos/points  : points, patrouille, carte actuelle, cartes disponibles (JSON)
   /argos/journal : messages pour l'utilisateur (JSON : niveau, texte)
   /argos/position : dernière position AMCL, republiée sur « actualiser »
@@ -38,14 +38,11 @@ Publié :
   /argos/reponse : réponses aux commandes qui portent un identifiant (JSON)
   /argos/sante   : santé du robot (JSON), une fois par seconde, seulement si
                    quelqu'un écoute (la page)
-  cmd_vel        : conduite du rôle Manuel libre (vers pont_moteurs)
-  cmd_vel_smoothed : conduite du rôle Manuel avec LiDAR (vers collision_monitor de
-                   Nav2, qui ralentit puis arrête le robot devant un obstacle)
+  cmd_vel        : conduite du rôle Manuel (vers pont_moteurs)
   /argos/tete/viser : angles visés par la tête (« aligner » du rôle Manuel)
 Reçu, en plus des commandes : /argos/manuel/corps (conduite de la page),
   odom (cap du corps), /argos/tete/angles (angles de la tête),
-  /argos/tete/etat (« ok » ou « muette », nœud tourelle),
-  collision_monitor_state (obstacle proche : témoin de la page).
+  /argos/tete/etat (« ok » ou « muette », nœud tourelle).
 
 Usage :
   ros2 run argos_mission repartiteur --ros-args -p fichier_points:=<chemin du YAML>
@@ -64,7 +61,6 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist, Vector3
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
-from nav2_msgs.msg import CollisionMonitorState
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -74,6 +70,7 @@ from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 
 from argos_mission import cycle_de_vie
+from argos_mission import freinage
 from argos_mission import protocole
 from argos_mission import systeme
 from argos_mission.cartes import Cartes, ORIGINE
@@ -251,13 +248,6 @@ class Repartiteur(BasicNavigator):
         self.create_subscription(PoseWithCovarianceStamped, 'pose', self.recevoir_pose_slam, 10)
         # Rôle Manuel : conduite de la page, cap du corps, angles de la tête.
         self.pub_vitesse = self.create_publisher(Twist, 'cmd_vel', 10)
-        # Manuel avec LiDAR : entrée de collision_monitor (même topic que la sortie
-        # du lisseur de vitesse de Nav2, voir nav2_params.yaml).
-        self.pub_vitesse_lidar = self.create_publisher(Twist, 'cmd_vel_smoothed', 10)
-        # collision_monitor ne publie son état que quand il change.
-        self.obstacle = False          # vrai : il ralentit ou arrête le robot
-        self.create_subscription(CollisionMonitorState, 'collision_monitor_state',
-                                 self.recevoir_obstacle, 10)
         self.pub_tete = self.create_publisher(Vector3, '/argos/tete/viser', 10)
         self.create_subscription(Twist, '/argos/manuel/corps', self.recevoir_conduite, 10)
         self.create_subscription(Odometry, 'odom', self.recevoir_odometrie, 10)
@@ -333,9 +323,6 @@ class Repartiteur(BasicNavigator):
                 self.repondre(identifiant, 'ok',
                               f'Robot placé : x {position.x:.2f}, y {position.y:.2f}.',
                               self.etat_publie)
-
-    def recevoir_obstacle(self, msg):
-        self.obstacle = msg.action_type != CollisionMonitorState.DO_NOTHING
 
     def recevoir_scan(self, message):
         self.heure_scan = time.monotonic()
@@ -650,18 +637,33 @@ class Repartiteur(BasicNavigator):
     def publier_points(self):
         self.pub_points.publish(String(data=json.dumps(self.cartes.donnees())))
 
-    def conduire(self, avance, rotation, lidar=False):
+    def conduire(self, avance, rotation):
         """Ordre direct aux roues (m/s, rad/s).
 
         0 = freinage ; ne plus rien envoyer = roue libre après 0,3 s (pont_moteurs).
         """
         message = Twist()
         message.linear.x, message.angular.z = float(avance), float(rotation)
-        # lidar : par collision_monitor (Nav2 doit être actif, sinon rien ne passe).
-        (self.pub_vitesse_lidar if lidar else self.pub_vitesse).publish(message)
+        self.pub_vitesse.publish(message)
 
     def arreter_roues(self):
         self.conduire(0.0, 0.0)
+
+    def obstacle(self, en_avant):
+        """Distance (m) du bord du robot au mur le plus proche devant (ou derrière).
+
+        math.inf : rien dans le cône. None : pas de scan récent (LiDAR muet ou à
+        l'arrêt). Le scan n'est décodé qu'ici, seulement quand on en a besoin.
+        """
+        if self.scan_brut is None or time.monotonic() - self.heure_scan > LIDAR_MUET:
+            return None
+        try:
+            scan = deserialize_message(self.scan_brut, LaserScan)
+            distance = freinage.distance_obstacle(scan.ranges, scan.angle_min,
+                                                  scan.angle_increment, self.lidar[2], en_avant)
+        except (AttributeError, TypeError, ValueError):
+            return None                 # message incomplet (robot factice)
+        return math.inf if distance is None else distance
 
     def viser_tete(self, gauche, haut):
         """Angles visés par la tête (°, par rapport au centre ; gauche +, haut +)."""
@@ -914,7 +916,6 @@ class Repartiteur(BasicNavigator):
             'place': self.place,
             'roues': self.cap_corps() is not None,
             'lidar': self.heure_scan is not None and maintenant - self.heure_scan < LIDAR_MUET,
-            'obstacle': self.obstacle,    # collision_monitor ralentit ou arrête le robot
             'tete': tete,
             'veille': self.endormi,       # navigation et LiDAR arrêtés exprès
             'file': len(self.file),

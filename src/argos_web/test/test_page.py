@@ -446,24 +446,17 @@ def test_manuel_tete_conduite_et_stop(page, factice):
     expect(t).not_to_have_attribute('data-statut', 'en-cours', timeout=10000)
 
 
-def test_manuel_avec_lidar_puis_libre(page, factice):
-    """Bouton « SANS LIDAR » : conduite par collision_monitor, puis retour à la conduite libre."""
+def test_manuel_avec_lidar_puis_libre(page):
+    """Bouton « SANS LIDAR » : conduite avec freinage LiDAR, puis retour à la conduite libre."""
     prendre_les_commandes(page)
     bouton = page.locator('#btn-mode-lidar')
     expect(bouton).to_contain_text('SANS LIDAR')
     bouton.click()
     attendre_toast(page, 'Conduite avec LiDAR', 'ok')
     expect(bouton).to_contain_text('AVEC LIDAR')
-    expect(temoin(page, 'Obstacle')).to_have_attribute('data-niveau', 'ok', timeout=LONG)
-    protegees = factice.bus.espionner('/cmd_vel_smoothed')
-    tenir(page, 'w', 0.4)
-    assert any(v['linear']['x'] > 0 for v in protegees)
     bouton.click()
     attendre_toast(page, 'Conduite libre', 'ok')
     expect(bouton).to_contain_text('SANS LIDAR')
-    directes = factice.bus.espionner('/cmd_vel')
-    tenir(page, 'w', 0.4)
-    assert any(v['linear']['x'] > 0 for v in directes)
 
 
 def test_tete_muette_signalee(page, factice):

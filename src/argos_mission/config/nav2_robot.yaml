@@ -56,9 +56,3 @@ global_costmap:
 collision_monitor:
   ros__parameters:
     base_frame_id: "base_link"
-    # Contour du robot écrit ici (le footprint ci-dessus + 1 cm de marge), au lieu
-    # du topic publié par la carte de coûts locale : collision_monitor n'en dépend
-    # plus. « points » l'emporte sur footprint_topic (vérifié dans polygon.cpp de
-    # Nav2 Jazzy). Sert aussi au rôle Manuel avec LiDAR.
-    FootprintApproach:
-      points: "[[0.20, 0.0825], [0.20, -0.0825], [-0.09, -0.0825], [-0.09, 0.0825]]"

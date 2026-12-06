@@ -294,9 +294,6 @@ def faux_rclpy():
         'lifecycle_msgs': module('lifecycle_msgs'),
         'lifecycle_msgs.msg': types.SimpleNamespace(State=Msg(PRIMARY_STATE_ACTIVE=3)),
         'lifecycle_msgs.srv': types.SimpleNamespace(GetState=msg('GetState')),
-        'nav2_msgs': module('nav2_msgs'),
-        'nav2_msgs.msg': types.SimpleNamespace(
-            CollisionMonitorState=msg('CollisionMonitorState')),
         'nav_msgs': module('nav_msgs'),
         'nav_msgs.msg': types.SimpleNamespace(OccupancyGrid=msg('Grille'), Odometry=msg('Odom')),
         'sensor_msgs': module('sensor_msgs'),

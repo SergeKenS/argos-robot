@@ -6,12 +6,11 @@ ce rôle ne s'en sert que pour « aligner ».
 Entrée : « manuel » (bouton « Prendre les commandes ») ; sortie : « repos » ou un
 autre rôle. État publié : « MANUEL » (libre) ou « MANUEL lidar ».
 
-Deux façons de conduire (choix gardé jusqu'au prochain changement, libre au départ) :
-  « manuel libre » : ordres envoyés tels quels aux roues (comportement d'origine) ;
-  « manuel lidar » : ordres passés par collision_monitor de Nav2, qui ralentit puis
-                     arrête le robot devant un obstacle vu par le LiDAR. Ne marche
-                     que si Nav2 est actif (robot placé) ; sinon le robot ne bouge pas.
-Le freinage (STOP, sortie du rôle) va toujours directement aux roues.
+Deux façons de conduire (choix gardé, libre au départ) :
+  « manuel libre » : ordres envoyés tels quels aux roues ;
+  « manuel lidar » : l'avance ralentit devant un mur vu par le LiDAR, jusqu'à
+                     l'arrêt (freinage.py). Rotations sur place libres. LiDAR muet :
+                     l'avance est bloquée (repasser en libre pour conduire à vue).
 
 Conduite, reçue de la page (/argos/manuel/corps) et relayée aussitôt, bornée à
 AVANCE_MAX et ROTATION_MAX. Comportement validé au banc d'essai (essais/appli/) :
@@ -25,6 +24,7 @@ tait (cap inconnu) ou s'il dure trop (roue bloquée).
 """
 import math
 
+from argos_mission import freinage
 from argos_mission.roles import Role
 
 AVANCE_MAX = 0.70        # m/s : vitesse maximale des roues (pont_moteurs, mesurée)
@@ -53,7 +53,8 @@ class Manuel(Role):
     def __init__(self, robot):
         """Au départ : pas d'alignement en cours, conduite libre."""
         super().__init__(robot)
-        self.lidar = False       # vrai : conduite par collision_monitor (« manuel lidar »)
+        self.lidar = False        # vrai : freinage LiDAR (« manuel lidar »)
+        self.lidar_muet = False   # déjà signalé : on ne le répète pas à chaque ordre
         self.alignement = None   # (cap de départ, angle à tourner en rad, hauteur de la tête)
         self.tics = 0            # tics restants avant d'abandonner l'alignement
 
@@ -82,10 +83,24 @@ class Manuel(Role):
 
     def conduite(self, avance, rotation):
         if self.alignement is None:
-            self.robot.conduire(borner(avance, AVANCE_MAX), borner(rotation, ROTATION_MAX),
-                                lidar=self.lidar)
+            avance = borner(avance, AVANCE_MAX)
+            if self.lidar and avance != 0:
+                avance = self.freiner(avance)
+            self.robot.conduire(avance, borner(rotation, ROTATION_MAX))
         elif avance == 0 and rotation == 0:
             self.arreter_alignement('Alignement annulé (STOP).')
+
+    def freiner(self, avance):
+        """Avance permise devant le mur le plus proche dans le sens de la marche."""
+        distance = self.robot.obstacle(avance > 0)
+        if distance is None:
+            if not self.lidar_muet:
+                self.robot.signaler('avertissement', 'LiDAR muet : avance bloquée. '
+                                    'Repasser SANS LIDAR pour conduire à vue.')
+            self.lidar_muet = True
+            return 0.0
+        self.lidar_muet = False
+        return freinage.limiter(avance, distance)
 
     def arreter_alignement(self, texte, niveau='info'):
         self.alignement = None
@@ -115,8 +130,7 @@ class Manuel(Role):
             return
         # La tête compense ce que le corps a déjà tourné : le regard ne bouge pas.
         self.robot.viser_tete(math.degrees(reste), hauteur)
-        self.robot.conduire(0.0, borner(GAIN_ALIGNER * reste, ROTATION_ALIGNER),
-                            lidar=self.lidar)
+        self.robot.conduire(0.0, borner(GAIN_ALIGNER * reste, ROTATION_ALIGNER))
 
     def sortir(self):
         self.alignement = None

@@ -80,6 +80,7 @@ src/
 │   │   ├── repartiteur.py       ✔ aiguillage, file des commandes, santé du robot
 │   │   ├── protocole.py         ✔ format des commandes et des réponses, sans ROS
 │   │   ├── localisation.py      ✔ le LiDAR colle-t-il à la carte ? (témoin), sans ROS
+│   │   ├── freinage.py          ralentir devant un mur en Manuel avec LiDAR, sans ROS
 │   │   ├── processeur.py        ✔ charge et température du Pi (santé), sans ROS
 │   │   ├── systeme.py           ✔ redémarrer le programme, éteindre le Pi (menu ⏻)
 │   │   ├── organes.py           ○ qui tient la tête (quand Suivi la prendra ; aujourd'hui
@@ -127,7 +128,8 @@ Les fichiers marqués « OBSOLÈTE » seront supprimés au nettoyage.
 | `roles/__init__.py` | Le modèle commun `Role` et les règles | non |
 | `roles/service.py` | Appel, base, patrouille, échec | non |
 | `roles/cartographie.py` | Nouvelle carte, ou carte actuelle complétée : enregistrer ou abandonner | non |
-| `roles/manuel.py` | Conduite depuis la page, aligner le corps sur la tête | non |
+| `roles/manuel.py` | Conduite depuis la page (libre ou avec LiDAR), aligner le corps sur la tête | non |
+| `freinage.py` | Mur le plus proche dans le sens de la marche, vitesse permise | non |
 | `protocole.py` | Format des commandes et des réponses, file | non |
 | `localisation.py` | Part des points du LiDAR sur les murs (témoin Localisation) | non |
 | `processeur.py` | Charge et température du Pi | non |

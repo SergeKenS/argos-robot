@@ -190,9 +190,6 @@ def robot(tmp_path, monkeypatch):
         'lifecycle_msgs.msg': faux_module('lifecycle_msgs.msg',
                                           State=Objet(PRIMARY_STATE_ACTIVE=3)),
         'lifecycle_msgs.srv': faux_module('lifecycle_msgs.srv', GetState=Objet()),
-        'nav2_msgs': faux_module('nav2_msgs'),
-        'nav2_msgs.msg': faux_module('nav2_msgs.msg',
-                                     CollisionMonitorState=Objet(DO_NOTHING=0)),
         'sensor_msgs': faux_module('sensor_msgs'),
         'sensor_msgs.msg': faux_module('sensor_msgs.msg', LaserScan=Objet),
         'nav_msgs': faux_module('nav_msgs'),
@@ -453,26 +450,19 @@ def test_manuel_conduite_relayee_seulement_en_manuel(robot):
     assert etats(robot)[-1] == 'APPEL alpha'
 
 
-def test_manuel_avec_lidar_passe_par_collision_monitor(robot):
-    """« manuel lidar » : conduite sur cmd_vel_smoothed (collision_monitor) ; libre : cmd_vel."""
-    ordre = Objet(linear=Objet(x=0.3), angular=Objet(z=0.0))
+def test_manuel_avec_lidar_freine_avec_le_dernier_scan(robot):
+    """« manuel lidar » : mur à 0,3 m devant le LiDAR (simulation : au centre) → arrêt."""
     robot.traiter_commande('manuel lidar')
     assert etats(robot)[-1] == 'MANUEL lidar'
-    direct = len(robot.editeurs['cmd_vel'].messages)
+    vu = []
+    robot.conduire = lambda avance, rotation: vu.append(avance)
+    robot.lidar = (0.0, 0.0, 0.0)                 # LiDAR au centre, à l'endroit
+    robot.recevoir_scan(Objet(ranges=[0.3] * 4, angle_min=-0.1, angle_increment=0.05))
+    ordre = Objet(linear=Objet(x=0.5), angular=Objet(z=0.0))
     robot.recevoir_conduite(ordre)
-    assert len(robot.editeurs['cmd_vel_smoothed'].messages) == 1
-    assert len(robot.editeurs['cmd_vel'].messages) == direct
-    robot.traiter_commande('manuel libre')
+    robot.recevoir_scan(Objet(ranges=[5.0] * 4, angle_min=-0.1, angle_increment=0.05))
     robot.recevoir_conduite(ordre)
-    assert len(robot.editeurs['cmd_vel'].messages) == direct + 1
-    assert etats(robot)[-1] == 'MANUEL'
-
-
-def test_obstacle_signale_par_collision_monitor(robot):
-    robot.recevoir_obstacle(Objet(action_type=3))      # APPROACH : il ralentit
-    assert robot.obstacle
-    robot.recevoir_obstacle(Objet(action_type=0))      # DO_NOTHING
-    assert not robot.obstacle
+    assert vu == [0.0, 0.5]
 
 
 def test_actualiser_republie_etat_et_points(robot):
@@ -677,7 +667,7 @@ def test_sante_seulement_si_quelqu_un_ecoute(robot):
     assert 'processeur' in recue and 'temperature' in recue
     del recue['processeur'], recue['temperature']
     assert recue == {'role': 'REPOS', 'occupe': None, 'navigation': 'absente',
-                     'place': False, 'roues': False, 'lidar': False, 'obstacle': False,
+                     'place': False, 'roues': False, 'lidar': False,
                      'tete': 'absente', 'veille': False, 'file': 0,
                      'localisation': None}
     assert robot.minuteries == [robot.surveiller]     # elle tourne aussi pendant les attentes
