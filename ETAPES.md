@@ -524,6 +524,15 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
+## Lancement commun robot et simulation (2026-12-06) : en service sur le robot
+
+`launch/autonomie.launch.py` : localisation, SLAM, Nav2, garde_manuel, répartiteur,
+page. `robot.launch.py` (pilotes) et `argos.launch.py` (Gazebo) l'incluent avec
+`simulation:=false|true` : un seul endroit à changer, même comportement.
+Sur le robot : mêmes nœuds et mêmes paramètres qu'avant (comparés), placement et
+appel essayés. **Simulation pas encore relancée** (PC Ubuntu éteint) : elle n'utilise
+plus `localization_launch.py` de nav2_bringup mais les mêmes nœuds que le robot.
+
 ## Cartes du robot hors du dépôt (2026-12-06) : en service
 
 Le dépôt GitHub est public : la carte de la maison et ses points n'y sont plus
@@ -545,7 +554,8 @@ lancée par `robot.launch.py` avec son propre gestionnaire, réglée dans
 garde sort sur `cmd_vel`. Mode « approach » : le contour du robot est projeté sur
 sa trajectoire (courbes et rotations comprises), le robot ralentit et s'arrête
 avant de toucher. Ni carte ni placement requis. LiDAR muet (> 0,5 s) : robot
-arrêté. Pas en simulation.
+arrêté. En simulation aussi depuis `autonomie.launch.py` (contour du vrai robot, plus
+petit que le TurtleBot3 ; pas encore essayé en simulation).
 Validé au robot : plus fiable qu'un premier essai fait main (`freinage.py`, cône
 de ±30°, retiré). Limite : objets bas et verre ne sont pas vus. Sur le Pi :
 `ros2 lifecycle get /garde_manuel` doit donner `active`.

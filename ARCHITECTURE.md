@@ -45,7 +45,7 @@ sa mission et reste au repos (puis en veille).
 
 | Paquet | Rôle | Où il tourne |
 |---|---|---|
-| `argos_mission` | Répartiteur et rôles, lancement (`argos.launch.py`), paramètres Nav2 | PC (simulation), Pi (robot réel) |
+| `argos_mission` | Répartiteur et rôles, lancement (`autonomie.launch.py`, commun), paramètres Nav2 | PC (simulation), Pi (robot réel) |
 | `argos_web` | Page web (rosbridge + serveur HTTP) | PC, Pi |
 | `argos_base` | Pilotes du robot réel : `pont_moteurs` (carte moteurs Yahboom : `cmd_vel` vers les roues, encodeurs vers `/odom` et `odom -> base_link`, chien de garde, roues bloquées ou qui patinent), `tourelle` (tête), `camera` (image) | Pi seulement |
 
@@ -90,7 +90,8 @@ src/
 │   │   │   ├── manuel.py        ✔
 │   │   │   └── suivi.py, observation.py     ○
 │   │   └── competences/         ○ (avec le LiDAR)
-│   ├── launch/   argos.launch.py ✔ (simulation), robot.launch.py ✔ (vrai robot)
+│   ├── launch/   autonomie.launch.py ✔ (commun : Nav2, garde, répartiteur, page),
+│   │             argos.launch.py ✔ (+ Gazebo), robot.launch.py ✔ (+ pilotes)
 │   └── test/
 │
 └── argos_web/               l'application (téléphone, tablette, PC)
@@ -228,11 +229,9 @@ Par rapport à la proposition du 2026-11-12 et au code d'avant :
 - **`aller_a.py` n'est plus utilisé** par le répartiteur (voir Fichiers obsolètes).
 
 Points faibles connus, non traités ici (voir la feuille de route dans `ETAPES.md`) :
-- `argos.launch.py` lance toujours la simulation : pas encore de lancement pour le
-  robot réel (il devra démarrer `pont_moteurs` au lieu de Gazebo).
 - La page et rosbridge n'ont aucune protection. La page parle directement à Nav2
   pour le pilotage manuel, le placement et la marge.
-- La liste des serveurs de navigation existe en double (`argos.launch.py` et
+- La liste des serveurs de navigation existe en double (`autonomie.launch.py` et
   `cycle_de_vie.py`).
 - Les réglages (ex. marge de sécurité) ne sont pas sauvegardés.
 
