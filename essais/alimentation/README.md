@@ -58,6 +58,20 @@ depuis la batterie du robot, avant de tout assembler.
   (309 relevés) : **min 4,999 V, moyenne 5,050 V, max 5,070 V**, aucun manque de
   courant (`get_throttled` 0x0), aucune coupure USB dans le journal du noyau.
 
+## Robot à l'arrêt : qui consomme ? (2026-12-05)
+
+Pi mesuré par sa propre puce d'alimentation (`puissance_pi.sh`, sur le Pi ; sans
+les appareils USB ni les pertes du convertisseur) :
+
+| | Repos (Nav2, LiDAR) | Veille |
+|---|---|---|
+| Pi 5 (processeur, mémoire, Wi-Fi) | 3,1 W | 2,3 W |
+
+Dont, en veille : processeur 0,5 W, Wi-Fi 0,4 W, le reste (mémoire, circuits) ~1,4 W.
+Non mesurés (pas de capteur de courant) : LiDAR (arrêté en veille), caméra
+(fermée), ESP32 de la tête, carte moteurs, pertes du convertisseur 12 V → 5 V.
+Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA226).
+
 ## Règles de sécurité
 
 - La batterie peut fournir 10 A : jamais de fils tordus ensemble ni de ruban
