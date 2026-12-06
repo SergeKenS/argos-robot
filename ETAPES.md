@@ -493,7 +493,9 @@ s'exécute.
 Pilote du LiDAR corrigé pour que `/stop_motor` l'arrête vraiment
 (`essais/lidar/sllidar_arret.patch`, voir `essais/lidar/README.md`).
 Essayé sur le robot : endormir 1,6 s, réveil 5,9 s (LiDAR qui redémarre). Processeur :
-16,2 % au repos, 5,9 % en veille (`essais/processeur/MESURES.md`).
+16,2 % au repos, 5,9 % en veille ; puis **2,4 %** avec, en veille, la boucle des
+roues à 2 Hz (pont_moteurs lit /argos/etat) et celle du répartiteur espacée
+(`essais/processeur/MESURES.md`).
 Page : en veille, l'image de la caméra (bloc Caméra de Service) est coupée ; elle
 revient seule au réveil (caméra et Wi-Fi consomment tant qu'on regarde).
 Reste à essayer : la veille automatique après 2 min.

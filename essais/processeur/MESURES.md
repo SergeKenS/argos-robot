@@ -27,3 +27,5 @@ Autres = ROS 2, système, SSH. Version = commit du code sur le Pi.
 | 2026-12-05 | feb50ab | veille | 30 s | **9.6 %** | 8 | 12 | 6 | 2 | 0 | 0 | 7 | 0 | 2 | 55 °C | veille : Nav2 en pause, LiDAR toujours actif (pilote) |
 | 2026-12-05 | feb50ab | veille | 30 s | **5.9 %** | 5 | 9 | 5 | 0 | 0 | 0 | 0 | 0 | 4 | 53 °C | veille : Nav2 en pause, LiDAR arrêté (pilote corrigé) |
 | 2026-12-05 | c67383b | veille | 30 s | **7.0 %** | 6 | 9 | 7 | 0 | 0 | 0 | 7 | 0 | 0 | 53 °C | veille : avant cadences réduites (référence) |
+| 2026-12-05 | 393b114 | veille | 30 s | **11.9 %** | 20 | 11 | 6 | 1 | 0 | 1 | 6 | 0 | 1 | 54 °C | mesure ratée : prise juste après le placement, Nav2 encore en démarrage |
+| 2026-12-05 | 393b114 | veille | 30 s | **2.4 %** | 2 | 2 | 3 | 0 | 0 | 0 | 1 | 0 | 1 | 54 °C | veille : roues à 2 Hz, répartiteur espacé |
