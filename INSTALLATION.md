@@ -90,7 +90,13 @@ Image en direct : http://argos-pi.local:8081
 
 ## 8. Lancer le robot complet
 
-Sur le Pi (navigation, page, tête, caméra, cartographie) :
+Depuis le 2026-12-05, le robot démarre seul à l'allumage (service `argos`, installé
+une fois par `bash essais/raspberry/installer_demarrage.sh`) : attendre environ
+1 min, ouvrir la page, placer le robot. Redémarrer ou éteindre : menu ⏻ de la page.
+Pilote du LiDAR : appliquer `essais/lidar/sllidar_arret.patch` (voir
+`essais/lidar/README.md`), sinon la veille ne l'arrête pas.
+
+Lancement à la main (sans le service, ou pour un essai), sur le Pi :
 ```
 cd ~/Documents/Projet/argos_ws
 source /opt/ros/jazzy/setup.bash && source ~/pilotes_ws/install/setup.bash && source install/setup.bash

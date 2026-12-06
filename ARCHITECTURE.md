@@ -25,14 +25,19 @@ Chaque niveau fonctionne sans celui du dessus.
 ```
 
 Le robot ne dépend pas du superviseur : sans page ouverte ni séance, il finit
-sa mission et reste en veille.
+sa mission et reste au repos (puis en veille).
 
 ## Vocabulaire
 
 - **Rôle** : un mode du robot, un comportement complet. Un seul actif à la fois.
   Aujourd'hui : Service (appel, patrouille) et Cartographie. Appelé « fonctionnalité »
   jusqu'au 2026-11-20.
-- **Veille** : aucun rôle actif, robot immobile. État au démarrage.
+- **Repos** (`REPOS`) : aucun rôle actif, robot immobile et prêt. État au démarrage.
+  S'appelait « Veille » jusqu'au 2026-12-05.
+- **Veille** (`VEILLE`) : repos économe, après 2 min sans commande ou par la commande
+  `veille` : Nav2 en pause, LiDAR arrêté, servos de la tête relâchés, boucles des
+  roues et du répartiteur ralenties. Toute commande sauf `actualiser` réveille le
+  robot (environ 6 s) avant de s'exécuter.
 - **Outils du robot** : ce que le répartiteur offre aux rôles (aller à un
   point, annuler, signaler, cartes et points, SLAM). Écrits une fois.
 
@@ -42,17 +47,18 @@ sa mission et reste en veille.
 |---|---|---|
 | `argos_mission` | Répartiteur et rôles, lancement (`argos.launch.py`), paramètres Nav2 | PC (simulation), Pi (robot réel) |
 | `argos_web` | Page web (rosbridge + serveur HTTP) | PC, Pi |
-| `argos_base` | Pilotes du robot réel : `pont_moteurs` (carte moteurs Yahboom : `cmd_vel` vers les roues, encodeurs vers `/odom` et `odom -> base_link`, chien de garde) | Pi seulement |
+| `argos_base` | Pilotes du robot réel : `pont_moteurs` (carte moteurs Yahboom : `cmd_vel` vers les roues, encodeurs vers `/odom` et `odom -> base_link`, chien de garde, roues bloquées ou qui patinent), `tourelle` (tête), `camera` (image) | Pi seulement |
 
 `argos_base` est le niveau 1 vu par ROS : il remplace, sur le robot réel, ce que
 Gazebo fournit en simulation (`cmd_vel` et `/odom`). Même règle que pour le
-répartiteur : la logique sans ROS (`carte_yahboom.py`, `cinematique.py`) est testée
+répartiteur : la logique sans ROS (`carte_yahboom.py`, `cinematique.py`, `blocage.py`,
+`liaison_tourelle.py`) est testée
 seule (`python3 -m pytest src/argos_base/test/`). Mesures et réglages :
 `essais/moteurs/README.md`.
 
 ## Arborescence cible (décidée le 2026-11-20)
 
-✔ = existe, ★ = à créer, ○ = plus tard. Mise à jour le 2026-12-03. Chaque fichier est
+✔ = existe, ★ = à créer, ○ = plus tard. Mise à jour le 2026-12-05. Chaque fichier est
 créé à sa place, au moment où on l'écrit : pas de fichier vide en attente.
 
 ```
@@ -62,6 +68,7 @@ src/
 │   │   ├── pont_moteurs.py      ✔ nœud : roues (rampe, roue libre, freinage)
 │   │   ├── carte_yahboom.py     ✔ protocole de la carte moteurs, sans ROS
 │   │   ├── cinematique.py       ✔ calculs, sans ROS
+│   │   ├── blocage.py           ✔ roues bloquées ou qui patinent (LiDAR témoin), sans ROS
 │   │   ├── tourelle.py          ✔ nœud : tête (organe commandable dans tous les modes)
 │   │   ├── liaison_tourelle.py  ✔ protocole de l'ESP32, sans ROS
 │   │   └── camera.py            ✔ nœud : image diffusée à la page
@@ -72,6 +79,9 @@ src/
 │   ├── argos_mission/
 │   │   ├── repartiteur.py       ✔ aiguillage, file des commandes, santé du robot
 │   │   ├── protocole.py         ✔ format des commandes et des réponses, sans ROS
+│   │   ├── localisation.py      ✔ le LiDAR colle-t-il à la carte ? (témoin), sans ROS
+│   │   ├── processeur.py        ✔ charge et température du Pi (santé), sans ROS
+│   │   ├── systeme.py           ✔ redémarrer le programme, éteindre le Pi (menu ⏻)
 │   │   ├── organes.py           ○ qui tient la tête (quand Suivi la prendra ; aujourd'hui
 │   │   │                          elle obéit à la page et à « aligner »)
 │   │   ├── cartes.py, cycle_de_vie.py  ✔
@@ -99,9 +109,12 @@ src/
                                (navigateur) ; lancés par outils/verifier.py
 
 outils/                      ✔ verifier.py (tous les tests sans robot), recette_robot.py
-                               (vrai robot, depuis le PC, rapport dans essais/recettes/)
+                               (vrai robot, depuis le PC, rapport dans essais/recettes/),
+                               deployer.py (installe la branche sur le Pi),
+                               essai_navigation.py (trajets mesurés),
+                               mesure_processeur.py (feuille essais/processeur/MESURES.md)
 
-firmware/tourelle/           ★ programme de l'ESP32 (repris de essais/tourelle/)
+firmware/tourelle/           ★ programme de l'ESP32 (aujourd'hui : essais/tourelle/suivi_fluide/)
 ```
 
 Les fichiers marqués « OBSOLÈTE » seront supprimés au nettoyage.
@@ -114,8 +127,13 @@ Les fichiers marqués « OBSOLÈTE » seront supprimés au nettoyage.
 | `roles/__init__.py` | Le modèle commun `Role` et les règles | non |
 | `roles/service.py` | Appel, base, patrouille, échec | non |
 | `roles/cartographie.py` | Nouvelle carte : enregistrer ou abandonner | non |
+| `roles/manuel.py` | Conduite depuis la page, aligner le corps sur la tête | non |
+| `protocole.py` | Format des commandes et des réponses, file | non |
+| `localisation.py` | Part des points du LiDAR sur les murs (témoin Localisation) | non |
+| `processeur.py` | Charge et température du Pi | non |
+| `systeme.py` | Redémarrer le programme (service argos), éteindre le Pi | non |
 | `cartes.py` | Cartes, points nommés, patrouille, fichiers YAML | non |
-| `cycle_de_vie.py` | Démarrer et arrêter Nav2 et SLAM Toolbox (ancien `cartographie.py`) | oui |
+| `cycle_de_vie.py` | Démarrer et arrêter Nav2 et SLAM Toolbox (ancien `cartographie.py`) ; pause de Nav2 et arrêt du LiDAR pour la veille | oui |
 
 Ce qui ne dépend pas de ROS se teste sur n'importe quel PC, en une seconde :
 ```
@@ -132,12 +150,12 @@ Une classe qui hérite de `Role` :
 | `commandes` | Les commandes qu'elle comprend (premier mot) |
 | `entrees` | Celles qui la démarrent quand elle n'est pas active |
 | `exclusive` | Message de refus si elle bloque tout le reste tant qu'elle dure (Cartographie), sinon `None` |
-| `entrer()` | Démarrer. `False` si impossible : le robot reste en veille |
+| `entrer()` | Démarrer. `False` si impossible : le robot reste au repos |
 | `commande(mots)` | Traiter une de ses commandes |
 | `fin_de_tache(resultat)` | Nav2 a fini le trajet : `'reussi'`, `'echec'` ou `'annule'` |
 | `points_modifies()` | Les points ou la patrouille ont changé |
 | `sortir()` | S'arrêter proprement |
-| `etat()` | Texte publié sur `/argos/etat`. `None` = elle a fini, retour en veille |
+| `etat()` | Texte publié sur `/argos/etat`. `None` = elle a fini, retour au repos |
 
 Règles :
 1. Un rôle ne connaît pas les autres et n'importe pas ROS. Il
@@ -154,24 +172,28 @@ Règles :
 ## Aiguillage d'une commande
 
 1. Un rôle exclusif est actif et la commande n'est pas à lui : refus.
-2. `veille` : quitter le rôle actif.
+2. `repos` : quitter le rôle actif ; `veille` : le quitter et mettre le robot en veille.
 3. Commande commune (`ajouter`, `supprimer`, `definir_patrouille`, `carte`,
-   `redemarrer_navigation`) : outil du répartiteur.
+   `redemarrer_navigation`, `placer`, `actualiser`, `reveiller`, `redemarrer`,
+   `eteindre`) : outil du répartiteur. `redemarrer` (le programme) et `eteindre`
+   (le Pi) passent par `systeme.py`.
 4. Sinon, le rôle qui comprend la commande. S'il n'est pas actif :
    on quitte l'active et on entre dans celle-ci, à condition que la commande soit
    une de ses `entrees`.
-5. Après chaque action : si le rôle actif n'a plus d'état, retour en
-   veille ; puis l'état est publié s'il a changé.
+5. Après chaque action : si le rôle actif n'a plus d'état, retour au
+   repos ; puis l'état est publié s'il a changé.
 
-Les commandes et le format de `/argos/etat` sont **les mêmes qu'avant**.
+Les commandes et le format de `/argos/etat` sont **les mêmes qu'avant** (sauf le
+renommage du 2026-12-05 : `VEILLE` d'alors = `REPOS`, la commande `veille` d'alors =
+`repos`).
 
 ## Réponse à chaque commande (2026-12-03)
 
 Format dans `protocole.py`. La page envoie `{"id", "texte"}` sur `/argos/commande`
 (le texte seul reste accepté, sans réponse : terminal, anciens scripts). Le
 répartiteur range la commande dans une file (50 au plus), répond `recu` aussitôt,
-puis `ok`, `refus` ou `erreur` avec un texte, sur `/argos/reponse`. `veille` passe
-devant et vide les déplacements en attente ; une commande de déplacement restée plus
+puis `ok`, `refus` ou `erreur` avec un texte, sur `/argos/reponse`. `repos` et `veille`
+passent devant et vident les déplacements en attente ; une commande de déplacement restée plus
 de 10 s dans la file est refusée (périmée). `placer x y θ` ne répond qu'une fois la
 position reprise par AMCL.
 
@@ -179,7 +201,8 @@ Santé (`/argos/sante`, JSON, 1 fois/s, seulement si quelqu'un écoute) : rôle,
 commande en cours (et depuis quand), navigation (active / inactive / absente),
 placé, roues (odométrie fraîche), LiDAR (scan frais), tête (ok / muette / absente,
 d'après `/argos/tete/etat` publié par le nœud tourelle, qui sonde l'ESP32 quand il
-se tait).
+se tait), veille, localisation (% des points du LiDAR sur les murs), processeur et
+température du Pi.
 
 ## Décisions revues (et pourquoi)
 
@@ -195,7 +218,7 @@ Par rapport à la proposition du 2026-11-12 et au code d'avant :
   plus coûteuse : chaque changement demandait de relancer Gazebo.
 - **`ECHEC` appartient à Service**, pas au robot entier. Il reste publié tel quel.
 - **Les points et la patrouille restent des outils communs** (pas un réglage de
-  Service) : la page les modifie en veille, et Suivi ou Observation en auront besoin.
+  Service) : la page les modifie au repos, et Suivi ou Observation en auront besoin.
 - **`aller_a.py` n'est plus utilisé** par le répartiteur (voir Fichiers obsolètes).
 
 Points faibles connus, non traités ici (voir la feuille de route dans `ETAPES.md`) :
@@ -245,7 +268,7 @@ python3 essais/architecture/carto_repetee.py 5     # 5 cartographies de suite
 Il sauvegarde les points de la carte avant et les remet après.
 
 Validé le 2026-11-13 (simulation neuve, entrepôt) :
-- [x] Appel vers un point, arrivée, retour en veille
+- [x] Appel vers un point, arrivée, retour au repos
 - [x] Retour à la base
 - [x] Patrouille : boucle, point inaccessible sauté, tous inaccessibles = échec
 - [x] Supprimer un point de la patrouille en cours

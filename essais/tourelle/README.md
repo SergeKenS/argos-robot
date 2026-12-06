@@ -63,7 +63,9 @@ point de comparaison à `banc_mesure/banc.py essai3`.
   à la cible avec vitesse et accélération limitées, rattrapage du jeu des servos.
   Reçoit "bas,haut" (décimales permises), renvoie sa position "P,temps_ms,bas,haut".
   Réglages par le port série : "V,300" (°/s), "A,2000" (°/s²), "G,15",
-  "J,2.4,2.1" (jeu des servos, degrés).
+  "J,2.4,2.1" (jeu des servos, degrés). "R,1" relâche les servos (plus d'impulsions :
+  ils ne forcent plus ; veille du robot, 2026-12-05), "R,0" ou une cible les reprend.
+  Téléversé depuis le Pi : `essais/raspberry/README.md`.
 - `suivi_fluide.py` : essai 4, côté PC ou Pi : corrige à chaque image (30 par
   seconde) au lieu de « regarder puis bouger ». Retrouve où visait la tourelle
   quand l'image a été prise (retard mesuré 0,08 s, positions annoncées par

@@ -82,8 +82,9 @@ from argos_mission.roles.service import Service
 # Les rôles du robot. En ajouter un = une ligne ici.
 ROLES = [Service, Cartographie, Manuel]
 
-# Le rôle actif est appelé au plus tant de fois par seconde (tic) : l'ESP32 de la
-# tête n'accepte qu'environ 25 ordres par seconde.
+# Le rôle actif est appelé au plus tant de fois par seconde (tic) : assez pour la
+# tête et le corps, sans calcul inutile. (L'ancienne limite de l'ESP32, 25 ordres/s,
+# venait de la bibliothèque ESP32Servo ; le croquis suivi_fluide en accepte 500.)
 PERIODE_TIC = 0.1
 
 # Surveillance (s) : santé publiée à chaque fois (si quelqu'un écoute), état de la

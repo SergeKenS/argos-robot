@@ -71,8 +71,8 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 6. **Obstacle plus bas que le LiDAR : invisible** (ouvert, 2026-12-05, pas encore
    essayé). Le LiDAR ne voit qu'un plan horizontal à sa hauteur. Un objet plus bas
    (seuil, câble, pied de chariot) n'existe pas pour Nav2 : le robot fonce dessus.
-7. **Roues bloquées ou qui patinent : rien ne l'arrête** (ouvert, 2026-12-05, pas
-   encore essayé). Roues bloquées : Nav2 abandonne seulement après 10 s sans 50 cm
+7. **Roues bloquées ou qui patinent : rien ne l'arrête** (remède en place,
+   2026-12-05 ; patinage essayé, blocage à la main pas encore). Roues bloquées : Nav2 abandonne seulement après 10 s sans 50 cm
    de progrès (`progress_checker`), moteurs forcés pendant ce temps (chaleur,
    batterie). Roues qui patinent : l'odométrie compte un déplacement qui n'a pas
    lieu, la position dérive (le LiDAR corrige en partie). Aucune détection dans
@@ -80,13 +80,31 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    bus I2C du Pi vide, aucun topic) : la carte Yahboom n'en a pas, l'IMU prévue
    était sur la carte Waveshare de `MATERIEL.md`, non achetée.
    Remède en place (2026-12-05) : `pont_moteurs` coupe les moteurs (voir `ETAPES.md`).
-   Essai soulevé : patinage détecté en 10 s ; une alerte par incident (30 s).
-8. **Robot perdu sans le savoir** (ouvert, 2026-12-05). AMCL le croyait à 6 m de sa
+   Essai soulevé : patinage détecté en 10 s ; une alerte par incident (30 s). Après
+   un patinage, l'odométrie est ramenée là où le robot est resté.
+8. **Robot perdu sans le savoir** (remède en place, 2026-12-05). AMCL le croyait à 6 m de sa
    vraie place (côté salon, il était à la base) et des trajets « réussissaient »
    quand même. Vérifié en comparant le LiDAR à la carte : 91 % des points sur les
    murs à la vraie place, environ 50 % à la place d'AMCL. Causes : roues en l'air
    (l'odométrie avance, le robot non), et un replacement fait depuis une position
-   d'AMCL déjà fausse. Rien ne l'affiche aujourd'hui.
+   d'AMCL déjà fausse.
+   Remède : témoin **Localisation** de la page (`localisation.py`) : part des points
+   du LiDAR sur les murs, mesurée robot à l'arrêt. 91 % bien placé, 33 % placé faux ;
+   orange sous 70 % : replacer le robot. AMCL ne se corrige qu'en roulant, et
+   seulement à environ 1 m du placement donné.
+9. **Obstacles décalés sur la carte** (remède en place, 2026-12-05). Nav2 peint les
+   obstacles là où le robot croit être : quand la position était fausse (robot
+   soulevé, patinage), de vrais murs étaient peints au mauvais endroit, parfois hors
+   de la carte. Il n'efface une marque que si un rayon du LiDAR repasse dessus :
+   celles derrière un mur restaient jusqu'au redémarrage, et pouvaient fermer un
+   passage. En simulation, la position est exacte : le problème n'existe pas.
+   Remède : obstacles mémorisés effacés à chaque placement du robot (pas encore
+   vérifié sur le robot).
+10. **Carte orange qui tourne pendant une rotation** (ouvert, 2026-12-05). En
+    tournant sur place, les obstacles peints semblent tourner avec le robot. Pistes :
+    décalage de temps entre le scan et la position (le LiDAR met 0,1 s par tour), ou
+    entraxe des roues. Essai à faire : tourner vite puis lentement ; si l'écart
+    grandit avec la vitesse, c'est le temps.
 
 ## Reste à faire
 

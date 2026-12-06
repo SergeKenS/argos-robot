@@ -23,7 +23,8 @@ Il a trois modes. Un seul est actif à la fois :
 
 - **APPEL** : il va au point demandé et attend sur place.
 - **PATROUILLE** : il fait une boucle entre des points définis.
-- **VEILLE** : il ne bouge pas.
+- **REPOS** : il ne bouge pas. Après 2 min sans commande, il passe en **VEILLE**
+  (navigation en pause, LiDAR arrêté) pour économiser la batterie.
 
 Les points (ex. `chambre_101`) sont définis dans un fichier YAML.
 
@@ -33,7 +34,7 @@ Les points (ex. `chambre_101`) sont définis dans un fichier YAML.
    et un microcontrôleur pour les moteurs.
 2. **Une carte** du bâtiment, faite par le robot lui-même.
 3. **La navigation autonome** vers n'importe quel point nommé.
-4. **Les trois modes** APPEL, PATROUILLE et VEILLE.
+4. **Les trois modes** APPEL, PATROUILLE et REPOS (avec mise en veille).
 5. **Une application web** pour appeler le robot et changer de mode.
 6. **Un paquet ROS 2 installable** sur une autre machine avec `rosdep`.
 

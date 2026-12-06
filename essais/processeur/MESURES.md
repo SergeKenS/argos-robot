@@ -7,10 +7,13 @@ python outils/mesure_processeur.py repos navigation manuel --note "changement es
 ```
 
 Situations (toujours les mêmes) :
-- **repos** : robot placé, en veille, immobile ; 30 s.
+- **repos** : robot placé, au repos (état REPOS), immobile ; 30 s. Avant le
+  2026-12-05, cet état s'appelait « veille ».
 - **navigation** : un tour de tous les points de la carte, puis la base.
 - **manuel** : rôle Manuel, flux de la caméra regardé, robot immobile ; 30 s.
-Dans les trois, une page est simulée (santé et état écoutés).
+- **veille** (depuis le 2026-12-05) : commande « veille » (Nav2 en pause, LiDAR
+  arrêté) ; 30 s. Ne pas mesurer juste après un placement (Nav2 démarre encore).
+Dans tous les cas, une page est simulée (santé et état écoutés).
 
 Lecture : **Total** = part du Pi entier (4 cœurs). Les colonnes suivantes sont en
 % d'UN cœur (100 = un cœur plein). Page = rosbridge + serveur de la page ;

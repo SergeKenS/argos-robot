@@ -1,6 +1,6 @@
 # Feuille de route
 
-Mise à jour le 2026-12-03. Principe : un composant, un essai, une mesure. Peu de
+Mise à jour le 2026-12-05. Principe : un composant, un essai, une mesure. Peu de
 fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE.md`.
 
 | Phase | Contenu | État |
@@ -8,7 +8,7 @@ fonctions nouvelles avant que le robot réel roule. Architecture : `ARCHITECTURE
 | 0. Simulation | Étapes 1 à 6 plus bas : clavier, SLAM, Nav2, points, répartiteur, page web | Fait |
 | 1. Base logicielle | Répartiteur en rôles (ex-fonctionnalités), tests automatiques, application web, rôle Manuel | Validé en simulation (2026-11-13) ; application (2026-11-20) ; lancement réel et rôle Manuel ✔ (2026-12-02) ; reste 3 (protéger la page) |
 | 2. Essais par composant | Tourelle, Pi 5, LiDAR, moteurs, alimentation | Tourelle, Pi, moteurs ✔ ; LiDAR seul ✔ (2026-11-28) ; robot monté, première carte réelle ✔ (2026-12-01, `maps/maison.yaml`) |
-| 3. Robot réel | Assemblage, pilotes, refaire les étapes 1 à 6 sur le vrai robot | Intégré (2026-12-02) : aller, retour, patrouille, Manuel, cartographie. Écart trouvé ensuite : tête muette en Manuel, d'où la refonte de l'interface (2026-12-03, testée sans robot, **recette du robot à faire**) ; reste : essais longs, autonomie de la batterie |
+| 3. Robot réel | Assemblage, pilotes, refaire les étapes 1 à 6 sur le vrai robot | Intégré (2026-12-02) : aller, retour, patrouille, Manuel, cartographie. Écart trouvé ensuite : tête muette en Manuel, d'où la refonte de l'interface (2026-12-03, testée sans robot, **recette du robot à faire**) ; reste : essais longs, autonomie de la batterie (capteur INA226 à acheter) |
 | 4. Tête | Tourelle sur le robot, nœud « regard », rôle Suivi | À venir |
 | 5. Supervision | Claude comme superviseur, rôle Observation | À venir |
 
@@ -213,7 +213,8 @@ ros2 run argos_mission aller_a alpha
 ## Étape 5 : Répartiteur à 3 modes ✔
 
 - `maps/arene_points.yaml` : points + ordre de patrouille (un fichier par carte)
-- `argos_mission/repartiteur.py` : états VEILLE / APPEL / PATROUILLE (+ ECHEC).
+- `argos_mission/repartiteur.py` : états REPOS (appelé VEILLE jusqu'au 2026-12-05) /
+  APPEL / PATROUILLE (+ ECHEC).
   Ne recalcule le chemin que s'il devient bloqué. Depuis le 2026-11-13, la logique
   est rangée par rôle (`roles/service.py`), voir `ARCHITECTURE.md`.
 - `config/nav2_params.yaml` : copie des paramètres Nav2, marge d'obstacle
@@ -227,7 +228,7 @@ Terminal 2, répartiteur :
 ```
 ros2 run argos_mission repartiteur --ros-args -p fichier_points:=$HOME/Documents/Projet/argos_ws/maps/arene_points.yaml
 ```
-Terminal 3, commandes (`appel <point>`, `patrouille`, `veille`) :
+Terminal 3, commandes (`appel <point>`, `patrouille`, `repos`) :
 ```
 ros2 topic pub --once /argos/commande std_msgs/String "data: 'appel beta'"
 ```
@@ -349,7 +350,7 @@ sur sa position, glisser vers où il regarde). Délai : 5 min (`initial_transfor
 ## Cartographie depuis la page web
 
 1. **Pilotage manuel** ✔ : carte « Pilotage manuel » de la page, maintenir
-   ▲ ▼ ◀ ▶ (ou les flèches du clavier). Seulement en veille. Vitesses : 0,5 m/s et
+   ▲ ▼ ◀ ▶ (ou les flèches du clavier). Seulement au repos. Vitesses : 0,5 m/s et
    0,8 rad/s. Publie sur `/cmd_vel_nav`, donc passe par `collision_monitor` (le robot
    ralentit puis s'arrête devant un obstacle). Bouton relâché ou page figée : arrêt.
 2. **Nouvelle carte** ✔ : bouton « Nouvelle carte » (commande `cartographier`).
@@ -425,14 +426,16 @@ largeur non mesurée).
 
 ## Mesures du processeur (2026-12-03)
 
-Chaque optimisation est mesurée avant et après, dans 3 situations fixes (repos,
-navigation, Manuel avec caméra) : `essais/processeur/MESURES.md`.
+Chaque optimisation est mesurée avant et après, dans 4 situations fixes (repos,
+navigation, Manuel avec caméra, veille) : `essais/processeur/MESURES.md`.
 ```
 python outils/mesure_processeur.py repos navigation manuel --note "changement essayé"
 ```
 État de départ : 19 % du Pi au repos, 29 % en navigation, 21 % en Manuel.
 Plus gros postes : Nav2 (35 à 48 % d'un cœur), répartiteur (12 %, 42 % en navigation).
-À faire ensuite : même principe pour la batterie.
+Batterie : même principe dès que le capteur de courant (INA226) sera là. En
+attendant, le Pi mesure sa propre puissance : `essais/alimentation/puissance_pi.sh`
+(3,1 W au repos, 2,3 W en veille).
 Affichés aussi dans l'en-tête de la page, en petit : « CPU 19 % · 57 °C » (santé du
 robot, `argos_mission/processeur.py`) ; orange dès 80 °C ou 90 %. Caché sur téléphone
 (détail au toucher).
@@ -446,7 +449,7 @@ installé une fois : `bash essais/raspberry/installer_demarrage.sh` (détails :
 Deux pièges corrigés : attendre l'adresse Wi-Fi ; « linger » (sinon Ubuntu efface la
 mémoire partagée de ROS 2 à la fermeture de la dernière session SSH).
 
-## Robot coincé : roues bloquées ou qui patinent (2026-12-05) : écrit, à essayer
+## Robot coincé : roues bloquées ou qui patinent (2026-12-05) : en service
 
 Obstacle plus bas que le LiDAR : Nav2 ne le voit pas (problèmes 6 et 7 de
 `essais/navigation/README.md`). `pont_moteurs` surveille (`argos_base/blocage.py`) :
@@ -455,7 +458,9 @@ qui avancent, LiDAR qui ne voit rien bouger en 2 s). Alors : moteurs arrêtés,
 message dans le journal de la page, 3 s sans avancer dans le sens bloqué (reculer
 permis). Seuil du patinage mesuré en roulant (écart de scans d'au moins 24,5 cm,
 seuil 6 cm). Désactivable : `surveiller_blocage: false` dans `config/base.yaml`.
-À essayer : soulever le robot pendant un trajet (patinage) ; le bloquer à la main.
+Essayé : robot soulevé pendant un trajet, patinage détecté en 10 s, une seule alerte
+par incident ; l'odométrie est ramenée là où le robot est resté. À essayer : le
+bloquer à la main.
 
 ## Carte : obstacles vus par le LiDAR (2026-12-05) : en service, coût négligeable
 
@@ -475,13 +480,15 @@ part des points du LiDAR qui tombent sur les murs de la carte (`localisation.py`
 Mesuré : 91 % bien placé, 33 % placé faux. Orange sous 70 % : replacer le robot.
 Après un patinage, `pont_moteurs` ramène l'odométrie là où le robot est resté.
 
-## Placement : obstacles mémorisés effacés (2026-12-05) : écrit, à essayer
+## Placement : obstacles mémorisés effacés (2026-12-05) : écrit, à vérifier
 
 Après chaque « placer », une fois qu'AMCL a pris la position, les obstacles mémorisés
 par Nav2 sont effacés : peints quand le robot se croyait ailleurs, ils étaient
-décalés et pouvaient fermer des passages. Seulement si Nav2 est actif.
+décalés et pouvaient fermer des passages (problème 9 de `essais/navigation/README.md`).
+Seulement si Nav2 est actif. À vérifier : message « Obstacles mémorisés effacés »
+dans le journal de la page après un placement.
 
-## Menu ⏻ : veille, redémarrer, éteindre (2026-12-05)
+## Menu ⏻ : veille, redémarrer, éteindre (2026-12-05) : en service
 
 Bouton ⏻ de l'en-tête (téléphone : dans le menu ☰) : **Veille** (arrête la tâche,
 devient **Réveiller** en veille), **Redémarrer** (tout le programme du robot, ~1 min,
@@ -489,16 +496,16 @@ puis replacer) et **Éteindre** (le Pi ; attendre 10 s puis couper la batterie),
 confirmation. `systeme.py` : ordre donné par `sudo systemd-run` 2 s plus tard (la
 réponse arrive à la page) ; refusé hors du service argos. « Redémarrer la navigation »
 (Réglages) reste : il ne relance que Nav2 et garde la position.
+Essayé sur le robot : Redémarrer ✔ ; Éteindre ✔ (essayé par l'utilisateur).
 
 ## Repos et veille (2026-12-05) : en service, essayée sur le robot
 
-État **REPOS** : robot arrêté, prêt (ex-« VEILLE »). Le bouton de l'en-tête est
-**Veille** : il arrête la tâche en cours et met le robot en veille.
+État **REPOS** : robot arrêté, prêt (ex-« VEILLE »). **Veille** (menu ⏻) arrête la
+tâche en cours et met le robot en veille.
 **VEILLE** = économie de batterie : après 2 min au REPOS sans commande (ou commande
 « veille »), navigation en pause (PAUSE de `lifecycle_manager_navigation`) et LiDAR
 arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne
-compte pas) ; toute autre commande réveille le robot (environ 5 s visé) puis
-s'exécute.
+compte pas) ; toute autre commande réveille le robot (environ 6 s) puis s'exécute.
 Pilote du LiDAR corrigé pour que `/stop_motor` l'arrête vraiment
 (`essais/lidar/sllidar_arret.patch`, voir `essais/lidar/README.md`).
 Essayé sur le robot : endormir 1,6 s, réveil 5,9 s (LiDAR qui redémarre). Processeur :
@@ -513,7 +520,7 @@ Page : en veille, l'image de la caméra (bloc Caméra de Service) est coupée ; 
 revient seule au réveil (caméra et Wi-Fi consomment tant qu'on regarde).
 Reste à essayer : la veille automatique après 2 min.
 
-## Monde plus grand : entrepôt (à tester)
+## Monde plus grand : entrepôt ✔ (testé 2026-11-06, simulation de référence)
 
 La carte `arene` (monde `tb3_sandbox`) est donc obsolète.
 `tb3_sandbox` est trop petit pour une grande carte (la carte ne peut pas dépasser le

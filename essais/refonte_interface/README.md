@@ -16,7 +16,7 @@ dans la recette du matin (fin de ce fichier).
 
 | Fonction | Chaîne | Preuve que ça marche aujourd'hui | Test automatique |
 |---|---|---|---|
-| Commandes texte (appel, base, patrouille, veille, points, carte, cartographie, manuel, aligner, redémarrer) | page → `/argos/commande` → répartiteur → rôle → Nav2 / SLAM | Aucune : la page écrit « → Aller à X » au journal **avant** toute réponse | Répartiteur et rôles : oui (faux ROS). Page : non |
+| Commandes texte (appel, base, patrouille, repos, veille, points, carte, cartographie, manuel, aligner, redémarrer) | page → `/argos/commande` → répartiteur → rôle → Nav2 / SLAM | Aucune : la page écrit « → Aller à X » au journal **avant** toute réponse | Répartiteur et rôles : oui (faux ROS). Page : non |
 | Refus d'une commande | rôle → `signaler()` → `/argos/journal` | Une ligne de journal, sans lien avec la commande | Oui côté robot |
 | Conduite Manuel | page → `/argos/manuel/corps` (10/s) → répartiteur → `cmd_vel` → `pont_moteurs` | Jauge de vitesse (odométrie) | Rôle : oui. Page : non |
 | Tête (Manuel et bloc Caméra) | page → `/argos/tete/vitesse` (10/s) ou `/viser` → nœud `tourelle` → série → ESP32 | Angles sur `/argos/tete/angles`, **mais** le nœud publie la consigne quand l'ESP32 se tait (voir 1.2, point 4) | Lecture des lignes « P » seulement |

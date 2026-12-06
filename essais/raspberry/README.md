@@ -111,7 +111,7 @@ parle pas le protocole de roslibjs.
 Piège : `pkill -f "ros2 launch argos_web"` lancé dans une commande SSH qui contient
 ce même texte tue aussi la session SSH. Arrêter par numéro de processus (`kill <pid>`).
 
-## Démarrage automatique (2026-12-05) : écrit, NON TESTÉ sur le Pi
+## Démarrage automatique (2026-12-05) : installé, validé
 
 But : allumer le robot, attendre environ 1 min, ouvrir http://argos-pi.local:8080.
 Plus de ligne de commande. Service systemd `argos.service` ; il lance
@@ -122,7 +122,8 @@ bash essais/raspberry/installer_demarrage.sh
 Ensuite `nav.sh` et `outils/deployer.py` passent par `systemctl` (sinon systemd
 relancerait le robot après leur arrêt). Journal : `~/argos_claude/nav/robot.log`.
 Carte au démarrage : `CARTE` dans `argos.service`. Reste à faire à chaque
-allumage : placer le robot depuis la page.
+allumage : placer le robot depuis la page. Redémarrer ou éteindre : menu ⏻ de la
+page (`argos_mission/systeme.py`, `sudo systemd-run` ; sudo sans mot de passe requis).
 
 Problème résolu au premier essai : répartiteur muet après le redémarrage. systemd
 déclarait le réseau prêt à 10,8 s, le Wi-Fi n'avait son adresse qu'à 15,4 s ; ROS 2
@@ -132,6 +133,21 @@ Deuxième cause, la vraie : à la fermeture de la dernière session SSH de `serg
 Ubuntu efface sa mémoire partagée (`RemoveIPC`, /dev/shm vide), par où les nœuds
 ROS 2 se parlent. Lancé à la main, une session restait ouverte. Remède :
 `loginctl enable-linger serge` (fait par `installer_demarrage.sh`).
+
+## Téléverser le programme de l'ESP32 depuis le Pi (2026-12-05)
+
+L'ESP32 de la tête est branché sur le Pi. Compiler sur le PC (Arduino IDE ou
+`essais/tourelle/banc_mesure/flasher.ps1`, sans téléverser), copier
+`<croquis>.ino.merged.bin` sur le Pi, arrêter le robot (le nœud tourelle tient le
+port), puis :
+```
+sudo apt install esptool      # une fois
+esptool --chip esp32 --no-stub --port /dev/ttyUSB1 --baud 115200 write_flash 0x0 suivi_fluide.ino.merged.bin
+```
+Piège : le paquet Ubuntu d'esptool n'a pas ses « stubs » (FileNotFoundError
+`stub_flasher_32.json`) : d'où `--no-stub` (plus lent, environ 1 min). Le port :
+puce CH340 1a86:7523 (`ls /dev/serial/by-id/`), il peut changer d'un démarrage à
+l'autre.
 
 ## État
 

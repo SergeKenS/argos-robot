@@ -7,8 +7,9 @@ Protocole, vérifié aux essais (essais/tourelle/README.md) : 115 200 bauds, tex
   envoyé : « Q,0\\n »              sonde : le croquis répond « Réglages : ... » sans
                                    rien changer (lettre inconnue de traiterLigne)
 Au repos, l'ESP32 se tait : la sonde permet de savoir s'il est toujours là.
-L'ESP32 fait lui-même le mouvement en douceur (profil de vitesse). Il n'accepte
-qu'environ 25 ordres par seconde (bibliothèque ESP32Servo) : ne pas l'inonder.
+L'ESP32 fait lui-même le mouvement en douceur (profil de vitesse). Chaque ordre
+remplace le précédent (signal MCPWM, jusqu'à 500 ordres/s) ; le nœud n'en envoie
+qu'un par tour de boucle.
 L'ouverture du port le redémarre : environ 2 s avant qu'il obéisse.
 
 Ce fichier ne dépend pas de ROS : il se teste seul (test/test_liaison_tourelle.py).
