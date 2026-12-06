@@ -450,19 +450,14 @@ def test_manuel_conduite_relayee_seulement_en_manuel(robot):
     assert etats(robot)[-1] == 'APPEL alpha'
 
 
-def test_manuel_avec_lidar_freine_avec_le_dernier_scan(robot):
-    """« manuel lidar » : mur à 0,3 m devant le LiDAR (simulation : au centre) → arrêt."""
+def test_manuel_avec_lidar_publie_vers_la_garde(robot):
+    """« manuel lidar » : la conduite part sur cmd_vel_manuel_lidar (garde_manuel)."""
     robot.traiter_commande('manuel lidar')
     assert etats(robot)[-1] == 'MANUEL lidar'
-    vu = []
-    robot.conduire = lambda avance, rotation: vu.append(avance)
-    robot.lidar = (0.0, 0.0, 0.0)                 # LiDAR au centre, à l'endroit
-    robot.recevoir_scan(Objet(ranges=[0.3] * 4, angle_min=-0.1, angle_increment=0.05))
-    ordre = Objet(linear=Objet(x=0.5), angular=Objet(z=0.0))
-    robot.recevoir_conduite(ordre)
-    robot.recevoir_scan(Objet(ranges=[5.0] * 4, angle_min=-0.1, angle_increment=0.05))
-    robot.recevoir_conduite(ordre)
-    assert vu == [0.0, 0.5]
+    directs = len(robot.editeurs['cmd_vel'].messages)
+    robot.recevoir_conduite(Objet(linear=Objet(x=0.5), angular=Objet(z=0.0)))
+    assert len(robot.editeurs['cmd_vel_manuel_lidar'].messages) == 1
+    assert len(robot.editeurs['cmd_vel'].messages) == directs
 
 
 def test_actualiser_republie_etat_et_points(robot):

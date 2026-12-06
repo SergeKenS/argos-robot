@@ -14,7 +14,7 @@ setup(
         # robot.launch.py y ajoute nav2_robot.yaml et slam_robot.yaml, réglages du vrai robot)
         ('share/' + package_name + '/config',
             ['config/points.yaml', 'config/nav2_params.yaml', 'config/nav2_robot.yaml',
-             'config/slam_robot.yaml']),
+             'config/slam_robot.yaml', 'config/garde_manuel.yaml']),
         ('share/' + package_name + '/launch',
             ['launch/argos.launch.py', 'launch/robot.launch.py']),
         # Monde Gazebo de la simulation (lu par argos.launch.py)

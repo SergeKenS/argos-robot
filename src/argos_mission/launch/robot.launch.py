@@ -11,7 +11,9 @@ Contenu (comme argos.launch.py, sans la simulation) :
      + SLAM Toolbox à l'arrêt, démarré par le répartiteur pour créer une carte
   3. Navigation : mêmes serveurs que la simulation, mêmes réglages, plus
      config/nav2_robot.yaml (vitesses, rampe, taille du robot réel)
-  4. Répartiteur (argos_mission) + page web (argos_web)
+  4. Garde LiDAR du rôle Manuel : collision_monitor seul (config/garde_manuel.yaml),
+     démarré tout de suite, sans carte ni placement
+  5. Répartiteur (argos_mission) + page web (argos_web)
 
 Prérequis : source ~/pilotes_ws/install/setup.bash (pilote du LiDAR).
 """
@@ -141,7 +143,24 @@ def generate_launch_description():
     navigation = LoadComposableNodes(target_container='/nav2_container',
                                      composable_node_descriptions=noeuds_navigation)
 
-    # --- 4. Répartiteur et page web ---------------------------------------------
+    # --- 4. Garde LiDAR du rôle Manuel ------------------------------------------
+    # Une instance de collision_monitor à part, avec son propre gestionnaire
+    # (autostart) : active dès le lancement, même si la navigation n'a pas démarré
+    # (robot pas placé). Même montage que collision_monitor_node.launch.py de Nav2.
+    params_garde = os.path.join(dossier_argos, 'config', 'garde_manuel.yaml')
+    noeuds_garde = [
+        ComposableNode(package='nav2_collision_monitor',
+                       plugin='nav2_collision_monitor::CollisionMonitor',
+                       name='garde_manuel', parameters=[params_garde]),
+        ComposableNode(package='nav2_lifecycle_manager',
+                       plugin='nav2_lifecycle_manager::LifecycleManager',
+                       name='lifecycle_manager_garde',
+                       parameters=[{'autostart': True, 'node_names': ['garde_manuel']}]),
+    ]
+    garde_manuel = LoadComposableNodes(target_container='/nav2_container',
+                                       composable_node_descriptions=noeuds_garde)
+
+    # --- 5. Répartiteur et page web ---------------------------------------------
     repartiteur = Node(
         package='argos_mission', executable='repartiteur', output='screen',
         parameters=[{'fichier_points': fichier_points,
@@ -152,6 +171,6 @@ def generate_launch_description():
 
     return LaunchDescription(arguments + [
         roues, tete, lidar, position_lidar, camera,
-        conteneur, localisation, slam, navigation,
+        conteneur, localisation, slam, navigation, garde_manuel,
         repartiteur, page_web,
     ])

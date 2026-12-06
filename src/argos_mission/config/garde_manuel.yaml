@@ -1,0 +1,40 @@
+# Garde LiDAR du rôle Manuel (bouton AVEC LIDAR de la page) : une instance de
+# collision_monitor (Nav2) réservée à la conduite manuelle, lue par robot.launch.py.
+# Démarrée seule au lancement (son propre gestionnaire) : ne dépend ni de la carte,
+# ni du placement, ni du reste de Nav2. N'utilise que le LiDAR et l'odométrie.
+#   entrée : cmd_vel_manuel_lidar (répartiteur, Manuel avec LiDAR)
+#   sortie : cmd_vel (pont_moteurs)
+# Mode « approach » (comme en simulation) : le contour du robot est projeté le long
+# de sa trajectoire (courbes et rotations comprises) ; la vitesse est réduite pour
+# qu'aucun obstacle ne soit touché avant time_before_collision s. Le robot ralentit
+# en approchant d'un mur et s'arrête tout près ; il peut toujours repartir à l'opposé.
+# Doc : https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/collision_monitor/
+garde_manuel:
+  ros__parameters:
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_manuel_lidar"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "garde_manuel_state"
+    transform_tolerance: 0.2
+    # Scan plus vieux que ça : le robot s'arrête (LiDAR muet ou arrêté).
+    source_timeout: 0.5
+    base_shift_correction: True
+    stop_pub_timeout: 1.0
+    polygons: ["Contour"]
+    Contour:
+      type: "polygon"
+      action_type: "approach"
+      # Contour du robot (nav2_robot.yaml) + 1 cm de marge, écrit ici : aucune
+      # dépendance à la carte de coûts locale de Nav2.
+      points: "[[0.20, 0.0825], [0.20, -0.0825], [-0.09, -0.0825], [-0.09, 0.0825]]"
+      time_before_collision: 1.2   # s, valeur de la simulation (nav2_params.yaml)
+      simulation_time_step: 0.1
+      min_points: 3                # moins de 3 points du LiDAR : ignoré (reflet, poussière)
+      visualize: False
+      enabled: True
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan"
+      enabled: True

@@ -38,7 +38,9 @@ Publié :
   /argos/reponse : réponses aux commandes qui portent un identifiant (JSON)
   /argos/sante   : santé du robot (JSON), une fois par seconde, seulement si
                    quelqu'un écoute (la page)
-  cmd_vel        : conduite du rôle Manuel (vers pont_moteurs)
+  cmd_vel        : conduite du rôle Manuel libre (vers pont_moteurs)
+  cmd_vel_manuel_lidar : conduite du rôle Manuel avec LiDAR (vers garde_manuel,
+                   collision_monitor qui ralentit puis arrête le robot devant un mur)
   /argos/tete/viser : angles visés par la tête (« aligner » du rôle Manuel)
 Reçu, en plus des commandes : /argos/manuel/corps (conduite de la page),
   odom (cap du corps), /argos/tete/angles (angles de la tête),
@@ -248,6 +250,8 @@ class Repartiteur(BasicNavigator):
         self.create_subscription(PoseWithCovarianceStamped, 'pose', self.recevoir_pose_slam, 10)
         # Rôle Manuel : conduite de la page, cap du corps, angles de la tête.
         self.pub_vitesse = self.create_publisher(Twist, 'cmd_vel', 10)
+        # Manuel avec LiDAR : entrée de garde_manuel (config/garde_manuel.yaml).
+        self.pub_vitesse_lidar = self.create_publisher(Twist, 'cmd_vel_manuel_lidar', 10)
         self.pub_tete = self.create_publisher(Vector3, '/argos/tete/viser', 10)
         self.create_subscription(Twist, '/argos/manuel/corps', self.recevoir_conduite, 10)
         self.create_subscription(Odometry, 'odom', self.recevoir_odometrie, 10)
@@ -637,20 +641,22 @@ class Repartiteur(BasicNavigator):
     def publier_points(self):
         self.pub_points.publish(String(data=json.dumps(self.cartes.donnees())))
 
-    def conduire(self, avance, rotation):
-        """Ordre direct aux roues (m/s, rad/s).
+    def conduire(self, avance, rotation, lidar=False):
+        """Ordre aux roues (m/s, rad/s) : direct, ou par garde_manuel si lidar.
 
         0 = freinage ; ne plus rien envoyer = roue libre après 0,3 s (pont_moteurs).
         """
         message = Twist()
         message.linear.x, message.angular.z = float(avance), float(rotation)
-        self.pub_vitesse.publish(message)
+        (self.pub_vitesse_lidar if lidar else self.pub_vitesse).publish(message)
 
     def arreter_roues(self):
         self.conduire(0.0, 0.0)
 
     def obstacle(self, en_avant):
         """Distance (m) du bord du robot au mur le plus proche devant (ou derrière).
+
+        Inutilisé depuis garde_manuel : retiré avec freinage.py après validation.
 
         math.inf : rien dans le cône. None : pas de scan récent (LiDAR muet ou à
         l'arrêt). Le scan n'est décodé qu'ici, seulement quand on en a besoin.

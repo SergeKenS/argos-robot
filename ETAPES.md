@@ -521,18 +521,25 @@ Coût : seulement pendant la séance (SLAM à la place d'AMCL).
 - À vérifier : taille des fichiers de mémoire ; carte complétée droite (sinon,
   revenir à `<nom>_avant` et refaire la carte de zéro pour l'agrandir).
 
-## Manuel avec LiDAR (2026-12-06) : écrit, à essayer
+## Manuel avec LiDAR (2026-12-06) : garde_manuel écrit, à essayer
 
 Comme un capteur à ultrasons : bouton en haut à droite de l'image (Manuel),
-**SANS LIDAR** (conduite libre, inchangée, par défaut) ou **AVEC LIDAR**. Avec
-LiDAR, le rôle Manuel prend le mur le plus proche dans le sens de la marche (cône
-de ±30°, `freinage.py`) : pleine vitesse au-delà de 60 cm du bord du robot, puis
-ralentit jusqu'à l'arrêt à 25 cm. Rotations sur place libres. LiDAR muet : avance
-bloquée. Sans Nav2 : marche aussi robot non placé. Commandes `manuel lidar` /
-`manuel libre`, état `MANUEL lidar` / `MANUEL`. (Premier essai par collision_monitor
-de Nav2 : retiré, il dépendait du démarrage de la navigation.)
-À essayer : rouler vers un mur, en avant et en arrière ; objets bas et verre ne
-sont pas vus.
+**SANS LIDAR** (conduite libre, inchangée, par défaut) ou **AVEC LIDAR**.
+Commandes `manuel lidar` / `manuel libre`, état `MANUEL lidar` / `MANUEL`.
+
+1. Version simple `freinage.py` (cône de ±30°, arrêt à 25 cm) : validée au robot.
+2. Remplacée par `garde_manuel` : une instance de collision_monitor (Nav2, déjà
+   installé) à part, lancée par `robot.launch.py` avec son propre gestionnaire,
+   réglée dans `config/garde_manuel.yaml`. Le répartiteur publie sur
+   `cmd_vel_manuel_lidar`, la garde sort sur `cmd_vel`. Mode « approach » : le
+   contour du robot est projeté sur sa trajectoire (courbes et rotations
+   comprises), le robot ralentit et s'arrête avant de toucher. Ni carte ni
+   placement requis. LiDAR muet (> 0,5 s) : robot arrêté. Pas en simulation.
+   `freinage.py` et son test restent, inutilisés, jusqu'à validation.
+
+À essayer : rouler vers un mur, en avant, en arrière, en tournant près d'un mur ;
+objets bas et verre ne sont pas vus. Sur le Pi : `ros2 lifecycle get /garde_manuel`
+doit donner `active`.
 
 ## Point choisi sur la carte avec sa direction (2026-12-06) : écrit, à essayer
 
