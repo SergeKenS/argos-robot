@@ -37,7 +37,7 @@ Même entrée : on peut changer d'avis sans refaire la détection.
 1. Vitesse : Nav2 à 0,5 m/s au plus, une personne marche à environ 1,3 m/s.
 2. Points du LiDAR sur une cheville de 10 cm (calcul ; 720 points par tour, soit 0,5°,
    mesuré le 2026-12-19) : 11 à 1 m, 5 ou 6 à 2 m, 3 ou 4 à 3 m. Suivre entre 1 et 2 m.
-3. De près, la caméra ne voit que les jambes : lever la tête du robot.
+3. De près, la caméra ne voit que les jambes : lever la tête du robot (confirmé, +20°).
 4. Nav2 voit la personne comme un obstacle : à vérifier en simulation.
 5. Cible perdue (coin, porte) ou confondue avec une autre personne : le plus difficile.
 6. Licence : YOLO (Ultralytics) est en AGPL, le dépôt en MIT. Accepté (2026-12-19) si
@@ -48,7 +48,7 @@ Même entrée : on peut changer d'avis sans refaire la détection.
 | # | Essai | Réussi quand | État |
 |---|---|---|---|
 | 1 | Distance d'une personne par le LiDAR, contre un mètre ruban | moins de 10 cm d'erreur entre 1 et 2 m | ✔ (2026-12-19), immobile et en marchant sur place |
-| 2 | Vitesse de détection sur le Pi, Nav2 en marche | au moins 5 images/s, Nav2 tient ses 10 Hz, Pi sous 80 °C | à faire |
+| 2 | Vitesse de détection sur le Pi, Nav2 en marche | 10 images/s visées, 5 au minimum ; réponse en moins de 200 ms dans 95 % des cas ; Nav2 tient ses 10 Hz ; Pi sous 80 °C | ✔ (2026-12-19), modèle 256 x 448 ; à refaire en roulant, couloir vide (fausses détections) |
 | 3 | `follow_point.xml` en simulation | suit un point mobile sans se bloquer | à faire |
 | 4 | Nœud « regard » (caméra, tête), avec l'objet vert : publie la direction de la cible | l'objet vert est suivi par la tête comme dans `suivi_corps` | après 1 à 3 |
 | 5 | Arbitre des organes (`organes.py`) : un seul maître pour la tête, un seul pour les roues | un test par conflit | après 4 |
@@ -86,6 +86,87 @@ sol). Sans gravité pour suivre à 1 m.
 Limite : le script prend l'objet étroit le plus proche ; un pied de table passerait pour
 une jambe. C'est la caméra qui dira où regarder.
 
+## Essai 2 : détection sur le Pi (préparation, 2026-12-19)
+
+Choix relu par un agent critique : **YOLO26n** (le plus précis des petits modèles
+comparés ; en secours NanoDet-Plus, licence libre) avec le moteur **NCNN**. Modèles
+convertis au format de la caméra (16:9), en 384 x 640 et 192 x 320.
+
+À mesurer : images/s et retard de la réponse, avec 1 à 4 cœurs, Nav2 en marche ; part des
+images où la personne est vue à 1, 2 et 3 m, de face, de dos, de profil, jambes seules ;
+fausses détections, pièce vide. Page du robot fermée : un seul programme tient la caméra.
+
+Installation, hors du dépôt, dans `~/argos_ia` sur les deux machines :
+- PC (Python 3.12, environnement `venv`) : `pip install ultralytics ncnn==1.0.20261020
+  pnnx==20260526`, puis `yolo export model=yolo26n.pt format=ncnn imgsz=384,640`
+  (renommer le dossier produit avant l'export suivant, qui l'écraserait).
+  Garder cette version de `pnnx` : la suivante produit des modèles qui plantent
+  (https://github.com/pnnx/pnnx/issues/293).
+- Pi : `python3 -m venv --without-pip --system-site-packages ~/argos_ia/venv`, puis le
+  paquet `ncnn` (aarch64, Python 3.12) téléchargé par le PC et décompressé dedans.
+  OpenCV, NumPy et rclpy restent ceux du système. Dossiers des modèles dans
+  `~/argos_ia/modeles`.
+
+Script : `vitesse_detection.py` (usage en tête de fichier). Ses cadres sont ceux
+d'Ultralytics à 1 px près en 384 x 640 (deux photos d'exemple). 256 x 448 ajouté ensuite.
+
+### Vitesse (robot immobile, Nav2 à l'arrêt, aussi vite que possible)
+
+| Modèle | 1 cœur | 2 cœurs | 3 cœurs | 4 cœurs |
+|---|---|---|---|---|
+| 384 x 640 | 9,1 images/s | 10,4 | 9,3 | 8,1 |
+| 192 x 320 | 37,8 images/s | 43,2 | 40,0 | 33,8 |
+
+Un seul cœur suffit : le deuxième apporte 14 %, les suivants ralentissent.
+
+### Une personne, tête à +20°, 1 cœur, 10 images/s demandées, seuil 0,4
+
+Part des images où elle est vue (confiance médiane) :
+
+| Cas | 384 x 640 | 192 x 320 |
+|---|---|---|
+| 1 m, de face | 100 % (0,71) | 100 % (0,78) |
+| 1 m, de dos | 100 % (0,64) | 100 % (0,77) |
+| 1 m, de profil | 97 % (0,67) | 100 % (0,67) |
+| 2 m, de dos | 100 % (0,90) | 100 % (0,85) |
+| 3 m, de dos | 100 % (0,90) | 100 % (0,71) |
+
+Hauteur de la tête, à 1 m de face : horizontale 29 % et 91 % ; +10° 100 % et 92 % ;
++20° et +30° 100 % partout.
+
+### Pièce vide et coût
+
+| Modèle | Fausses détections (30 s) | Retard, 95 % sous | Processeur |
+|---|---|---|---|
+| 384 x 640 (9,3 images/s) | 0 % des images | 149 ms | 1,04 cœur |
+| 384 x 640 à 5 images/s | 0 % (15 s) | 147 ms | 0,56 cœur |
+| **256 x 448** (10 images/s) | 0 % | 95 ms | 0,62 cœur |
+| 192 x 320 (10 images/s) | **66 %** | 70 ms | 0,32 cœur |
+
+192 x 320 écarté : il prend un objet immobile de la pièce pour une personne (confiance
+jusqu'à 0,63, autant que de vraies détections : monter le seuil ne suffit pas).
+**256 x 448 retenu** : à 1 m de profil, personne vue dans 100 % des images (0,77), retard
+95 % sous 93 ms.
+
+### Nav2 en marche (256 x 448, 1 cœur, trajets entre couloir2 et couloir4)
+
+| | Sans détection (3 trajets) | Avec détection |
+|---|---|---|
+| Nav2 | 10,0 Hz | 10,0 Hz, plus long écart 122 ms |
+| Détection | | 10,0 images/s, retard 95 % sous 102 ms |
+| Processeur (détection), température | | 0,66 cœur, 64 °C au plus |
+
+Les 7 trajets ont réussi. Pendant ces 45 s, une « personne » est vue dans 10 % des images
+(confiance médiane 0,54, directions de -35° à +32°). Explication probable, non vérifiée :
+une personne suivait le robot à distance, et deux étaient assises sur un canapé.
+
+À retenir pour « suivre » : la caméra voit aussi des personnes que le LiDAR ne voit pas
+(assises, jambes au-dessus de 16 cm). Ne suivre que quelqu'un vu par les deux : caméra,
+et jambes du LiDAR dans la même direction.
+
+À corriger avant de combiner les deux : à 3 m, la caméra place la personne à -4,4°, le
+LiDAR à environ -1°. Focale en 16:9 supposée, ou tête pas tout à fait centrée.
+
 ## Problèmes rencontrés
 
 1. **Une surface plate prise pour une jambe** (à 38 cm devant le robot).
@@ -97,3 +178,9 @@ une jambe. C'est la caméra qui dira où regarder.
 2. **Mesure qui varie de 13 cm à 1 m** (médiane 1,095 m). La personne bougeait sans doute
    encore après avoir écrit « prêt » : même place, mesure suivante à 1,025 m, stable.
    Solution : attendre 10 s avant de mesurer.
+3. **Installer `python3-venv` sur le Pi aurait mis à jour le Python du système** (11
+   paquets, vu en simulant avec `apt-get install -s`). Solution : environnement créé
+   sans pip, `ncnn` copié depuis le PC.
+4. **À 3 m, le script de l'essai 1 annonçait 2,63 m.** Il avait pris un objet étroit plus
+   proche, à 17° sur la droite ; les jambes étaient bien à 3,00 m, presque en face.
+   Solution : ne chercher les jambes que dans la direction donnée par la caméra.
