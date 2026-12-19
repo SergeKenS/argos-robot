@@ -72,7 +72,7 @@ src/
 │   │   ├── tourelle.py          ✔ nœud : tête (organe commandable dans tous les modes)
 │   │   ├── liaison_tourelle.py  ✔ protocole de l'ESP32, sans ROS
 │   │   └── camera.py            ✔ nœud : image diffusée à la page
-│   ├── config/   base.yaml ✔, tourelle.yaml ✔, garde_manuel.yaml (Manuel avec LiDAR)
+│   ├── config/   base.yaml ✔, tourelle.yaml ✔
 │   └── test/     tests sans ROS
 │
 ├── argos_mission/           autonomie
@@ -91,6 +91,8 @@ src/
 │   │   │   ├── manuel.py        ✔
 │   │   │   └── suivi.py, observation.py     ○
 │   │   └── competences/         ○ (avec le LiDAR)
+│   ├── config/   nav2_params.yaml, nav2_robot.yaml, slam_robot.yaml ✔,
+│   │             garde_manuel.yaml ✔ (Manuel avec LiDAR)
 │   ├── launch/   autonomie.launch.py ✔ (commun : Nav2, garde, répartiteur, page),
 │   │             argos.launch.py ✔ (+ Gazebo), robot.launch.py ✔ (+ pilotes)
 │   └── test/

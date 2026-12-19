@@ -122,8 +122,10 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    protocole texte, qui marche : micro-ROS seulement s'il apporte quelque chose.
 2. Rôle Suivi (`roles/suivi.py`) : détails dans « Pistes notées ».
    Suivre une personne : étude faite le 2026-12-19 (`essais/suivi_personne/README.md`),
-   direction par la caméra, distance par le LiDAR, déplacement par Nav2 ; 3 essais avant
-   d'écrire le rôle.
+   direction par la caméra, distance par le LiDAR, déplacement par Nav2. Ordre : 3 essais
+   (1, distance par le LiDAR ✔ : moins de 10 cm d'erreur de 1 à 2 m, personne immobile),
+   nœud « regard », `organes.py`, compétences « suivre » et « chercher », rôle Suivi avec
+   l'objet vert, puis la personne.
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
 ## Phase 5 : supervision
