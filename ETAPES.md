@@ -121,6 +121,9 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    direction de la cible). La tourelle garde son croquis `suivi_fluide.ino` et son
    protocole texte, qui marche : micro-ROS seulement s'il apporte quelque chose.
 2. Rôle Suivi (`roles/suivi.py`) : détails dans « Pistes notées ».
+   Suivre une personne : étude faite le 2026-12-19 (`essais/suivi_personne/README.md`),
+   direction par la caméra, distance par le LiDAR, déplacement par Nav2 ; 3 essais avant
+   d'écrire le rôle.
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
 ## Phase 5 : supervision
