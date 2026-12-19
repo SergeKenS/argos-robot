@@ -271,6 +271,7 @@ Les tests automatiques couvrent la logique. La simulation, elle seule, montre le
 vrai Nav2 et le vrai SLAM. Scénario automatique, sur simulation lancée avec la carte
 `entrepot` et le robot non placé :
 ```
+export ROS_DOMAIN_ID=42                            # domaine de la simulation
 python3 essais/architecture/non_regression.py      # toute la liste ci-dessous
 python3 essais/architecture/carto_repetee.py 5     # 5 cartographies de suite
 ```

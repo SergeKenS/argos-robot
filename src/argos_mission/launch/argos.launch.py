@@ -11,17 +11,24 @@ Contenu :
      garde LiDAR du Manuel, répartiteur, page web (horloge de Gazebo)
   3. RViz (facultatif)
 
+La simulation a son propre domaine ROS (DOMAINE), séparé du vrai robot (domaine 0) :
+sur le même réseau, ses ordres l'atteindraient. Pour lui parler depuis un autre
+terminal : export ROS_DOMAIN_ID=42. La page web marche sans rien changer.
+
 Une carte « X » = maps/X.yaml (+ X.pgm) et ses points maps/X_points.yaml.
 """
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            SetEnvironmentVariable)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+DOMAINE = '42'    # domaine ROS de la simulation ; le vrai robot est sur 0
 
 
 def generate_launch_description():
@@ -87,6 +94,8 @@ def generate_launch_description():
         condition=IfCondition(rviz),
         launch_arguments={'use_sim_time': 'true'}.items())
 
-    return LaunchDescription(arguments + [
+    # En premier : tout ce qui est lancé ensuite en hérite.
+    isolement = SetEnvironmentVariable('ROS_DOMAIN_ID', DOMAINE)
+    return LaunchDescription([isolement] + arguments + [
         robot_sim, gazebo, fenetre_gazebo, etat_robot, autonomie, outil_rviz,
     ])
