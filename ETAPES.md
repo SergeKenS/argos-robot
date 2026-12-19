@@ -124,7 +124,8 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    Suivre une personne : étude faite le 2026-12-19 (`essais/suivi_personne/README.md`),
    direction par la caméra, distance par le LiDAR, déplacement par Nav2. Ordre : 3 essais
    (1, distance par le LiDAR ✔ : moins de 10 cm d'erreur de 1 à 2 m, personne immobile ;
-   2, détection sur le Pi ✔ : YOLO26n 256 x 448, 10 images/s avec Nav2 en marche, tête +20°),
+   2, détection sur le Pi ✔ : YOLO26n 256 x 448, 10 images/s avec Nav2 en marche, tête +20° ;
+   3, suivre un point en simulation : suit bien, mais Nav2 se fige parfois, à résoudre),
    nœud « regard », `organes.py`, compétences « suivre » et « chercher », rôle Suivi avec
    l'objet vert, puis la personne.
 3. Image à la demande sur la page (une photo, pas forcément un flux).
@@ -343,6 +344,15 @@ ros2 launch argos_mission argos.launch.py
 ```
 Options : `carte:=arene` (fichiers `maps/<carte>.yaml` et `maps/<carte>_points.yaml`),
 `rviz:=true` (RViz, outil de développement), `gazebo_gui:=false`.
+
+⚠ **Simulation et vrai robot sur le même réseau** (2026-12-19) : des commandes de la
+simulation avaient atteint le robot. Elle a maintenant son propre domaine ROS (42, le
+robot est sur 0). Dans chaque autre terminal qui lui parle (`ros2 topic`, scripts) :
+```
+export ROS_DOMAIN_ID=42
+```
+La page web n'a besoin de rien. Les commandes des étapes 1 à 5, sans `argos.launch.py`,
+ne sont PAS isolées : taper cette ligne d'abord dans chaque terminal, ou éteindre le robot.
 Placer le robot depuis la page web (bouton **Placer le robot sur la carte** : appuyer
 sur sa position, glisser vers où il regarde). Délai : 5 min (`initial_transform_timeout`, 60 s par défaut dans Nav2).
 
@@ -544,7 +554,7 @@ Règle : le nouveau code va dans un module ou un rôle, plus dans `repartiteur.p
 page. `robot.launch.py` (pilotes) et `argos.launch.py` (Gazebo) l'incluent avec
 `simulation:=false|true` : un seul endroit à changer, même comportement.
 Sur le robot : mêmes nœuds et mêmes paramètres qu'avant (comparés), placement et
-appel essayés. **Simulation pas encore relancée** (PC Ubuntu éteint) : elle n'utilise
+appel essayés. Simulation relancée le 2026-12-19 : placement et trajet ✔. Elle n'utilise
 plus `localization_launch.py` de nav2_bringup mais les mêmes nœuds que le robot.
 
 ## Cartes du robot hors du dépôt (2026-12-06) : en service
@@ -603,7 +613,7 @@ En veille aussi : servos de la tête relâchés (ordre « R,1 » ajouté au croq
 gain quasi nul.)
 Page : en veille, l'image de la caméra (bloc Caméra de Service) est coupée ; elle
 revient seule au réveil (caméra et Wi-Fi consomment tant qu'on regarde).
-Reste à essayer : la veille automatique après 2 min.
+Veille automatique après 2 min ✔ (vue en simulation et sur le robot, 2026-12-19).
 
 ## Monde plus grand : entrepôt ✔ (testé 2026-11-06, simulation de référence)
 

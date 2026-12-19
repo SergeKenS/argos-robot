@@ -38,7 +38,7 @@ Même entrée : on peut changer d'avis sans refaire la détection.
 2. Points du LiDAR sur une cheville de 10 cm (calcul ; 720 points par tour, soit 0,5°,
    mesuré le 2026-12-19) : 11 à 1 m, 5 ou 6 à 2 m, 3 ou 4 à 3 m. Suivre entre 1 et 2 m.
 3. De près, la caméra ne voit que les jambes : lever la tête du robot (confirmé, +20°).
-4. Nav2 voit la personne comme un obstacle : à vérifier en simulation.
+4. Nav2 voit la personne comme un obstacle : pas un problème en simulation (essai 3).
 5. Cible perdue (coin, porte) ou confondue avec une autre personne : le plus difficile.
 6. Licence : YOLO (Ultralytics) est en AGPL, le dépôt en MIT. Accepté (2026-12-19) si
    YOLO est le meilleur choix : le code du robot reste ouvert.
@@ -49,7 +49,7 @@ Même entrée : on peut changer d'avis sans refaire la détection.
 |---|---|---|---|
 | 1 | Distance d'une personne par le LiDAR, contre un mètre ruban | moins de 10 cm d'erreur entre 1 et 2 m | ✔ (2026-12-19), immobile et en marchant sur place |
 | 2 | Vitesse de détection sur le Pi, Nav2 en marche | 10 images/s visées, 5 au minimum ; réponse en moins de 200 ms dans 95 % des cas ; Nav2 tient ses 10 Hz ; Pi sous 80 °C | ✔ (2026-12-19), modèle 256 x 448 ; à refaire en roulant, couloir vide (fausses détections) |
-| 3 | `follow_point.xml` en simulation | suit un point mobile sans se bloquer | à faire |
+| 3 | `follow_point.xml` en simulation | suit un point mobile sans se bloquer | ✘ pas encore (2026-12-19) : suit bien, mais se fige parfois |
 | 4 | Nœud « regard » (caméra, tête), avec l'objet vert : publie la direction de la cible | l'objet vert est suivi par la tête comme dans `suivi_corps` | après 1 à 3 |
 | 5 | Arbitre des organes (`organes.py`) : un seul maître pour la tête, un seul pour les roues | un test par conflit | après 4 |
 | 6 | Compétences « suivre » (tête + roues) et « chercher » (tête, puis roues), sans ROS | tests sans robot | après 5 |
@@ -167,6 +167,41 @@ et jambes du LiDAR dans la même direction.
 À corriger avant de combiner les deux : à 3 m, la caméra place la personne à -4,4°, le
 LiDAR à environ -1°. Focale en 16:9 supposée, ou tête pas tout à fait centrée.
 
+## Essai 3 : suivre une cible avec follow_point.xml (simulation, 2026-12-19)
+
+Script : `suivre_point.py` (usage en tête de fichier). Une fausse personne (deux jambes
+de 10 cm vues par le LiDAR) marche environ 11 m, s'arrête, repart, revient vers le robot.
+
+Quand le suivi fonctionne :
+
+| La personne | Distance robot-personne |
+|---|---|
+| marche à 0,4 m/s | environ 1,5 à 1,7 m |
+| marche à 0,8 m/s (robot : 0,5 au plus) | jusqu'à 5,4 m, rattrapée à l'arrêt |
+| s'arrête | environ 1,2 m |
+| revient vers le robot | il ne recule pas (distance finale 0,7 à 0,9 m) |
+
+Mais Nav2 se fige (robot immobile, aucune erreur) ou abandonne au départ, surtout à
+partir du 3e essai de suite. Essais avec jambes visibles, PC nettoyé (problème 6) :
+
+| Réglage | Figé | Abandons au départ, puis suivi normal |
+|---|---|---|
+| 20 ms (origine) | 0 sur 3 | 1 sur 3 |
+| 500 ms | 1 sur 4 | 1 sur 4 |
+| 20 ms, sans mémoire partagée | 0 sur 6 | 4 sur 6 |
+| 500 ms, sans mémoire partagée | 3 sur 6 | 1 sur 6 |
+
+(ms : `default_server_timeout`, temps laissé à un serveur de Nav2 pour accuser réception.)
+
+- Ni 500 ms ni l'arrêt de la mémoire partagée ne règlent le problème : 20 ms conservé.
+- Après un abandon, le contrôleur peut continuer de rouler vers l'ancien but : vu sur un
+  trajet normal vers `base`, annoncé en échec, terminé 24 s plus tard. Jamais vu dans les
+  39 journaux du vrai robot.
+- Piste, non vérifiée : personne arrêtée, `follow_point.xml` relance le contrôleur
+  jusqu'à 50 fois par seconde (« Reached the goal! », 8029 fois en une série). Calcul
+  inutile, et peut-être la cause. À essayer : arrêter Nav2 quand la personne est
+  arrêtée et proche, le relancer quand elle s'éloigne.
+
 ## Problèmes rencontrés
 
 1. **Une surface plate prise pour une jambe** (à 38 cm devant le robot).
@@ -184,3 +219,14 @@ LiDAR à environ -1°. Focale en 16:9 supposée, ou tête pas tout à fait centr
 4. **À 3 m, le script de l'essai 1 annonçait 2,63 m.** Il avait pris un objet étroit plus
    proche, à 17° sur la droite ; les jambes étaient bien à 3,00 m, presque en face.
    Solution : ne chercher les jambes que dans la direction donnée par la caméra.
+5. **La simulation a envoyé des commandes au vrai robot** (même réseau, même domaine
+   ROS). Le robot en veille s'est réveillé, s'est cru en (0, 0) et a chargé un serveur de
+   Nav2 de la simulation ; il n'a pas roulé. Solution : `argos.launch.py` met la
+   simulation dans le domaine 42 (le robot est sur 0), vérifié : aucun nœud visible sur le
+   domaine 0. Autres terminaux : `export ROS_DOMAIN_ID=42` ; `suivre_point.py` refuse de
+   démarrer sinon. Programme du robot relancé ensuite.
+6. **Messages de ROS perdus sur le PC**, erreur « open_and_lock_file failed ». Le serveur
+   de la page d'une simulation mal arrêtée tenait des verrous de la mémoire partagée.
+   Solution : arrêter aussi `serveur_page.py`, puis `fastdds shm clean`.
+7. **Nav2 coupé après 2 min** : le répartiteur, sans commande, met le robot en veille (la
+   veille automatique marche). Solution : le script lui envoie « repos » à chaque phase.
