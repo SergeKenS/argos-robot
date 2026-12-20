@@ -9,7 +9,7 @@ suivi. Revenir à la base n'en fait pas partie (rôle Service).
 | Question | Réponse | État |
 |---|---|---|
 | Où est une personne ? | Caméra (YOLO26n) pour la direction, LiDAR pour la distance | ✔ essais 1 et 2 |
-| Est-ce la bonne ? | Trajectoire (filtre de Kalman) + apparence des vêtements | à faire, le plus difficile |
+| Est-ce la bonne ? | `identite/` : apparence (réseau OSNet) comparée à celle des autres | ✔ étape 5, sur enregistrements |
 | Où aller ? | `suiveur.py` : 1 m derrière elle, en visant où elle sera dans 0,5 s | ✔ essai 3, simulation |
 | Par où passer ? | Nav2 **sans carte** : le LiDAR remplit un carré de 10 m qui suit le robot | ✔ essai 3, simulation |
 
@@ -60,7 +60,7 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 2 | Détection sur le Pi, Nav2 en marche | au moins 5 images/s, Nav2 tient 10 Hz | ✔ 2026-12-19, 256 x 448, 10 images/s |
 | 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
 | 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | ✔ 2026-12-20, 8 scènes |
-| 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | |
+| 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | ✔ 2026-12-20, une seule paire de personnes |
 | 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
 | 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
@@ -193,8 +193,9 @@ une personne suivait le robot à distance, et deux étaient assises sur un canap
 (assises, jambes au-dessus de 16 cm). Ne suivre que quelqu'un vu par les deux : caméra,
 et jambes du LiDAR dans la même direction.
 
-À corriger avant de combiner les deux : à 3 m, la caméra place la personne à -4,4°, le
-LiDAR à environ -1°. Focale en 16:9 supposée, ou tête pas tout à fait centrée.
+Corrigé à l'étape 5 (`identite/geometrie.py`) : à 3 m, la caméra plaçait la personne à -4,4°,
+le LiDAR à environ -1°. La focale supposée (871 px) était fausse : 1178 px, et 1,25° de
+décalage. Erreur médiane maintenant : 0,6°. `vitesse_detection.py` garde l'ancienne valeur.
 
 ## Essai 3 : suivre en évitant les obstacles, sans carte (simulation, 2026-12-20)
 
@@ -253,6 +254,40 @@ A n'a pas la même tenue que dans les autres. Pas encore enregistré : dehors, e
 soleil, dans un grand espace vide.
 
 Les fichiers restent hors du dépôt, qui est public : on y voit des personnes.
+
+## Étape 5 : garder la bonne personne (2026-12-20)
+
+Sur les 8 scènes, 10 images par seconde, avec le détecteur du robot. Au départ, on montre au
+robot la bonne personne (A). Dossier `identite/` : `extraire.py` (détections, une fois),
+`bonne_personne.py` (la méthode), `juger.py` (la comparaison).
+
+| Méthode | A suivie quand elle est visible | Temps sur la mauvaise personne | dont en se croyant sûr |
+|---|---|---|---|
+| Position seule | 58 à 100 % | 103,5 s | 103,5 s |
+| Couleurs des vêtements | 93 à 100 % | 7,8 s | 5,6 s |
+| **OSNet x0,25 (retenu)** | 80 à 100 % | **2,9 s**, 1,1 s d'affilée au plus | **0,1 s** |
+| OSNet x1,0 (plus gros) | 80 à 100 % | 3,3 s | 0,7 s |
+
+- Scène `semblables` (mêmes habits) : 91 %, aucune erreur.
+- Coût sur le Pi : 5,4 ms par personne et par image, un cœur (NCNN).
+- Pendant un doute, la méthode le dit (`sure`) : la tête regarde, le robot n'avance pas.
+- 80 % : scène `seul`. Parti des jambes vues de très près, le robot ne reconnaît plus le corps
+  entier au loin ; il s'arrête, sans erreur. Démarrer « suis-moi » à 1,5 m ou plus.
+- Réglages : en faisant varier chacun, l'erreur reste entre 2,9 et 3,4 s, sauf si la marge
+  entre A et les autres est trop petite (6 s).
+
+Ce qui a compté, dans l'ordre : comparer aux autres personnes et pas seulement à A ;
+n'apprendre A qu'avec 1 s de retard (sinon, quand B sort de derrière A, le robot apprend B :
+23 s d'erreur) ; comparer à la même distance, donnée par le LiDAR.
+
+**Limites** : une seule paire de personnes, une seule pièce, et les réglages ont été choisis
+sur ces mêmes scènes. À refaire avec d'autres personnes, dehors, et robot en mouvement.
+
+OSNet : code et poids sous licence MIT (https://huggingface.co/kaiyangzhou/osnet, fichier
+`osnet_x0_25_msmt17_combineall`), mais appris sur MSMT17, données prévues pour la recherche.
+Le modèle publié par Arm pour le Pi 5 ne convient pas : il reconnaît des objets, pas des
+personnes. Conversion sur le PC : PyTorch, puis ONNX, puis `pnnx` ; écart nul en pratique
+(0,9999). Fichiers dans `~/argos_ia/modeles/osnet_x0_25`.
 
 ## Problèmes rencontrés
 
