@@ -125,7 +125,7 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    direction par la caméra, distance par le LiDAR, déplacement par Nav2. Ordre : 3 essais
    (1, distance par le LiDAR ✔ : moins de 10 cm d'erreur de 1 à 2 m, personne immobile ;
    2, détection sur le Pi ✔ : YOLO26n 256 x 448, 10 images/s avec Nav2 en marche, tête +20° ;
-   3, suivre un point en simulation : suit bien, mais Nav2 se fige parfois, à résoudre),
+   3, suivre un point en simulation ✔ : sans blocage, à environ 2 m en marche),
    nœud « regard », `organes.py`, compétences « suivre » et « chercher », rôle Suivi avec
    l'objet vert, puis la personne.
 3. Image à la demande sur la page (une photo, pas forcément un flux).

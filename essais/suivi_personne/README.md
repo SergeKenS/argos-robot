@@ -23,7 +23,7 @@ Suite de `essais/suivi_corps/`, où la cible était un objet vert de taille conn
 
 ## Deux solutions de Nav2 Jazzy (lues dans le code source)
 
-| | `follow_point.xml` (à essayer en premier) | `opennav_following` (1.3.14, par apt) |
+| | `follow_point.xml` (essayé, écarté : essai 3) | `opennav_following` (1.3.14, par apt) |
 |---|---|---|
 | Obstacles | contournés (chemin recalculé à 1 Hz) | non contournés (ligne directe) |
 | Personne perdue | va à la dernière position connue | tourne pour chercher, puis abandonne |
@@ -49,7 +49,7 @@ Même entrée : on peut changer d'avis sans refaire la détection.
 |---|---|---|---|
 | 1 | Distance d'une personne par le LiDAR, contre un mètre ruban | moins de 10 cm d'erreur entre 1 et 2 m | ✔ (2026-12-19), immobile et en marchant sur place |
 | 2 | Vitesse de détection sur le Pi, Nav2 en marche | 10 images/s visées, 5 au minimum ; réponse en moins de 200 ms dans 95 % des cas ; Nav2 tient ses 10 Hz ; Pi sous 80 °C | ✔ (2026-12-19), modèle 256 x 448 ; à refaire en roulant, couloir vide (fausses détections) |
-| 3 | `follow_point.xml` en simulation | suit un point mobile sans se bloquer | ✘ pas encore (2026-12-19) : suit bien, mais se fige parfois |
+| 3 | Suivre un point mobile avec Nav2, en simulation | suit sans se bloquer ; 1,9 m au plus en marche | ✔ (2026-12-19), avec l'arbre du robot ; distances acceptées par l'utilisateur : environ 2 m en marche, 1,4 m au plus à l'arrêt |
 | 4 | Nœud « regard » (caméra, tête), avec l'objet vert : publie la direction de la cible | l'objet vert est suivi par la tête comme dans `suivi_corps` | après 1 à 3 |
 | 5 | Arbitre des organes (`organes.py`) : un seul maître pour la tête, un seul pour les roues | un test par conflit | après 4 |
 | 6 | Compétences « suivre » (tête + roues) et « chercher » (tête, puis roues), sans ROS | tests sans robot | après 5 |
@@ -167,12 +167,41 @@ et jambes du LiDAR dans la même direction.
 À corriger avant de combiner les deux : à 3 m, la caméra place la personne à -4,4°, le
 LiDAR à environ -1°. Focale en 16:9 supposée, ou tête pas tout à fait centrée.
 
-## Essai 3 : suivre une cible avec follow_point.xml (simulation, 2026-12-19)
+## Essai 3 : suivre une cible avec Nav2 (simulation, 2026-12-19)
 
 Script : `suivre_point.py` (usage en tête de fichier). Une fausse personne (deux jambes
-de 10 cm vues par le LiDAR) marche environ 11 m, s'arrête, repart, revient vers le robot.
+de 10 cm vues par le LiDAR) marche, s'arrête, repart, revient vers le robot.
 
-Quand le suivi fonctionne :
+### Méthode retenue : l'arbre du robot, but remplacé en route
+
+Un but à 1 m de la personne, renvoyé à Nav2 quand il a bougé de plus de 0,3 m (classe
+`Suiveur`, valeurs en tête du script). Série : 10 suivis prévus, chacun suivi d'un retour à
+`base` avec le même arbre, rotation limitée à 0,5 rad/s comme sur le vrai robot. Deux
+n'ont pas eu lieu (destination inaccessible, remplacée depuis dans le script).
+
+| Critère | Résultat sur 8 suivis | |
+|---|---|---|
+| Aucun blocage, refus ni abandon en route, au moins 100 buts remplacés | 279 remplacés, 0 problème ; 8 retours sur 8 | ✔ |
+| Réponse de Nav2 en moins de 200 ms | 34 ms au plus | ✔ |
+| Aucun recul ni rotation de secours | 0 (2 annulations à temps, le suivi a repris) | ✔ |
+| Au plus 1 arrêt pour 10 m de marche | 9 en 99 m, de 0,5 s au plus | ✔ |
+| Personne trop près : immobile en 0,7 s | 0,3 à 0,8 s | presque |
+| Arrêt entre 1,0 et 1,3 m | 1,1 à 1,4 m | ✘ |
+| À 0,4 m/s : médiane 1,9 m, maximum 2,5 m | 2,1 m en ligne droite ; 2,6 à 3,0 m (maximum 3,3) si le robot doit d'abord se retourner | ✘ |
+
+- Le retard s'additionne : lissage (0,5 s), seuil de 0,3 m, recalcul du chemin 1 fois par
+  seconde. Et le robot (0,5 m/s au plus) ne rattrape que 10 cm par seconde une personne à
+  0,4 m/s. À 0,8 m/s, il finit à plus de 6 m.
+- Personne non vue pendant 5 s : le robot s'arrête, puis reprend quand elle est revue.
+- À retenir pour le rôle Suivi : annuler quand elle est trop près (se taire laisse l'ancien
+  but actif) ; juger l'arrivée par la distance, car Nav2 peut annoncer « réussi » pour un
+  but qu'il n'a pas encore pris en compte (`pipeline_sequence.cpp`) ; annuler dès la
+  première manœuvre de secours, car un nouveau but ne l'interrompt pas
+  (https://github.com/ros-navigation/navigation2/issues/6082).
+
+### Première méthode, écartée : follow_point.xml
+
+Script : version du commit ddacee2. Quand le suivi fonctionne :
 
 | La personne | Distance robot-personne |
 |---|---|
@@ -181,26 +210,24 @@ Quand le suivi fonctionne :
 | s'arrête | environ 1,2 m |
 | revient vers le robot | il ne recule pas (distance finale 0,7 à 0,9 m) |
 
-Mais Nav2 se fige (robot immobile, aucune erreur) ou abandonne au départ, surtout à
-partir du 3e essai de suite. Essais avec jambes visibles, PC nettoyé (problème 6) :
+**Le blocage vient du changement d'arbre de navigation.** Quand les essais alternaient
+`follow_point.xml` et l'arbre habituel (retour à `base`), Nav2 finissait par se figer
+(robot immobile, aucune erreur) ou par abandonner au départ, à partir du 2e ou 3e essai,
+dans les quatre simulations lancées après nettoyage du PC. Avec `follow_point.xml` seul :
+**8 suivis sur 8 sans abandon ni blocage**.
 
-| Réglage | Figé | Abandons au départ, puis suivi normal |
-|---|---|---|
-| 20 ms (origine) | 0 sur 3 | 1 sur 3 |
-| 500 ms | 1 sur 4 | 1 sur 4 |
-| 20 ms, sans mémoire partagée | 0 sur 6 | 4 sur 6 |
-| 500 ms, sans mémoire partagée | 3 sur 6 | 1 sur 6 |
-
-(ms : `default_server_timeout`, temps laissé à un serveur de Nav2 pour accuser réception.)
-
-- Ni 500 ms ni l'arrêt de la mémoire partagée ne règlent le problème : 20 ms conservé.
-- Après un abandon, le contrôleur peut continuer de rouler vers l'ancien but : vu sur un
-  trajet normal vers `base`, annoncé en échec, terminé 24 s plus tard. Jamais vu dans les
-  39 journaux du vrai robot.
-- Piste, non vérifiée : personne arrêtée, `follow_point.xml` relance le contrôleur
-  jusqu'à 50 fois par seconde (« Reached the goal! », 8029 fois en une série). Calcul
-  inutile, et peut-être la cause. À essayer : arrêter Nav2 quand la personne est
-  arrêtée et proche, le relancer quand elle s'éloigne.
+- Nav2 recrée ses liaisons internes à chaque changement d'arbre
+  (`bt_action_server_impl.hpp:246-264`). Cause probable, non prouvée : un défaut de
+  Fast DDS 2.14.6 bloque alors des réponses (https://github.com/eProsima/Fast-DDS/pull/6542,
+  corrigé en 2.14.8 ; apt propose 2.14.7, sans ce correctif).
+- Le vrai robot n'est pas touché : il garde toujours le même arbre. Le rôle Suivi ne doit
+  donc pas en changer.
+- Après un abandon, le contrôleur peut continuer de rouler vers l'ancien but (vu sur un
+  trajet vers `base`, annoncé en échec, terminé 24 s plus tard).
+- Écartés : `default_server_timeout` à 500 ms, arrêt de la mémoire partagée (aucun ne
+  règle le blocage), et la relance du contrôleur à 50 Hz quand la personne est arrêtée
+  (20 257 relances sans blocage ; du calcul gaspillé tout de même).
+- `opennav_following` écarté : il impose l'arrêt de la détection de collision.
 
 ## Problèmes rencontrés
 
