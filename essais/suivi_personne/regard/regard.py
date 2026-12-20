@@ -1,4 +1,7 @@
-"""Nœud « regard » (essai) : la tête garde une personne au centre. Les roues ne bougent pas.
+"""Nœud « regard » (essai) : la tête garde une personne au centre.
+
+Les roues ne bougent pas, sauf avec --pivot : le corps fait un va-et-vient sur place
+(pivot.py), la tête doit rester sur la personne.
 
   caméra (flux du nœud « camera ») → personnes (YOLO26n) → la bonne (OSNet) → sa position
   (direction par la caméra, distance par le LiDAR) → angle de la tête, 20 fois par seconde.
@@ -22,6 +25,7 @@ from flux import Flux
 from geometry_msgs.msg import Vector3
 from nav_msgs.msg import Odometry
 import numpy as np
+from pivot import Pivot
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -38,7 +42,7 @@ from vitesse_detection import Detecteur, HAUTEUR, LARGEUR
 CADENCE = 10.0              # images/s analysées
 SEUIL = 0.4                 # confiance minimale d'une détection
 RETARD_TETE = 0.040         # s : l'image reçue montre l'angle annoncé 0,040 s plus tôt
-RETARD_CORPS = 0.03         # s : même chose pour l'odométrie. PAS ENCORE MESURÉ ici
+RETARD_CORPS = 0.015        # s : même chose pour l'odométrie (retard_corps.py)
 JOURNAUX = os.path.expanduser('~/argos_essais/regard')
 
 
@@ -191,6 +195,8 @@ def bilan(journal, envois, processeur):
         print('Personne de désigné : se placer devant le robot.')
         return
     e = np.abs([q['ecart'] for q in vues])
+    tourne = np.gradient([q['cap'] for q in journal], [q['t'] for q in journal])
+    print(f'corps : {np.percentile(np.abs(tourne), 98):.0f} °/s au plus')
     quelquun = [q for q in journal if q['vus']]
     print(f'quelqu\'un dans {100 * len(quelquun) / len(journal):.0f} % des images')
     print(f'bonne personne dans {100 * len(vues) / len(journal):.0f} % des images ; écart au '
@@ -204,9 +210,11 @@ def bilan(journal, envois, processeur):
 
 
 def main():
-    options = argparse.ArgumentParser(description='La tête suit une personne, roues immobiles')
+    options = argparse.ArgumentParser(description='La tête suit une personne')
     options.add_argument('--duree', type=float, default=60.0, help='durée (s)')
     options.add_argument('--coeurs', type=int, default=2, help='cœurs pour la détection')
+    options.add_argument('--pivot', type=float, default=0.0,
+                         help='LES ROUES TOURNENT : va-et-vient à cette vitesse (°/s)')
     options.add_argument('--cas', default='essai', help='ce qui est essayé')
     o = options.parse_args()
     detecteur = Detecteur(os.path.expanduser('~/argos_ia/modeles/yolo26n_256x448'),
@@ -214,6 +222,7 @@ def main():
     empreinte = Empreinte()
     rclpy.init()
     noeud, flux = Regard(), None
+    pivot = Pivot(noeud, o.pivot) if o.pivot else None
 
     def tourner():
         try:
@@ -234,6 +243,8 @@ def main():
             time.sleep(0.1)
         time.sleep(1.5)                                 # la caméra règle sa lumière
         print('Je regarde la personne la plus proche.', flush=True)
+        if pivot is not None:                           # 4 s pour accrocher la personne
+            threading.Timer(4.0, pivot.demarrer).start()
         processeur, debut = time.process_time(), time.time()
         journal = suivre(noeud, flux, detecteur, empreinte, o.duree)
         bilan(journal, noeud.envois, (time.process_time() - processeur) / (time.time() - debut))
@@ -245,6 +256,8 @@ def main():
             sortie.writeheader()
             sortie.writerows(journal)
     finally:
+        if pivot is not None:
+            pivot.finir()
         noeud.actif = False
         noeud.pub_tete.publish(Vector3())               # tête au centre
         time.sleep(0.3)

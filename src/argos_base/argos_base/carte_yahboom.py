@@ -27,6 +27,10 @@ MOTIF_COMPTEURS = re.compile(r'\$MAll:(-?\d+),(-?\d+),(-?\d+),(-?\d+)#')
 # Mesuré : la première commande écrite juste après l'ouverture du port se perd.
 DELAI_RELANCE = 1.0
 
+# Pause entre deux lectures (s) : les compteurs ont au plus ce retard. Lire chaque ligne
+# dès son arrivée (175 par seconde) réveillerait le processeur pour rien.
+PAUSE_LECTURE = 0.01
+
 
 def trouver_port():
     """Port série de la carte (ex. /dev/ttyUSB1), reconnue à sa puce USB ; None si absente."""
@@ -105,7 +109,9 @@ class CarteYahboom:
                 self.envoyer('$upload:1,0,0#')
                 self.derniere_demande = maintenant
             try:
-                tampon += self.liaison.read(256)
+                # Seulement ce qui est arrivé : read(256) attendait 256 octets, les compteurs
+                # (donc la position et le cap du robot) avaient jusqu'à 50 ms de retard.
+                tampon += self.liaison.read(max(1, self.liaison.in_waiting))
             except (serial.SerialException, OSError):
                 time.sleep(0.1)
                 continue
@@ -116,6 +122,7 @@ class CarteYahboom:
                     with self.verrou:
                         self.compteurs = compteurs
                         self.heure_compteurs = time.monotonic()
+            time.sleep(PAUSE_LECTURE)
 
     def fermer(self):
         """Arrête les moteurs et les envois de la carte, puis ferme le port."""

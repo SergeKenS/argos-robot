@@ -44,6 +44,26 @@ def rotation(reference, image):
     return float(np.median(groupe)) if len(groupe) > 15 else None
 
 
+def comparer(images, reference, ta, a, debut):
+    """Cherche le retard (à partir de « debut », s) entre les images et les angles (ta, a)."""
+    mesures = [(h, rotation(reference, reperes(j))) for h, j in images]
+    ti, reel = np.array([m for m in mesures if m[1] is not None]).T
+    print(f'{len(ti)} images utiles sur {len(images)}, {len(ta)} angles, '
+          f'rotation de {reel.min():.0f} à {reel.max():.0f}°')
+    erreurs = []
+    for retard in np.arange(debut, debut + 0.25, 0.005):
+        m = np.stack([np.interp(ti - retard, ta, a), np.ones(len(ti))], axis=1)
+        s = np.linalg.lstsq(m, reel, rcond=None)[0]
+        reste = np.abs(m @ s - reel)
+        garde = reste < 3 * np.median(reste) + 0.2          # points mal appariés
+        s = np.linalg.lstsq(m[garde], reel[garde], rcond=None)[0]
+        erreurs.append((np.sqrt(np.mean((m[garde] @ s - reel[garde]) ** 2)), retard, s[0]))
+    erreur, retard, pente = min(erreurs)
+    print(f'retard {1000 * retard:.0f} ms, {pente:.2f}° réel par degré annoncé, '
+          f'reste {erreur:.2f}°')
+    print('  '.join(f'{1000 * r:.0f} ms : {e:.2f}°' for e, r, _ in erreurs[::4]))
+
+
 def main():
     rclpy.init()
     noeud = rclpy.create_node('retard_image')
@@ -73,22 +93,7 @@ def main():
     tete.publish(Vector3(x=0.0, y=0.0, z=0.0))
     flux.fermer()
     ta, a = np.array(angles).T
-    mesures = [(h, rotation(reference, reperes(j))) for h, j in images]
-    ti, reel = np.array([m for m in mesures if m[1] is not None]).T
-    print(f'{len(ti)} images utiles sur {len(images)}, {len(ta)} angles, '
-          f'rotation de {reel.min():.0f} à {reel.max():.0f}°')
-    erreurs = []
-    for retard in np.arange(0.0, 0.25, 0.005):
-        m = np.stack([np.interp(ti - retard, ta, a), np.ones(len(ti))], axis=1)
-        s = np.linalg.lstsq(m, reel, rcond=None)[0]
-        reste = np.abs(m @ s - reel)
-        garde = reste < 3 * np.median(reste) + 0.2          # points mal appariés
-        s = np.linalg.lstsq(m[garde], reel[garde], rcond=None)[0]
-        erreurs.append((np.sqrt(np.mean((m[garde] @ s - reel[garde]) ** 2)), retard, s[0]))
-    erreur, retard, pente = min(erreurs)
-    print(f'retard {1000 * retard:.0f} ms, {pente:.2f}° réel par degré annoncé, '
-          f'reste {erreur:.2f}°')
-    print('  '.join(f'{1000 * r:.0f} ms : {e:.2f}°' for e, r, _ in erreurs[::4]))
+    comparer(images, reference, ta, a, 0.0)
     noeud.destroy_node()
     rclpy.shutdown()
 

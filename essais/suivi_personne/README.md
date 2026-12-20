@@ -61,7 +61,7 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
 | 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | ✔ 2026-12-20, 8 scènes |
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | ✔ 2026-12-20, une seule paire de personnes |
-| 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | en cours : ✔ en rejeu (1,6°) et avec une personne, roues immobiles (2,1°) ; reste le corps qui pivote |
+| 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | ✔ 2026-12-20 : 2,0° en rejeu ; avec une personne, 2,1° roues immobiles, 2,2° corps qui pivote |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
 | 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
 | 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
@@ -289,7 +289,7 @@ Le modèle publié par Arm pour le Pi 5 ne convient pas : il reconnaît des obje
 personnes. Conversion sur le PC : PyTorch, puis ONNX, puis `pnnx` ; écart nul en pratique
 (0,9999). Fichiers dans `~/argos_ia/modeles/osnet_x0_25`.
 
-## Étape 6 : le regard (2026-12-20, en cours)
+## Étape 6 : le regard (2026-12-20)
 
 Dossier `regard/` : `visee.py` (où regarder, sans ROS), `rejouer.py` (essai sur les scènes
 enregistrées, tête simulée), `regard.py` (nœud d'essai pour le Pi, roues immobiles),
@@ -299,7 +299,7 @@ enregistrées, tête simulée), `regard.py` (nœud d'essai pour le Pi, roues imm
 |---|---|---|
 | Corps immobile | 0,6° | 3,2° |
 | Corps à 60 °/s, en visant là où l'image montre la personne | 14,1° | 19,9° |
-| **Corps à 60 °/s, direction prédite et corps compensé** | **1,6°** | **5,7°** |
+| **Corps à 60 °/s, direction prédite et corps compensé** | **2,0°** | **8,2°** |
 
 Personne cachée : dans les 22 disparitions enregistrées, elle revient à moins de 13° de
 l'endroit où elle a disparu. La tête surveille donc cet endroit, puis, après 2 s, cherche
@@ -334,7 +334,22 @@ Accroupie, elle n'est pas reconnue : la tête la regarde, le robot n'avancerait 
 
 Un objet à 3,5 m est parfois détecté comme une personne : toujours refusé par l'empreinte.
 
-Pas encore mesuré : le retard entre l'image et l'odométrie (il faut faire pivoter le corps).
+### Avec une personne, corps qui pivote
+
+`retard_corps.py` (pièce immobile) : l'image montre le cap des roues 15 ms plus tôt, à 40 comme
+à 60 °/s ; 1° compté par les roues = 1,00° réel.
+
+`regard.py --pivot 40`, 40 s, personne immobile puis en marche, à environ 1,6 m. Le corps a
+dépassé la consigne : ±27° et jusqu'à 76 °/s.
+
+- Personne reconnue dans 100 % des images. Immobile, elle est située au même endroit à 1,1°
+  près (écart type) malgré la rotation.
+- Tant que la tête peut l'atteindre (74 % du temps) : écart **2,2°** médian, 8,4° (95 %).
+- Le reste du temps, la personne était au-delà des 38° de la tête : en butée. **Le corps doit
+  donc tourner avant** (étapes 7 et 8), la tête ne suffit pas.
+- Retard régulier de 55 ms pendant les rotations : corrigé ensuite (`AVANCE_CORPS`). En rejeu,
+  l'écart médian passe de 3,6 à 2,0°, mais pas celui des demi-tours brusques (95 % : 8°).
+  Pas encore réessayé. Nav2 limite le corps à 29 °/s : bien moins dur que cet essai.
 
 ## Problèmes rencontrés
 
@@ -370,4 +385,5 @@ Pas encore mesuré : le retard entre l'image et l'odométrie (il faut faire pivo
    sans effet près des murs, à tester dans un grand espace.
 8. **L'angle de la tête n'arrivait que 4 fois par seconde** au lieu de 20, avec jusqu'à 0,2 s
    de retard. `liaison_tourelle.py` attendait 256 octets avant de lire. Solution : lire ce
-   qui est arrivé ; test ajouté, il échoue avec l'ancien code.
+   qui est arrivé ; test ajouté, il échoue avec l'ancien code. Même défaut, plus petit (50 ms),
+   pour les compteurs des roues (`carte_yahboom.py`) : corrigé aussi.

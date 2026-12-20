@@ -29,6 +29,7 @@ ACCELERATION = 2.5                  # m/s² : réglé par rejouer.py
 CONFIANCE_MARCHE = 0.5
 VITESSE_MAX = 2.0                   # m/s : au-delà, c'est une erreur de mesure
 AVANCE = 0.12                       # s entre l'ordre et la tête en place (mesuré sur Argos)
+AVANCE_CORPS = 0.175                # s : idem, plus le retard de l'odométrie (essai pivot40)
 SERVO_PAR_DEGRE = 1 / 0.855         # degrés annoncés pour un degré réel (etalonner_tete.py)
 BUTEE = 45.0                        # ° de servo de chaque côté
 OUBLI = 2.0                         # s sans la voir : on repart de la nouvelle mesure
@@ -164,8 +165,9 @@ def au_sol(cadre, cap, tangage):
 
 
 class Visee:
-    def __init__(self, acceleration=ACCELERATION, avance=AVANCE):
-        self.cible, self.avance = Cible(acceleration), avance
+    def __init__(self, acceleration=ACCELERATION, avance=AVANCE, avance_corps=AVANCE_CORPS):
+        self.cible = Cible(acceleration)
+        self.avance, self.avance_corps = avance, avance_corps
         self.levee, self.sommet = None, DEBOUT
         self.coup_oeil = None       # (heure, position au sol) d'une personne à vérifier
 
@@ -200,8 +202,9 @@ class Visee:
         if self.cible.t is None:
             return None
         x, y, cap = robot
-        d = vitesse[0] * self.avance
-        futur = (x + d * math.cos(cap), y + d * math.sin(cap), cap + vitesse[1] * self.avance)
+        d = vitesse[0] * self.avance_corps
+        futur = (x + d * math.cos(cap), y + d * math.sin(cap),
+                 cap + vitesse[1] * self.avance_corps)
         camera = place_camera(futur)
         if self.coup_oeil is not None and t - self.coup_oeil[0] < VERIFIER:
             dx, dy = self.coup_oeil[1] - camera

@@ -5,7 +5,7 @@ Lancer : python3 -m pytest src/argos_base/test/
 import time
 
 from argos_base.liaison_tourelle import LiaisonTourelle, lire_position
-from test_carte_yahboom import attendre, FausseLiaison
+from test_carte_yahboom import attendre, FausseLiaison, LiaisonQuiAttend
 
 
 def test_lire_position():
@@ -28,16 +28,6 @@ def test_ordres_et_position_annoncee():
     assert attendre(lambda: tete.derniere_position() == (110.5, 31.5))
     tete.fermer()
     assert liaison.ferme
-
-
-class LiaisonQuiAttend(FausseLiaison):
-    """Comme le vrai port série : read(n) attend n octets, ou la fin du délai (0,5 s)."""
-
-    def read(self, taille):
-        fin = time.monotonic() + 0.5
-        while self.in_waiting < taille and time.monotonic() < fin:
-            time.sleep(0.002)
-        return super().read(taille)
 
 
 def test_position_connue_sans_attendre():

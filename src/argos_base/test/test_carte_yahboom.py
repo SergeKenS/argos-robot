@@ -39,6 +39,16 @@ class FausseLiaison:
         self.ferme = True
 
 
+class LiaisonQuiAttend(FausseLiaison):
+    """Comme le vrai port série : read(n) attend n octets, ou la fin du délai (0,5 s)."""
+
+    def read(self, taille):
+        fin = time.monotonic() + 0.5
+        while self.in_waiting < taille and time.monotonic() < fin:
+            time.sleep(0.002)
+        return super().read(taille)
+
+
 def attendre(condition, delai=1.0):
     fin = time.time() + delai
     while time.time() < fin:
@@ -87,4 +97,15 @@ def test_redemande_les_compteurs_si_plus_rien_n_arrive(monkeypatch):
     assert attendre(lambda: liaison.ecrit.count('$upload:1,0,0#') >= 2)
     liaison.recevoir('$MAll:0,0,5,-5#\r\n')
     assert attendre(lambda: carte.derniers_compteurs()[1] == (0, 0, 5, -5))
+    carte.fermer()
+
+
+def test_compteurs_connus_sans_attendre():
+    """Une seule ligne reçue : les compteurs sont connus tout de suite (cap du robot à jour)."""
+    liaison = LiaisonQuiAttend()
+    carte = CarteYahboom('inutile', liaison=liaison)
+    liaison.recevoir('$MAll:0,0,5,-5#\r\n')
+    debut = time.monotonic()
+    assert attendre(lambda: carte.derniers_compteurs()[1] == (0, 0, 5, -5))
+    assert time.monotonic() - debut < 0.2
     carte.fermer()

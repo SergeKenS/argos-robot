@@ -27,6 +27,7 @@ DETECTIONS = Path(os.path.expanduser('~/argos_essais/detections'))
 ETIQUETTES = Path(__file__).resolve().parent.parent / 'identite' / 'etiquettes.json'
 PAS = 0.005             # s : pas de la simulation
 REPONSE = 0.126         # s entre l'image et sa réponse (40 ms d'arrivée, 86 de calcul)
+ODOMETRIE = 0.055       # s : le cap connu du robot a ce retard (essai pivot40)
 SERVO = 0.02            # s : le servo suit l'angle annoncé par l'ESP32 avec ce retard
 CHAMP = 27.0            # ° : au-delà, la personne sort de l'image
 
@@ -159,7 +160,8 @@ def simuler(morceau, methode, pivote, decalage_horloge=0.0):
                 prise += decalage_horloge
                 angle = math.radians(annonces.a(prise - SERVO)[0] / SERVO_PAR_DEGRE)
                 methode.voir(prise, roues.a(prise), angle, dans_image, d)
-            ordre = methode.viser(t, (0, 0, cap + rotation * 0.025), (0, rotation))
+            cap, rotation = lisse(t - ODOMETRIE, pivote)
+            ordre = methode.viser(t, (0, 0, cap), (0, rotation))
     return ecarts, angles
 
 
@@ -200,7 +202,8 @@ def main():
     if '--reglages' in sys.argv:
         for acc in (0.6, 1.0, 1.5, 2.5, 4.0, 6.0):
             for avance in (AVANCE - 0.04, AVANCE, AVANCE + 0.04):
-                r = [essayer(scenes, lambda: Visee(acc, avance), p) for p in (False, True)]
+                r = [essayer(scenes, lambda: Visee(acc, avance, avance + ODOMETRIE), p)
+                     for p in (False, True)]
                 print(f'accélération {acc}, avance {avance:.2f} : immobile {r[0][0]:.1f} / '
                       f'{r[0][1]:.1f} (tremble {r[0][4]:.3f}) ; pivote {r[1][0]:.1f} / '
                       f'{r[1][1]:.1f}')
