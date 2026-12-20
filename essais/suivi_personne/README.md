@@ -59,7 +59,7 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 1 | Distance par le LiDAR | moins de 10 cm d'erreur entre 1 et 2 m | ✔ 2026-12-19 |
 | 2 | Détection sur le Pi, Nav2 en marche | au moins 5 images/s, Nav2 tient 10 Hz | ✔ 2026-12-19, 256 x 448, 10 images/s |
 | 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
-| 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | prochaine |
+| 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | script prêt, testé avec un faux robot |
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | |
 | 6 | Nœud « regard » : détection, tête, position de la personne | la tête la garde au centre | |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
@@ -207,6 +207,26 @@ Relancer :
 - sans Gazebo (Docker suffit) : `bash banc/serie.sh 3 > res.txt && python banc/bilan.py res.txt`
 - dans Gazebo (PC Ubuntu), depuis `banc/`, deux terminaux en `export ROS_DOMAIN_ID=42` :
   `ros2 launch gazebo.launch.py cas:=porte`, puis `python3 banc.py porte --gazebo`
+
+## Étape 4 : enregistrer de vraies personnes
+
+Script : `enregistrer.py` (usage en tête de fichier), sur le Pi. Le robot ne roule pas. La
+tête se lève : ça enregistre ; elle se baisse : fini. Le script dit « BON » ou « À REFAIRE ».
+
+Deux personnes : A est suivie, B est l'autre. Robot au sol, au moins 5 m libres devant lui,
+une porte visible. Une minute par scène (environ 100 Mo).
+
+| Scène | Ce qu'on fait | Ce qu'elle apprend |
+|---|---|---|
+| `seul` | A s'éloigne jusqu'à 5 m, revient, deux fois, à son allure normale | distance en marchant, portée réelle |
+| `tourne` | A marche en travers, de profil, s'arrête, fait demi-tour, s'accroupit | changements d'allure et de forme |
+| `porte` | A sort par la porte, reste cachée 5 s, revient ; trois fois | la retrouver |
+| `croisement` | A reste devant ; B passe entre A et le robot, quatre fois | ne pas sauter sur B |
+| `ensemble` | A et B marchent côte à côte, échangent leurs places | séparer deux personnes proches |
+| `remplacement` | A sort ; B reste seul 10 s devant le robot ; A revient | ne pas suivre B à la place de A |
+| `semblables` | comme `croisement`, A et B en vêtements de même couleur | le cas le plus dur |
+
+Les fichiers restent hors du dépôt, qui est public : on y voit des personnes.
 
 ## Problèmes rencontrés
 
