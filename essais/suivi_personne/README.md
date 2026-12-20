@@ -61,7 +61,7 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
 | 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | ✔ 2026-12-20, 8 scènes |
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | ✔ 2026-12-20, une seule paire de personnes |
-| 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | |
+| 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | en cours : ✔ en rejeu (1,6°) et avec une personne, roues immobiles (2,1°) ; reste le corps qui pivote |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
 | 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
 | 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
@@ -289,6 +289,53 @@ Le modèle publié par Arm pour le Pi 5 ne convient pas : il reconnaît des obje
 personnes. Conversion sur le PC : PyTorch, puis ONNX, puis `pnnx` ; écart nul en pratique
 (0,9999). Fichiers dans `~/argos_ia/modeles/osnet_x0_25`.
 
+## Étape 6 : le regard (2026-12-20, en cours)
+
+Dossier `regard/` : `visee.py` (où regarder, sans ROS), `rejouer.py` (essai sur les scènes
+enregistrées, tête simulée), `regard.py` (nœud d'essai pour le Pi, roues immobiles),
+`flux.py` (images prises au nœud « camera » : la page continue de marcher).
+
+| Rejeu, 398 s de marche | Écart médian | 95 % sous |
+|---|---|---|
+| Corps immobile | 0,6° | 3,2° |
+| Corps à 60 °/s, en visant là où l'image montre la personne | 14,1° | 19,9° |
+| **Corps à 60 °/s, direction prédite et corps compensé** | **1,6°** | **5,7°** |
+
+Personne cachée : dans les 22 disparitions enregistrées, elle revient à moins de 13° de
+l'endroit où elle a disparu. La tête surveille donc cet endroit, puis, après 2 s, cherche
+de ±22° autour, du côté où la personne partait, sans qu'il sorte de l'image.
+
+Mesures sur Argos, tête seule (`retard_image.py`, `etalonner_tete.py`) :
+- l'image reçue montre l'angle annoncé 40 ms plus tôt, détection en marche (20 à 35 ms
+  sans elle) : aucune file d'images en attente ;
+- 1° annoncé = **0,855°** réel (0,93 supposé) : la tête couvre ±38°, pas ±45° ;
+- environ 0,12 s de l'ordre au mouvement.
+- `regard.py`, personne devant : 10 images/s, réponse en 71 ms, 0,79 cœur.
+
+### Avec une personne, 60 s, tête seule
+
+| | Essai 1 | Essai 2 (après corrections) |
+|---|---|---|
+| Debout et visible : suivie | 99 % des images, jusqu'à la cachette | **99 %** |
+| Écart au centre, médian / 95 % sous | 1,7° / 7,8° | 2,1° / 7,7° |
+| Retrouvée après s'être cachée | non | **2 fois sur 2, environ 0,6 s après son retour** |
+| En butée | 32 % du temps | 3 % |
+
+La simulation, rejouée sur la marche de l'essai 1, donne 1,6° / 7,8° : on peut régler dessus.
+Corrigé entre les deux essais :
+- pistes suivies par rapport au sol : la tête qui tourne vite faisait perdre la piste ;
+- personne coupée par le bord : on estime son vrai milieu ;
+- on ne prédit que la moitié de sa marche : la tête dépassait aux demi-tours ;
+- personne visible mais pas reconnue : la tête se tourne vers elle pour vérifier.
+
+Essai 2, de 44 à 52 s : personne basse (accroupie ou penchée) à 1 m, pas reconnue, et la tête
+se levait trop. La hauteur suit maintenant le haut de la personne ; **pas encore réessayé**.
+Accroupie, elle n'est pas reconnue : la tête la regarde, le robot n'avancerait pas.
+
+Un objet à 3,5 m est parfois détecté comme une personne : toujours refusé par l'empreinte.
+
+Pas encore mesuré : le retard entre l'image et l'odométrie (il faut faire pivoter le corps).
+
 ## Problèmes rencontrés
 
 1. **Une surface plate prise pour une jambe** (à 38 cm devant le robot).
@@ -321,3 +368,6 @@ personnes. Conversion sur le PC : PyTorch, puis ONNX, puis `pnnx` ; écart nul e
    Solution : `inf_is_valid: true` dans `suivi.yaml`, comme l'exemple officiel sans carte.
    Écart ramené de 4,0 à 1,4 m. `nav2_params.yaml` (Service) a le même défaut, non corrigé :
    sans effet près des murs, à tester dans un grand espace.
+8. **L'angle de la tête n'arrivait que 4 fois par seconde** au lieu de 20, avec jusqu'à 0,2 s
+   de retard. `liaison_tourelle.py` attendait 256 octets avant de lire. Solution : lire ce
+   qui est arrivé ; test ajouté, il échoue avec l'ancien code.

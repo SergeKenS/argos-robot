@@ -26,6 +26,7 @@ RECUL = 0.5             # s : l'apparence est comparée à celle d'il y a une de
 QUARANTAINE = 1.0       # s entre une image et son entrée dans l'album
 OUBLI = 0.5             # s sans être vue : la piste est fermée
 ACCROCHE = 0.3          # recouvrement minimal entre deux images pour la même piste
+EXAMEN = 2.5            # s : au-delà, une personne non reconnue n'est plus examinée
 CONTACT = 0.05          # recouvrement à partir duquel deux personnes se mélangent
 
 
@@ -75,6 +76,7 @@ class Piste:
         self.passe = []                         # (heure, empreinte) de la dernière demi-seconde
         self.attente = []                       # en quarantaine : (heure, empreinte, distance)
         self.preuve, self.poids = 0.0, 0.0      # moyenne glissante des preuves
+        self.examinee = 0.0                     # s passées à la regarder pour la reconnaître
         self.doute = t                          # depuis quand il faut prouver (None : sûr)
 
     def douter(self, t):
@@ -104,7 +106,7 @@ class BonnePersonne:
         self.garder, self.reprendre, self.marge = garder, reprendre, marge
         self.rupture, self.images_sures = rupture, images_sures
         self.bonne, self.autres = Album(), Album()
-        self.pistes, self.choisie = [], None
+        self.pistes, self.choisie, self.visibles = [], None, []
         self.debut = self.avant = None
 
     def choisir(self, t, vus, designee=None):
@@ -114,7 +116,7 @@ class BonnePersonne:
         """
         dt = 0.1 if self.avant is None else max(0.01, t - self.avant)
         self.avant = t
-        piste_de = self.accrocher(t, vus)
+        piste_de = self.visibles = self.accrocher(t, vus)
         seul = [all(recouvrement(v[0], w[0]) < CONTACT for j, w in enumerate(vus) if j != i)
                 for i, v in enumerate(vus)]
         if designee is not None and self.debut is None:
@@ -140,6 +142,20 @@ class BonnePersonne:
     def sure(self):
         """Faux pendant un doute : regarder la personne, mais ne pas avancer vers elle."""
         return self.choisie is not None and self.choisie.doute is None
+
+    def a_examiner(self, duree):
+        """Bonne personne introuvable : numéro de celle à regarder pour vérifier, ou None.
+
+        La plus ressemblante, pendant EXAMEN s au plus : ensuite c'est sans doute une autre,
+        et la tête reprend sa recherche. duree : temps depuis l'image précédente (s).
+        """
+        restent = [(p.preuve, i) for i, p in enumerate(self.visibles)
+                   if p.poids > 1 and p.examinee < EXAMEN]
+        if self.debut is None or self.choisie in self.visibles or not restent:
+            return None
+        i = max(restent)[1]
+        self.visibles[i].examinee += duree
+        return i
 
     def etudier(self, t, piste, vu, seul):
         """Apprend la bonne personne avec retard, et les autres tout de suite."""

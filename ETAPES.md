@@ -127,8 +127,10 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    simulation seulement, 2026-12-20 : Nav2 sans carte, environ 1,4 m derrière la personne).
    Deux vraies personnes enregistrées, caméra et LiDAR, en 8 scènes ✔ (2026-12-20).
    Ne pas les confondre ✔ sur ces enregistrements (OSNet, 5 ms par personne sur le Pi ;
-   une seule paire de personnes essayée). Prochaine : le nœud « regard », avec la
-   tête et le corps coordonnés, objectif : aussi fluide que le suivi de balle.
+   une seule paire de personnes essayée). En cours : le nœud « regard » (la tête garde
+   la personne au centre) : essayé sur Argos avec une personne, roues immobiles : 2,1°
+   d'écart, retrouvée 2 fois sur 2 après s'être cachée. Reste : le corps qui pivote. Corrigé au passage : l'angle de la tête arrivait
+   4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
 ## Phase 5 : supervision

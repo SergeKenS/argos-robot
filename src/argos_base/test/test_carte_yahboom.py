@@ -21,6 +21,10 @@ class FausseLiaison:
     def write(self, donnees):
         self.ecrit.append(donnees.decode())
 
+    @property
+    def in_waiting(self):
+        return len(self.a_lire)
+
     def read(self, taille):
         time.sleep(0.005)
         with self.verrou:

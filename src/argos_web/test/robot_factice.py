@@ -593,6 +593,10 @@ class FauxESP32:
             except (ValueError, IndexError):
                 pass
 
+    @property
+    def in_waiting(self):
+        return len(self.a_lire)
+
     def read(self, taille):
         time.sleep(0.02)
         with self.verrou:

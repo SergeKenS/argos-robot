@@ -112,7 +112,9 @@ class LiaisonTourelle:
         tampon = b''
         while self.actif:
             try:
-                tampon += self.liaison.read(256)
+                # Ce qui est déjà là, sans attendre plus : read(256) attendait 256 octets,
+                # la position arrivait alors par paquets, avec jusqu'à 0,2 s de retard.
+                tampon += self.liaison.read(max(1, self.liaison.in_waiting))
             except (serial.SerialException, OSError):
                 self.perdue = True   # ESP32 débranché : inutile d'insister sur un port mort
                 return

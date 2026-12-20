@@ -61,6 +61,10 @@ class FauxESP32:
         with self.verrou:
             self.a_lire += reponse.encode()
 
+    @property
+    def in_waiting(self):
+        return len(self.a_lire)
+
     def read(self, taille):
         time.sleep(0.002)
         with self.verrou:
