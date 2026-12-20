@@ -125,8 +125,8 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    (`essais/suivi_personne/README.md`, plan en 9 étapes). Distance par le LiDAR ✔,
    détection sur le Pi ✔ (10 images/s), suivi avec contournement des obstacles ✔ (en
    simulation seulement, 2026-12-20 : Nav2 sans carte, environ 1,4 m derrière la personne).
-   Prochaine : enregistrer caméra et LiDAR avec deux vraies personnes, pour apprendre à ne
-   pas les confondre (`enregistrer.py` prêt, pas encore essayé sur le robot). Ensuite, la
+   Deux vraies personnes enregistrées, caméra et LiDAR, en 8 scènes ✔ (2026-12-20).
+   Prochaine : apprendre à ne pas les confondre, sur ces enregistrements. Ensuite, la
    tête et le corps coordonnés, objectif : aussi fluide que le suivi de balle.
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 

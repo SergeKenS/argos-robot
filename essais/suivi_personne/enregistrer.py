@@ -40,12 +40,13 @@ class Enregistreur(Node):
     def __init__(self):
         super().__init__('enregistrer_suivi')
         self.compte = {'image': 0, 'LiDAR': 0}
-        self.erreur = None
+        self.erreur, self.actif = None, True
         self.pub_image = self.create_publisher(CompressedImage, IMAGE, 10)
         self.pub_tete = self.create_publisher(Vector3, '/argos/tete/viser', 10)
         self.pub_commande = self.create_publisher(String, '/argos/commande', 10)
         self.create_subscription(LaserScan, '/scan', self.recevoir_scan, qos_profile_sensor_data)
-        threading.Thread(target=self.lire_camera, daemon=True).start()
+        self.fil = threading.Thread(target=self.lire_camera, daemon=True)
+        self.fil.start()
 
     def recevoir_scan(self, _):
         self.compte['LiDAR'] += 1
@@ -54,7 +55,7 @@ class Enregistreur(Node):
         """Lit les JPEG du nœud « camera » et les publie tels quels, avec l'heure."""
         try:
             with urllib.request.urlopen(FLUX, timeout=10) as flux:
-                while True:
+                while self.actif:
                     ligne = flux.readline()
                     if not ligne:
                         raise OSError('flux coupé')
@@ -123,6 +124,8 @@ def main():
         manque.append(noeud.erreur)
     print('À REFAIRE : ' + ', '.join(manque) if manque else
           f'BON : {rythme["image"]:.1f} images/s, LiDAR {rythme["LiDAR"]:.1f} tours/s')
+    noeud.actif = False              # la lecture de la caméra finit avant le nœud
+    noeud.fil.join(timeout=2)
     noeud.destroy_node()
     rclpy.shutdown()
     raise SystemExit(1 if manque else 0)

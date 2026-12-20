@@ -167,6 +167,14 @@ d'alimentation (convertisseur 12 V vers 5 V reçu).
      clé). Pas remis sur la microSD : sans cette ligne, les ports USB restent limités
      à 600 mA, ce qui protège le Pi tant qu'il est alimenté en 3 A.
    - Source : livre blanc « USB Power delivery on Raspberry Pi 5 » (RP-009856).
+2. **Le programme du robot redémarrait tout seul** (2026-12-20, pendant un enregistrement).
+   - Symptôme : plus d'image, LiDAR muet une trentaine de secondes.
+   - Diagnostic : `journalctl -b | grep argos.service` : plusieurs arrêts et démarrages.
+   - Cause : les mises à jour automatiques d'Ubuntu (`unattended-upgrades`) relancent les
+     services dont une bibliothèque a changé (`needrestart`). Dangereux si le robot roule.
+   - Solution : `/etc/needrestart/conf.d/argos.conf`, avec la ligne
+     `$nrconf{override_rc}->{qr(^argos)} = 0;`. Les mises à jour de sécurité continuent ;
+     le robot les prend au démarrage suivant. À remettre si le Pi est réinstallé.
 
 ## À retenir pour le robot
 

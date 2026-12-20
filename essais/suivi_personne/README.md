@@ -59,7 +59,7 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 1 | Distance par le LiDAR | moins de 10 cm d'erreur entre 1 et 2 m | ✔ 2026-12-19 |
 | 2 | Détection sur le Pi, Nav2 en marche | au moins 5 images/s, Nav2 tient 10 Hz | ✔ 2026-12-19, 256 x 448, 10 images/s |
 | 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
-| 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | script prêt, testé avec un faux robot |
+| 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | ✔ 2026-12-20, 8 scènes |
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | |
 | 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
@@ -245,6 +245,12 @@ une porte visible. Une minute par scène (environ 100 Mo).
 | `ensemble` | A et B marchent côte à côte, échangent leurs places | séparer deux personnes proches |
 | `remplacement` | A sort ; B reste seul 10 s devant le robot ; A revient | ne pas suivre B à la place de A |
 | `semblables` | comme `croisement`, A et B en vêtements de même couleur | le cas le plus dur |
+
+Enregistré le 2026-12-20 dans une chambre (environ 3 m libres, au lieu de 5), porte sur un
+couloir : 15 images/s et 10 tours de LiDAR par seconde dans toutes les scènes. En plus des
+sept scènes, `derriere` : B passe derrière A (couloir sombre, A trop près). Dans `seul`,
+A n'a pas la même tenue que dans les autres. Pas encore enregistré : dehors, en plein
+soleil, dans un grand espace vide.
 
 Les fichiers restent hors du dépôt, qui est public : on y voit des personnes.
 
