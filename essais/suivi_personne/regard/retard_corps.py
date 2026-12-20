@@ -8,7 +8,6 @@ import sys
 import threading
 import time
 
-from flux import Flux
 from geometry_msgs.msg import Vector3
 from nav_msgs.msg import Odometry
 import numpy as np
@@ -16,6 +15,7 @@ from pivot import Pivot
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from retard_image import comparer, HAUTEUR, reperes
+from argos_vision.flux import Flux  # noqa: I100 (chemin ajouté par retard_image)
 
 DUREE = 16.0
 

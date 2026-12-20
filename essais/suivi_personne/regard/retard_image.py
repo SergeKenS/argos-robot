@@ -5,16 +5,19 @@ la caméra dans chaque image ; on cherche le retard pour lequel il colle à l'an
   python3 retard_image.py            (sur le Pi, ROS 2 chargé, programme du robot en marche)
 """
 import math
+from pathlib import Path
 import sys
 import time
 
 import cv2
-from flux import Flux
 from geometry_msgs.msg import Vector3
 import numpy as np
 import rclpy
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from visee import direction
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'src' / 'argos_vision'))
+from argos_vision.flux import Flux  # noqa: E402
+from argos_vision.geometrie import direction  # noqa: E402
 
 DUREE = 20.0
 AMPLITUDE, HAUTEUR = float((sys.argv + [12.0])[1]), 20.0      # degrés annoncés

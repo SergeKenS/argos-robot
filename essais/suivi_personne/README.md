@@ -91,7 +91,9 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - pas d'appel à Nav2 qui attend (BasicNavigator) dans le rôle : STOP doit rester immédiat ;
 - le rôle démarre le planificateur du suivi en entrant et l'arrête en sortant (sinon il
   calculerait pour rien, même en veille) ;
-- marge de la carte locale : 0,25 m pour le Service, 0,5 m à l'essai 3 ; à régler en entrant.
+- marge de la carte locale : 0,25 m pour le Service, 0,5 m à l'essai 3 ; à régler en entrant ;
+- le rôle attend le premier message du regard jusqu'à 5 s (`cible.DEMARRAGE`), puis applique
+  la règle des 0,5 s.
 
 **7a, en simulation (2026-12-20) : réussi.**
 - Robot non placé : contrôleur, lisseur et anti-collision actifs (avant : contrôleur seul) ;
@@ -123,6 +125,17 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - Le suivi en roulant ajoutera surtout le planificateur (environ 0,1 cœur) : il resterait
   environ 1 cœur libre.
 
+**7b, sur Argos, roues immobiles (2026-12-20) : réussi.** Paquet `src/argos_vision`, nœud
+`regard`, lancé avec le robot ; mesure : `regard/mesurer.py` (active le nœud sans le rôle).
+- Au repos : 0,02 s de calcul en 30 s, 76 Mo (ni caméra, ni abonnement, ni cv2 chargé).
+- Sans personne : 10 images/s, au plus 0,12 s entre deux messages, premier message 0,5 s
+  après l'activation, 0,8 cœur. Modèles absents : « panne » publiée, cause dans le journal.
+- Avec une personne, 60 s (marche, cachée deux fois) : écart au centre **1,3°** médian,
+  6,0° pour 95 % des images (étape 6 : 2,1° et 7,7°) ; 0,97 cœur ; réponse 94 ms ; retrouvée
+  0,6 et 1,4 s après son retour ; de courts doutes (0,1 à 0,4 s) en marchant.
+- Corrigé en route : la tourelle immobile ne republie son angle que toutes les 2 s (et non
+  chaque seconde) ; le regard n'exige donc qu'un angle de moins de 3 s.
+
 ### Coordination tête + corps (étapes 6 à 8)
 
 Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les
@@ -138,7 +151,8 @@ retard au lieu de 0,03.
 | Personne proche | se lève | s'arrête |
 | Personne cachée | regarde où elle a disparu, puis cherche de ce côté | y va ; ne tourne qu'ensuite |
 
-- La tête et le corps utilisent la même position prédite (`Personne`, dans `suiveur.py`).
+- La tête et le corps utilisent la même position prédite : celle de `Cible` (`visee.py`),
+  publiée par le nœud « regard » (étape 7b). `Personne` (`suiveur.py`, banc) sera remplacée en 7c.
 - Repère de la balle : 34 px d'écart médian pour un objet à 50-100 °/s, soit environ 4,5°.
 - La fluidité se mesure : écart de la tête, butées, inversions de sens du corps. L'essai 3
   ne l'a pas fait, et la tête n'y était pas simulée.
@@ -247,7 +261,7 @@ une personne suivait le robot à distance, et deux étaient assises sur un canap
 (assises, jambes au-dessus de 16 cm). Ne suivre que quelqu'un vu par les deux : caméra,
 et jambes du LiDAR dans la même direction.
 
-Corrigé à l'étape 5 (`identite/geometrie.py`) : à 3 m, la caméra plaçait la personne à -4,4°,
+Corrigé à l'étape 5 (`geometrie.py`, aujourd'hui dans `argos_vision`) : à 3 m, la caméra plaçait la personne à -4,4°,
 le LiDAR à environ -1°. La focale supposée (871 px) était fausse : 1178 px, et 1,25° de
 décalage. Erreur médiane maintenant : 0,6°. `vitesse_detection.py` garde l'ancienne valeur.
 
@@ -313,7 +327,7 @@ Les fichiers restent hors du dépôt, qui est public : on y voit des personnes.
 
 Sur les 8 scènes, 10 images par seconde, avec le détecteur du robot. Au départ, on montre au
 robot la bonne personne (A). Dossier `identite/` : `extraire.py` (détections, une fois),
-`bonne_personne.py` (la méthode), `juger.py` (la comparaison).
+`juger.py` (la comparaison). La méthode, `bonne_personne.py`, est dans `argos_vision`.
 
 | Méthode | A suivie quand elle est visible | Temps sur la mauvaise personne | dont en se croyant sûr |
 |---|---|---|---|
@@ -345,9 +359,9 @@ personnes. Conversion sur le PC : PyTorch, puis ONNX, puis `pnnx` ; écart nul e
 
 ## Étape 6 : le regard (2026-12-20)
 
-Dossier `regard/` : `visee.py` (où regarder, sans ROS), `rejouer.py` (essai sur les scènes
-enregistrées, tête simulée), `regard.py` (nœud d'essai pour le Pi, roues immobiles),
-`flux.py` (images prises au nœud « camera » : la page continue de marcher).
+Dossier `regard/` : `rejouer.py` (essai sur les scènes enregistrées, tête simulée), et les
+mesures sur Argos. Le code du regard (`visee.py`, `flux.py`, le nœud) est passé dans
+`src/argos_vision` à l'étape 7b ; les chiffres ci-dessous viennent du nœud d'essai d'alors.
 
 | Rejeu, 398 s de marche | Écart médian | 95 % sous |
 |---|---|---|

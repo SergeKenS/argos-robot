@@ -1,5 +1,7 @@
 """Caméra et LiDAR : direction d'un cadre, et distance de la personne dans cette direction.
 
+Repris de essais/suivi_personne/identite/geometrie.py (étape 5).
+
 Calage fait sur les scènes « seul », « tourne » et « porte » (830 images, les deux jambes
 vues par le LiDAR) : 0,6° d'erreur médiane, 9 fois sur 10 sous 2,3°.
 """
@@ -7,6 +9,7 @@ import math
 
 import numpy as np
 
+LARGEUR, HAUTEUR = 1280, 720       # px : images du nœud « camera »
 FOCALE = 1178.0                  # px pour 1280 de large (871 supposé à l'essai 2 : faux)
 DECALAGE = math.radians(1.25)    # la caméra regarde un peu à gauche du LiDAR
 CAMERA_X, CAMERA_Y = -0.10, 0.014          # m : valeurs ajustées, pas mesurées
@@ -15,7 +18,7 @@ LIDAR_X, LIDAR_CAP = -0.023, math.pi       # robot.launch.py
 
 def direction(x, y, tangage):
     """Direction (rad, gauche +) d'un pixel, tête levée de « tangage » (rad)."""
-    gauche, haut = (640 - x) / FOCALE, (360 - y) / FOCALE
+    gauche, haut = (LARGEUR / 2 - x) / FOCALE, (HAUTEUR / 2 - y) / FOCALE
     return math.atan2(gauche, math.cos(tangage) - haut * math.sin(tangage)) + DECALAGE
 
 

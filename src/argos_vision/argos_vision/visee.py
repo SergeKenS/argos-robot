@@ -1,4 +1,4 @@
-"""Où la tête doit regarder, sans ROS (étape 6, futur cœur du nœud « regard »).
+"""Où la tête doit regarder, sans ROS (étape 6 ; repris de essais/suivi_personne/regard).
 
 Reprend ce qui marche avec la balle (essais/suivi_corps) : la direction est estimée par
 rapport au SOL, la tête vise la direction prédite et contre-tourne dès que le corps pivote,
@@ -11,14 +11,10 @@ viser() : degrés de la tourelle, comme /argos/tete/viser.
 """
 import bisect
 import math
-from pathlib import Path
-import sys
 
+from argos_vision.geometrie import (CAMERA_X, CAMERA_Y, DECALAGE, direction, FOCALE, HAUTEUR,
+                                    LARGEUR)
 import numpy as np
-
-DOSSIER = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(DOSSIER), str(DOSSIER / 'identite')]
-from geometrie import CAMERA_X, CAMERA_Y, DECALAGE, direction, FOCALE  # noqa: E402
 
 ERREUR_ANGLE = math.radians(1.2)    # d'une direction (calage : 0,6° médian, 2,3° au pire dixième)
 ERREUR_DISTANCE = 0.12              # m : les jambes avancent et reculent (essai 1)
@@ -139,9 +135,9 @@ def milieu(cadre, distance, tangage):
     """
     x1, y1, x2, y2 = cadre
     x, demi = (x1 + x2) / 2, 0.25 * FOCALE / max(0.8, distance or 2.0)
-    if x1 <= 3 and x2 < 1277:
+    if x1 <= 3 and x2 < LARGEUR - 3:
         x = min(x, x2 - demi)
-    elif x2 >= 1277 and x1 > 3:
+    elif x2 >= LARGEUR - 3 and x1 > 3:
         x = max(x, x1 + demi)
     return direction(x, (y1 + y2) / 2, tangage)
 
@@ -150,7 +146,7 @@ def sommet(cadre, distance, tangage):
     """Hauteur (m) du haut de la personne au-dessus de la caméra ; DEBOUT s'il est coupé."""
     if cadre[1] <= 3:
         return DEBOUT
-    angle = tangage + math.atan2(360 - cadre[1], FOCALE)
+    angle = tangage + math.atan2(HAUTEUR / 2 - cadre[1], FOCALE)
     return borner((distance or 2.0) * math.tan(angle), 0.0, DEBOUT)
 
 
@@ -165,6 +161,8 @@ def au_sol(cadre, cap, tangage):
 
 
 class Visee:
+    """La tête : où regarder maintenant, d'après la position prédite de la personne."""
+
     def __init__(self, acceleration=ACCELERATION, avance=AVANCE, avance_corps=AVANCE_CORPS):
         self.cible = Cible(acceleration)
         self.avance, self.avance_corps = avance, avance_corps

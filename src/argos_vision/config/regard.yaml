@@ -1,0 +1,15 @@
+# Réglages du nœud « regard » (argos_vision), sur le vrai robot.
+# Mesures : essais/suivi_personne/README.md (étapes 2, 5 et 6).
+regard:
+  ros__parameters:
+    cadence: 10.0               # images/s analysées (YOLO26n 256x448 : 10/s sur le Pi)
+    seuil: 0.4                  # confiance minimale d'une détection
+    coeurs: 2                   # cœurs pour la détection (les 2 autres : Nav2, le reste)
+    # Modèles hors du dépôt (essais/suivi_personne/README.md, « Installation »)
+    modeles: "~/argos_ia/modeles"
+    detection: "yolo26n_256x448"
+    empreinte: "osnet_x0_25"
+    flux: "http://127.0.0.1:8081/flux"   # images du nœud « camera » (argos_base)
+    # Essai seulement : actif sans le rôle Suivi.
+    #   ros2 param set /regard essai true    (puis false pour l'arrêter)
+    essai: false

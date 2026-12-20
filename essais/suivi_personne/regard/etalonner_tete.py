@@ -6,11 +6,11 @@ doit bouger devant le robot ; roues immobiles.
 """
 import time
 
-from flux import Flux
 from geometry_msgs.msg import Vector3
 import numpy as np
 import rclpy
 from retard_image import HAUTEUR, reperes, rotation
+from argos_vision.flux import Flux  # noqa: I100 (chemin ajouté par retard_image)
 
 PAS = 7.5
 

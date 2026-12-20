@@ -8,8 +8,8 @@
   2. envoie la branche au Pi (git push par SSH, sans toucher à GitHub) ;
   3. sur le Pi : fusion « fast-forward » seulement ; si elle devait écraser un
      changement local du Pi, git refuse et le script s'arrête ;
-  4. arrête le robot, recompile argos_base, argos_mission, argos_web et relance
-     (essais/navigation/nav.sh) ;
+  4. arrête le robot, recompile argos_base, argos_vision, argos_mission, argos_web
+     et relance (essais/navigation/nav.sh) ;
   5. attend que la page et le répartiteur répondent.
 Ensuite : python outils/recette_robot.py --tete
 

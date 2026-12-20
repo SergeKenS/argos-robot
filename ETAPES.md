@@ -133,7 +133,8 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    Encore un programme d'essai (`essais/`), pas un nœud du robot. En cours : étape 7,
    la compétence « suivre » ; 7a (Nav2 conduit et planifie sans carte ni placement) ✔ en
    simulation (Service revérifié 18 sur 18) et sur Argos (appel, base, veille, réveil ;
-   2,81 cœurs sur 4 en roulant avec la détection). Prochaine : 7b, le nœud « regard ». Corrigé au passage : l'angle de la tête arrivait
+   2,81 cœurs sur 4 en roulant avec la détection). 7b ✔ : nœud « regard »
+   (paquet `argos_vision`) essayé sur Argos, tête seule : 1,3° d'écart médian. Prochaine : 7c. Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 

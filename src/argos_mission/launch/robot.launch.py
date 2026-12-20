@@ -6,7 +6,8 @@ Contenu :
   1. Pilotes : roues (pont_moteurs), tête (tourelle), LiDAR (sllidar_ros2, compilé
      dans ~/pilotes_ws), position du LiDAR sur le robot, caméra (fermée tant que
      personne ne regarde)
-  2. autonomie.launch.py, commun avec la simulation : localisation, SLAM, Nav2,
+  2. Vision : nœud « regard » (argos_vision), qui ne calcule que pendant un suivi
+  3. autonomie.launch.py, commun avec la simulation : localisation, SLAM, Nav2,
      garde LiDAR du Manuel, répartiteur, page web ; ici avec config/nav2_robot.yaml
      et slam_robot.yaml (vitesses, rampe, taille du robot réel)
 
@@ -28,11 +29,16 @@ PORT_LIDAR = ('/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Con
 # roues, tourné d'un demi-tour. Utilisée par position_lidar et par le répartiteur.
 LIDAR_X = -0.023      # m
 LIDAR_CAP = 3.14159   # rad
+# Python qui a ncnn (installé par pip hors de ROS, essais/raspberry/README.md). Il voit
+# aussi les paquets du système et de ROS. Absent : le Python du système ; le nœud
+# « regard » tourne quand même et signale la panne au premier suivi.
+PYTHON_VISION = os.path.expanduser('~/argos_ia/venv/bin/python')
 
 
 def generate_launch_description():
     dossier_argos = get_package_share_directory('argos_mission')
     dossier_base = get_package_share_directory('argos_base')
+    dossier_vision = get_package_share_directory('argos_vision')
 
     # --- Arguments de lancement -------------------------------------------------
     carte = LaunchConfiguration('carte')
@@ -68,7 +74,13 @@ def generate_launch_description():
         parameters=[os.path.join(dossier_base, 'config', 'tourelle.yaml')],
         respawn=True, respawn_delay=3.0)   # ESP32 débranché puis rebranché : il repart
 
-    # --- 2. Tout le reste : commun avec la simulation (autonomie.launch.py) ------
+    # --- 2. Vision ---------------------------------------------------------------
+    regard = Node(
+        package='argos_vision', executable='regard', output='screen',
+        prefix=PYTHON_VISION if os.path.exists(PYTHON_VISION) else None,
+        parameters=[os.path.join(dossier_vision, 'config', 'regard.yaml')])
+
+    # --- 3. Tout le reste : commun avec la simulation (autonomie.launch.py) ------
     autonomie = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(dossier_argos, 'launch',
                                                    'autonomie.launch.py')),
@@ -77,5 +89,5 @@ def generate_launch_description():
                           'lidar_x': str(LIDAR_X), 'lidar_cap': str(LIDAR_CAP)}.items())
 
     return LaunchDescription(arguments + [
-        roues, tete, lidar, position_lidar, camera, autonomie,
+        roues, tete, lidar, position_lidar, camera, regard, autonomie,
     ])

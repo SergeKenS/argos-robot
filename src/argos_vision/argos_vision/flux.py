@@ -1,5 +1,8 @@
 """Images de la caméra, datées, lues dans le flux du nœud « camera » (sans ROS).
 
+Repris de essais/suivi_personne/regard/flux.py. Pas de topic image : le nœud « camera »
+envoie déjà du JPEG (pour la page), rien n'est décodé ni réencodé en route.
+
 La caméra n'a qu'un propriétaire, le nœud « camera » : la page continue de marcher pendant
 le suivi. Ce fichier garde seulement la dernière image, avec l'heure de sa réception.
 """
@@ -11,6 +14,8 @@ FLUX = 'http://127.0.0.1:8081/flux'
 
 
 class Flux:
+    """Lit le flux dans un fil à part ; la caméra reste ouverte tant qu'il n'est pas fermé."""
+
     def __init__(self, adresse=FLUX):
         self.adresse = adresse
         self.condition = threading.Condition()
@@ -44,5 +49,5 @@ class Flux:
             return (self.numero, *self.image)
 
     def fermer(self):
+        """Sans attendre : le fil de lecture s'arrête à la prochaine ligne reçue."""
         self.actif = False
-        self.fil.join(timeout=2)

@@ -13,16 +13,39 @@ from pathlib import Path
 import pickle
 import sys
 
-from bonne_personne import BonnePersonne, PlusProche
 import cv2
-from geometrie import distance
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'src' / 'argos_vision'))
+from argos_vision.bonne_personne import BonnePersonne, recouvrement  # noqa: E402
+from argos_vision.geometrie import distance  # noqa: E402
 
 DOSSIER = Path(os.path.expanduser('~/argos_essais/detections'))
 SCENES = ['seul', 'tourne', 'porte', 'derriere', 'croisement', 'ensemble', 'remplacement',
           'semblables']
 DEPART = 1.5              # s : la caméra règle d'abord sa lumière
 
+
+
+class PlusProche:
+    """Méthode témoin, sans apparence : la même piste, puis le cadre le plus proche."""
+
+    sure = True
+
+    def __init__(self):
+        self.cadre = None
+
+    def choisir(self, t, vus, designee=None):
+        if designee is not None and self.cadre is None:
+            self.cadre = vus[designee][0]
+        if self.cadre is None or not vus:
+            return None
+        milieu = (self.cadre[0] + self.cadre[2]) / 2
+        i = max(range(len(vus)), key=lambda i: (
+            recouvrement(self.cadre, vus[i][0]),
+            -abs((vus[i][0][0] + vus[i][0][2]) / 2 - milieu)))
+        self.cadre = vus[i][0]
+        return i
 
 def couleurs(vignette):
     """Empreinte simple : couleurs de 4 bandes de haut en bas (sans réseau de neurones)."""

@@ -47,6 +47,7 @@ sa mission et reste au repos (puis en veille).
 |---|---|---|
 | `argos_mission` | Répartiteur et rôles, lancement (`autonomie.launch.py`, commun), paramètres Nav2 | PC (simulation), Pi (robot réel) |
 | `argos_web` | Page web (rosbridge + serveur HTTP) | PC, Pi |
+| `argos_vision` | Vision : nœud `regard` (la tête garde une personne au centre ; détection YOLO26n et reconnaissance OSNet, ncnn), actif seulement si le rôle le demande ; publie `/argos/regard/cible` (format : `cible.py`) | Pi seulement |
 | `argos_base` | Pilotes du robot réel : `pont_moteurs` (carte moteurs Yahboom : `cmd_vel` vers les roues, encodeurs vers `/odom` et `odom -> base_link`, chien de garde, roues bloquées ou qui patinent), `tourelle` (tête), `camera` (image) | Pi seulement |
 
 `argos_base` est le niveau 1 vu par ROS : il remplace, sur le robot réel, ce que
@@ -95,6 +96,15 @@ src/
 │   │             garde_manuel.yaml ✔ (Manuel avec LiDAR), nav2_suivi.yaml
 │   ├── launch/   autonomie.launch.py ✔ (commun : Nav2, garde, répartiteur, page),
 │   │             argos.launch.py ✔ (+ Gazebo), robot.launch.py ✔ (+ pilotes)
+│   └── test/
+│
+├── argos_vision/            vision : calcul sur les images (niveau 2, pas du matériel)
+│   ├── argos_vision/
+│   │   ├── regard.py            ✔ nœud : branche l'analyse sur ROS, actif à la demande
+│   │   ├── analyse.py, cible.py ✔ une image → la cible ; format du message ; sans ROS
+│   │   ├── visee.py, bonne_personne.py, geometrie.py  ✔ sans ROS
+│   │   └── detecteur.py, empreinte.py, flux.py        ✔ YOLO, OSNet, images de la caméra
+│   ├── config/regard.yaml   ✔
 │   └── test/
 │
 └── argos_web/               l'application (téléphone, tablette, PC)

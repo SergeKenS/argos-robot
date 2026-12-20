@@ -19,9 +19,12 @@ import sys
 
 import numpy as np
 from scipy.signal import savgol_filter
-from visee import (AVANCE, BUTEE, Historique, place_camera, SERVO_PAR_DEGRE, Visee)
 
-from geometrie import DECALAGE, direction, distance  # noqa: I100 (chemin ajouté par visee)
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'src' / 'argos_vision'))
+from argos_vision.visee import (AVANCE, BUTEE, Historique, place_camera,  # noqa: E402
+                                SERVO_PAR_DEGRE, Visee)
+
+from argos_vision.geometrie import DECALAGE, direction, distance  # noqa: E402
 
 DETECTIONS = Path(os.path.expanduser('~/argos_essais/detections'))
 ETIQUETTES = Path(__file__).resolve().parent.parent / 'identite' / 'etiquettes.json'

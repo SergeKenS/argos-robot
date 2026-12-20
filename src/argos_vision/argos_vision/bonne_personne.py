@@ -1,4 +1,5 @@
-"""Garder la bonne personne : la décision, sans ROS (étape 5, futur cœur de « regard »).
+"""Garder la bonne personne : la décision, sans ROS (étape 5 ; repris de
+essais/suivi_personne/identite).
 
 Principe :
 - toutes les personnes visibles sont suivies, pas seulement la bonne (« pistes ») ;
@@ -71,6 +72,8 @@ class Album:
 
 
 class Piste:
+    """Une personne vue d'image en image, avec ses preuves d'être (ou non) la bonne."""
+
     def __init__(self, t, vu):
         self.vue, self.cadre = t, vu[0]
         self.passe = []                         # (heure, empreinte) de la dernière demi-seconde
@@ -95,6 +98,8 @@ class Piste:
 
 
 class BonnePersonne:
+    """Parmi les personnes vues, laquelle est celle qu'on suit (ou aucune)."""
+
     def __init__(self, garder, reprendre, marge, rupture, images_sures=4):
         """Réglages propres à l'empreinte choisie.
 
@@ -216,24 +221,3 @@ class BonnePersonne:
                 p.douter(t)                     # changement brusque, ou perdue un instant
             p.vue, p.cadre = t, v[0]
         return piste_de
-
-
-class PlusProche:
-    """Méthode témoin, sans apparence : la même piste, puis le cadre le plus proche."""
-
-    sure = True
-
-    def __init__(self):
-        self.cadre = None
-
-    def choisir(self, t, vus, designee=None):
-        if designee is not None and self.cadre is None:
-            self.cadre = vus[designee][0]
-        if self.cadre is None or not vus:
-            return None
-        milieu = (self.cadre[0] + self.cadre[2]) / 2
-        i = max(range(len(vus)), key=lambda i: (
-            recouvrement(self.cadre, vus[i][0]),
-            -abs((vus[i][0][0] + vus[i][0][2]) / 2 - milieu)))
-        self.cadre = vus[i][0]
-        return i

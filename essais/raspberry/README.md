@@ -95,7 +95,7 @@ Ajoutés le 2026-12-01 pour la cartographie (`essais/lidar/`) :
 `ros-jazzy-nav2-map-server` (enregistrer la carte). Avant : `sudo apt update`, sinon
 certains paquets répondent « 404 Not Found ».
 
-Compilation : `colcon build --symlink-install --packages-select argos_base argos_mission argos_web`.
+Compilation : `colcon build --symlink-install --packages-select argos_base argos_vision argos_mission argos_web`.
 Vérifié : 49 tests passent sur le Pi ; le répartiteur démarre sans Nav2 (VEILLE,
 points lus) ; la page répond (ports 8080 et 9090).
 Mesure au repos : rosbridge 80 Mo de mémoire, 14 % d'un cœur au démarrage ;
@@ -110,6 +110,15 @@ parle pas le protocole de roslibjs.
 
 Piège : `pkill -f "ros2 launch argos_web"` lancé dans une commande SSH qui contient
 ce même texte tue aussi la session SSH. Arrêter par numéro de processus (`kill <pid>`).
+
+## Vision : ncnn hors de ROS (2026-12-20)
+
+Le nœud « regard » (`argos_vision`) a besoin de `ncnn`, absent des paquets Ubuntu. Il est
+installé dans `~/argos_ia/venv` (essais/suivi_personne/README.md, « Installation »), avec
+les modèles dans `~/argos_ia/modeles`, tous deux hors du dépôt. `robot.launch.py` lance le
+nœud avec `~/argos_ia/venv/bin/python` (ce Python voit aussi ROS et les paquets du système).
+Si l'un manque, le robot démarre quand même : le regard publie « panne » et en écrit la
+cause dans le journal de la page au premier suivi.
 
 ## Démarrage automatique (2026-12-05) : installé, validé
 

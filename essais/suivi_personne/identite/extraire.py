@@ -18,8 +18,9 @@ import numpy as np
 from rosbags.highlevel import AnyReader
 from rosbags.typesys import get_typestore, Stores
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from vitesse_detection import Detecteur, HAUTEUR, LARGEUR  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'src' / 'argos_vision'))
+from argos_vision.detecteur import Detecteur  # noqa: E402
+from argos_vision.geometrie import HAUTEUR, LARGEUR  # noqa: E402
 
 MODELE = os.path.expanduser('~/argos_ia/modeles/yolo26n_256x448')
 SORTIE = Path(os.path.expanduser('~/argos_essais/detections'))
