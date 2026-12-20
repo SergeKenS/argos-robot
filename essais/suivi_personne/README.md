@@ -93,7 +93,7 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
   calculerait pour rien, même en veille) ;
 - marge de la carte locale : 0,25 m pour le Service, 0,5 m à l'essai 3 ; à régler en entrant.
 
-**7a, en simulation (2026-12-20) : réussi ; reste à essayer sur Argos.**
+**7a, en simulation (2026-12-20) : réussi.**
 - Robot non placé : contrôleur, lisseur et anti-collision actifs (avant : contrôleur seul) ;
   planificateur du suivi prêt en 0,4 s ; un chemin trouvé pour 12 buts sur 12, à 1,5 m tout
   autour ; un chemin suivi jusqu'au but.
@@ -102,6 +102,26 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - Le contour exact d'Argos arrive bien au planificateur du suivi.
 - Changé aussi pour le Service : « rien en face » compte comme passage libre dans la carte
   locale (`inf_is_valid`, problème 7).
+
+**7a, sur Argos (2026-12-20) : réussi.**
+- Non placé : mêmes états qu'en simulation ; 12 chemins sur 12, en 9 ms (27 ms au pire avec
+  la détection en marche). Après 5 min sans placement, Nav2 abandonne les trajets ; la
+  conduite reste active.
+- Recette avec la tête : verte (`essais/recettes/2026-12-20_1523.md`).
+
+| Charge du Pi (4 cœurs) | Total | dont Nav2 | Mémoire utilisée |
+|---|---|---|---|
+| Repos, avant 7a (placé) | 0,63 | 0,42 | 919 Mo |
+| Repos, après 7a (non placé) | 0,51 | 0,25 | 919 Mo |
+| Planificateur du suivi, 2 chemins/s | 0,62 | 0,27 | 986 Mo |
+| Le même + `regard.py` (10 images/s) | 1,87 | 0,39 | 1106 Mo |
+| Trajet du Service + `regard.py` | 2,81 | 0,65 | 1124 Mo |
+
+- Service en roulant : appel au couloir (2,8 m, 9 s) puis retour à la base (3,1 m, 13 s),
+  détection en marche ; aucun retard signalé par le contrôleur. Veille en 1,4 s ; au réveil,
+  la conduite reprend avant les trajets, comme prévu.
+- Le suivi en roulant ajoutera surtout le planificateur (environ 0,1 cœur) : il resterait
+  environ 1 cœur libre.
 
 ### Coordination tête + corps (étapes 6 à 8)
 

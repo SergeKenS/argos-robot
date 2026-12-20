@@ -132,7 +132,8 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    d'écart, retrouvée 2 fois sur 2 après s'être cachée ; 2,2° corps qui pivote jusqu'à 76 °/s.
    Encore un programme d'essai (`essais/`), pas un nœud du robot. En cours : étape 7,
    la compétence « suivre » ; 7a (Nav2 conduit et planifie sans carte ni placement) ✔ en
-   simulation, Service revérifié 18 sur 18, pas encore essayé sur Argos. Corrigé au passage : l'angle de la tête arrivait
+   simulation (Service revérifié 18 sur 18) et sur Argos (appel, base, veille, réveil ;
+   2,81 cœurs sur 4 en roulant avec la détection). Prochaine : 7b, le nœud « regard ». Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
