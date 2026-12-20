@@ -126,7 +126,8 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    détection sur le Pi ✔ (10 images/s), suivi avec contournement des obstacles ✔ (en
    simulation seulement, 2026-12-20 : Nav2 sans carte, environ 1,4 m derrière la personne).
    Prochaine : enregistrer caméra et LiDAR avec deux vraies personnes, pour apprendre à ne
-   pas les confondre (`enregistrer.py` prêt, pas encore essayé sur le robot).
+   pas les confondre (`enregistrer.py` prêt, pas encore essayé sur le robot). Ensuite, la
+   tête et le corps coordonnés, objectif : aussi fluide que le suivi de balle.
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
 ## Phase 5 : supervision

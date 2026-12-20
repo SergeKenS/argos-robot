@@ -61,13 +61,33 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
 | 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | script prêt, testé avec un faux robot |
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | |
-| 6 | Nœud « regard » : détection, tête, position de la personne | la tête la garde au centre | |
+| 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
-| 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; Nav2 tient 10 Hz avec la détection | |
+| 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
 | 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
 
 Étape 7, point à régler : au démarrage actuel, Nav2 attend le placement sur la carte avant
 d'activer la suite. « Suivre » aura donc son propre groupe de nœuds, comme Manuel.
+
+### Coordination tête + corps (étapes 6 à 8)
+
+Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les
+principes. La difficulté nouvelle : 10 images par seconde au lieu de 30, et environ 0,1 s de
+retard au lieu de 0,03.
+
+| Situation | Tête | Corps |
+|---|---|---|
+| Personne vue | vise sa position prédite, en continu, sans attendre l'image suivante | Nav2 |
+| Le corps tourne | tourne d'autant dans l'autre sens, d'après l'odométrie | Nav2 |
+| Détour autour d'un obstacle | continue de regarder la personne | suit le détour |
+| Robot arrêté, personne qui tourne autour | la suit | pivote doucement avant que la tête arrive en butée (45°) |
+| Personne proche | se lève | s'arrête |
+| Personne cachée | regarde où elle a disparu, puis cherche de ce côté | y va ; ne tourne qu'ensuite |
+
+- La tête et le corps utilisent la même position prédite (`Personne`, dans `suiveur.py`).
+- Repère de la balle : 34 px d'écart médian pour un objet à 50-100 °/s, soit environ 4,5°.
+- La fluidité se mesure : écart de la tête, butées, inversions de sens du corps. L'essai 3
+  ne l'a pas fait, et la tête n'y était pas simulée.
 
 Les anciennes étapes avec l'objet vert sont retirées : détection de la personne et
 déplacement sont déjà validés sans lui.
