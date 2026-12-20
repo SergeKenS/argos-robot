@@ -66,8 +66,42 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
 | 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
 
-Étape 7, point à régler : au démarrage actuel, Nav2 attend le placement sur la carte avant
-d'activer la suite. « Suivre » aura donc son propre groupe de nœuds, comme Manuel.
+### Étape 7 : le plan (2026-12-20, relu par un agent indépendant)
+
+Constat sur Argos non placé : le contrôleur de Nav2 est déjà actif ; seul le planificateur
+attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxième groupe Nav2 :
+- un gestionnaire **sans carte**, toujours actif : contrôleur, lisseur, anti-collision ;
+- un gestionnaire **Service** : planificateur, et tout ce qui a besoin de la carte ;
+- un seul nœud ajouté : un planificateur sans carte, pour le suivi.
+
+| # | Quoi | Où | Réussi quand |
+|---|---|---|---|
+| 7a | Nav2 sans carte | `autonomie.launch.py`, `cycle_de_vie.py`, `config/nav2_suivi.yaml` | Service revérifié en entier ; planificateur du suivi actif sans placement ; calcul total mesuré avec `regard.py` |
+| 7b | Nœud `regard` | nouveau paquet `argos_vision` | comme l'étape 6 ; presque rien consommé à l'arrêt |
+| 7c | Décision et rôle | `competences/suivre.py`, `nav_libre.py`, `roles/suivi.py` | tests verts ; essai 3 refait avec le vrai code |
+| 7d | Bouton « Suis-moi » et STOP | page web | tests de la page verts |
+
+À respecter :
+- après STOP, aucun chemin en retard ne fait repartir le robot (test) ;
+- `regard` publie à chaque image, même sans personne ; silence de 0,5 s = arrêt ;
+- le corps ne pivote pour aider la tête qu'à l'arrêt ; en route, Nav2 conduit seul ;
+- essai 3 à refaire avec le vrai champ de vision : 66° de chaque côté, et non 87° ;
+- page ou Wi-Fi perdus : arrêt, au moins pendant les essais ;
+- après un suivi, demander un placement avant un trajet du Service ;
+- pas d'appel à Nav2 qui attend (BasicNavigator) dans le rôle : STOP doit rester immédiat ;
+- le rôle démarre le planificateur du suivi en entrant et l'arrête en sortant (sinon il
+  calculerait pour rien, même en veille) ;
+- marge de la carte locale : 0,25 m pour le Service, 0,5 m à l'essai 3 ; à régler en entrant.
+
+**7a, en simulation (2026-12-20) : réussi ; reste à essayer sur Argos.**
+- Robot non placé : contrôleur, lisseur et anti-collision actifs (avant : contrôleur seul) ;
+  planificateur du suivi prêt en 0,4 s ; un chemin trouvé pour 12 buts sur 12, à 1,5 m tout
+  autour ; un chemin suivi jusqu'au but.
+- Service : 18 vérifications sur 18, comme avant le changement (placement, appel, base,
+  patrouille, veille et réveil, cartographie, changement de carte).
+- Le contour exact d'Argos arrive bien au planificateur du suivi.
+- Changé aussi pour le Service : « rien en face » compte comme passage libre dans la carte
+  locale (`inf_is_valid`, problème 7).
 
 ### Coordination tête + corps (étapes 6 à 8)
 

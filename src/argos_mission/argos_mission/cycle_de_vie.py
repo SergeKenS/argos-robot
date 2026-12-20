@@ -8,7 +8,7 @@ navigation. Ce sont des outils : le répartiteur les appelle, le rôle Cartograp
 Les deux ne peuvent pas tourner en même temps : chacun publierait sa propre idée
 de la position du robot sur la carte (transformation map → odom).
   Navigation   : map_server + amcl, gérés par lifecycle_manager_localization (Nav2)
-  Cartographie : slam_toolbox, démarré « à l'arrêt » par argos.launch.py
+  Cartographie : slam_toolbox, démarré « à l'arrêt » par autonomie.launch.py
 On passe de l'un à l'autre avec les services standards de cycle de vie de ROS 2,
 sans rien relancer.
 
@@ -32,18 +32,19 @@ from nav2_msgs.srv import ManageLifecycleNodes
 from slam_toolbox.srv import DeserializePoseGraph, SerializePoseGraph
 from std_srvs.srv import Empty
 
-# Serveurs de navigation, dans l'ordre de démarrage (mêmes noms que argos.launch.py).
-SERVEURS_NAVIGATION = ['controller_server', 'smoother_server', 'planner_server',
-                       'behavior_server', 'bt_navigator', 'velocity_smoother',
-                       'collision_monitor']
+# Serveurs de navigation, dans l'ordre de démarrage (mêmes noms que autonomie.launch.py) :
+# la conduite (sans carte), puis les trajets.
+SERVEURS_NAVIGATION = ['controller_server', 'velocity_smoother', 'collision_monitor',
+                       'smoother_server', 'planner_server', 'behavior_server', 'bt_navigator']
 
 # Activer un serveur qui a une carte de coûts attend que le robot soit placé
 # (initial_transform_timeout = 300 s dans nav2_params.yaml) : on laisse un peu plus.
 DELAI_ACTIVATION = 330.0
 
-# Veille : gestionnaire des serveurs de navigation, et services du pilote du LiDAR
-# (sllidar_ros2). Reprise de la navigation : quelques secondes sur le Pi.
-GESTIONNAIRE_NAVIGATION = 'lifecycle_manager_navigation/manage_nodes'
+# Veille : les deux gestionnaires des serveurs de navigation, et services du pilote du
+# LiDAR (sllidar_ros2). Reprise de la navigation : quelques secondes sur le Pi.
+CONDUITE = 'lifecycle_manager_conduite/manage_nodes'
+TRAJETS = 'lifecycle_manager_navigation/manage_nodes'
 ARRET_LIDAR, DEPART_LIDAR = '/stop_motor', '/start_motor'
 DELAI_REPRISE = 30.0
 DELAI_LIDAR = 10.0          # premières mesures après la relance
@@ -74,7 +75,8 @@ def client(noeud, type_service, nom):
 def preparer(noeud):
     """Crée d'avance tous les clients utilisés ici (à appeler au démarrage)."""
     client(noeud, ManageLifecycleNodes, 'lifecycle_manager_localization/manage_nodes')
-    client(noeud, ManageLifecycleNodes, GESTIONNAIRE_NAVIGATION)
+    client(noeud, ManageLifecycleNodes, CONDUITE)
+    client(noeud, ManageLifecycleNodes, TRAJETS)
     client(noeud, Empty, ARRET_LIDAR)
     client(noeud, Empty, DEPART_LIDAR)
     client(noeud, ChangeState, 'slam_toolbox/change_state')
@@ -158,11 +160,14 @@ def redemarrer_navigation(noeud):
     return True
 
 
-def navigation(noeud, commande, delai=10.0):
-    """Commande (PAUSE, RESUME...) au gestionnaire des serveurs de navigation."""
-    reponse = appeler_service(noeud, ManageLifecycleNodes, GESTIONNAIRE_NAVIGATION,
-                              ManageLifecycleNodes.Request(command=commande), delai)
-    return reponse is not None and reponse.success
+def navigation(noeud, commande, *gestionnaires, delai=10.0):
+    """Commande (PAUSE, RESUME) aux gestionnaires, dans l'ordre ; s'arrête au premier échec."""
+    for nom in gestionnaires:
+        reponse = appeler_service(noeud, ManageLifecycleNodes, nom,
+                                  ManageLifecycleNodes.Request(command=commande), delai)
+        if reponse is None or not reponse.success:
+            return False
+    return True
 
 
 def cartes_de_couts_actives(noeud):
@@ -187,7 +192,8 @@ def endormir(noeud):
     n'est arrêté qu'après la pause (sinon les cartes de coûts réclameraient ses
     mesures). Renvoie False si la navigation n'a pas pu être mise en pause.
     """
-    if not navigation(noeud, ManageLifecycleNodes.Request.PAUSE):
+    # Les trajets d'abord : ils se servent de la conduite.
+    if not navigation(noeud, ManageLifecycleNodes.Request.PAUSE, TRAJETS, CONDUITE):
         return False
     if appeler_service(noeud, Empty, ARRET_LIDAR, Empty.Request(),
                        DELAI_SERVICE_LIDAR) is None:
@@ -206,7 +212,8 @@ def reveiller(noeud, lidar_repond):
     appeler_service(noeud, Empty, DEPART_LIDAR, Empty.Request(), DELAI_SERVICE_LIDAR)
     if not noeud.attendre(lidar_repond, DELAI_LIDAR):
         noeud.get_logger().error('LiDAR : pas de mesure après la relance')
-    return navigation(noeud, ManageLifecycleNodes.Request.RESUME, DELAI_REPRISE)
+    return navigation(noeud, ManageLifecycleNodes.Request.RESUME, CONDUITE, TRAJETS,
+                      delai=DELAI_REPRISE)
 
 
 def demarrer(noeud):

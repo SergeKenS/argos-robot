@@ -7,6 +7,9 @@ comportement :
      + SLAM Toolbox à l'arrêt, démarré par le répartiteur pour créer une carte
   2. Navigation : seulement les serveurs utiles, tous dans un seul processus.
      Retirés par rapport à Nav2 : docking_server, route_server, waypoint_follower.
+     En deux groupes : la conduite (sans carte ni placement, active tout de suite) et
+     les trajets (ils attendent le placement). Plus le planificateur du suivi d'une
+     personne, sans carte, à l'arrêt tant qu'on ne suit personne.
   3. Garde LiDAR du rôle Manuel : collision_monitor seul (config/garde_manuel.yaml),
      démarré tout de suite, sans carte ni placement
   4. Répartiteur (argos_mission) + page web (argos_web)
@@ -25,19 +28,26 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import LoadComposableNodes, Node
 from launch_ros.descriptions import ComposableNode, ParameterFile
+from nav2_common.launch import RewrittenYaml
 
-# Serveurs de navigation gardés, démarrés dans cet ordre par le gestionnaire de cycle de vie.
-SERVEURS_NAVIGATION = [
+# Conduire sans rien heurter : repère des roues et LiDAR, ni carte ni placement. Actifs dès
+# le lancement ; servent aux trajets et au suivi d'une personne. Dans l'ordre de démarrage.
+SERVEURS_CONDUITE = [
     ('nav2_controller', 'nav2_controller::ControllerServer', 'controller_server'),
-    ('nav2_smoother', 'nav2_smoother::SmootherServer', 'smoother_server'),
-    ('nav2_planner', 'nav2_planner::PlannerServer', 'planner_server'),
-    ('nav2_behaviors', 'behavior_server::BehaviorServer', 'behavior_server'),
-    ('nav2_bt_navigator', 'nav2_bt_navigator::BtNavigator', 'bt_navigator'),
     ('nav2_velocity_smoother', 'nav2_velocity_smoother::VelocitySmoother',
      'velocity_smoother'),
     ('nav2_collision_monitor', 'nav2_collision_monitor::CollisionMonitor',
      'collision_monitor'),
 ]
+# Aller d'un point à un autre : ont besoin de la carte. Le planificateur attend le placement
+# et bloque ceux qui le suivent : c'est pourquoi la conduite est dans un groupe à part.
+SERVEURS_TRAJETS = [
+    ('nav2_smoother', 'nav2_smoother::SmootherServer', 'smoother_server'),
+    ('nav2_planner', 'nav2_planner::PlannerServer', 'planner_server'),
+    ('nav2_behaviors', 'behavior_server::BehaviorServer', 'behavior_server'),
+    ('nav2_bt_navigator', 'nav2_bt_navigator::BtNavigator', 'bt_navigator'),
+]
+SUIVI = 'suivi'         # espace de noms du planificateur du suivi : /suivi/planner_server
 
 
 def gestionnaire(nom, noeuds):
@@ -68,12 +78,19 @@ def lancer(context):
     # (paquet nav2_route, absent du Pi), qui ferait échouer le lancement.
     noms = ['nav2_params.yaml'] if simulation else ['nav2_params.yaml', 'nav2_robot.yaml']
     params = [ParameterFile(os.path.join(config, nom), allow_substs=False) for nom in noms]
-    params.append({'use_sim_time': simulation})      # horloge de Gazebo en simulation
+    horloge = {'use_sim_time': simulation}           # horloge de Gazebo en simulation
+    params.append(horloge)
+    # Planificateur du suivi : les mêmes fichiers, rangés sous « suivi », puis les siens.
+    params_suivi = [ParameterFile(RewrittenYaml(source_file=os.path.join(config, nom),
+                                                root_key=SUIVI, param_rewrites={}),
+                                  allow_substs=False) for nom in noms + ['nav2_suivi.yaml']]
+    params_suivi.append(horloge)
 
     # --- Nav2 dans un seul processus (« composition ») --------------------------
     conteneur = Node(
         package='rclcpp_components', executable='component_container_isolated',
-        name='nav2_container', parameters=params + [{'autostart': True}],
+        # Les cartes de coûts lisent leurs réglages ici, pas dans leur propre nœud.
+        name='nav2_container', parameters=params + params_suivi + [{'autostart': True}],
         output='screen')
 
     # --- 1. Localisation --------------------------------------------------------
@@ -103,8 +120,16 @@ def lancer(context):
             package=paquet, plugin=plugin, name=nom, parameters=params,
             remappings=vers_lisseur if nom in (
                 'controller_server', 'behavior_server', 'velocity_smoother') else [])
-        for paquet, plugin, nom in SERVEURS_NAVIGATION
-    ] + [gestionnaire('lifecycle_manager_navigation', [nom for _, _, nom in SERVEURS_NAVIGATION])])
+        for paquet, plugin, nom in SERVEURS_CONDUITE + SERVEURS_TRAJETS
+    ] + [
+        # Mêmes noms dans cycle_de_vie.py (veille).
+        gestionnaire('lifecycle_manager_conduite', [nom for _, _, nom in SERVEURS_CONDUITE]),
+        gestionnaire('lifecycle_manager_navigation', [nom for _, _, nom in SERVEURS_TRAJETS]),
+        # Sans gestionnaire : à l'arrêt, comme SLAM Toolbox.
+        ComposableNode(package='nav2_planner', plugin='nav2_planner::PlannerServer',
+                       name='planner_server', namespace=SUIVI,
+                       parameters=params_suivi + [{'bond_heartbeat_period': 0.0}]),
+    ])
 
     # --- 3. Garde LiDAR du rôle Manuel ------------------------------------------
     # Une instance de collision_monitor à part, avec son propre gestionnaire :

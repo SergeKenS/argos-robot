@@ -92,7 +92,7 @@ src/
 │   │   │   └── suivi.py, observation.py     ○
 │   │   └── competences/         ○ (avec le LiDAR)
 │   ├── config/   nav2_params.yaml, nav2_robot.yaml, slam_robot.yaml ✔,
-│   │             garde_manuel.yaml ✔ (Manuel avec LiDAR)
+│   │             garde_manuel.yaml ✔ (Manuel avec LiDAR), nav2_suivi.yaml
 │   ├── launch/   autonomie.launch.py ✔ (commun : Nav2, garde, répartiteur, page),
 │   │             argos.launch.py ✔ (+ Gazebo), robot.launch.py ✔ (+ pilotes)
 │   └── test/
@@ -243,8 +243,12 @@ Points faibles connus, non traités ici (voir la feuille de route dans `ETAPES.m
 
 - **Suivi** : `roles/suivi.py` + un nœud « regard » (caméra, tourelle,
   repris de `essais/tourelle/suivi_fluide.py`). Le rôle reçoit la
-  position de la cible par un topic. La compétence « suivre » utilise Nav2 sans carte,
-  dans son propre groupe de nœuds : elle ne dépend ni de la carte ni du placement
+  position de la cible par un topic. La compétence « suivre » utilise Nav2 sans carte : elle
+  ne dépend ni de la carte ni du placement. Nav2 est en deux groupes
+  (`autonomie.launch.py`) : la conduite (contrôleur, lisseur, anti-collision), active dès
+  le lancement et commune à tous les rôles ; les trajets, qui attendent le placement.
+  Le suivi ajoute un seul nœud, son planificateur (`/suivi/planner_server`,
+  `nav2_suivi.yaml`), à l'arrêt tant qu'on ne suit personne
   (`essais/suivi_personne/README.md`).
 - **Observation** : parcourt des points, demande au nœud « regard » de balayer, au
   nœud « mémoire » de noter ce qui est vu.

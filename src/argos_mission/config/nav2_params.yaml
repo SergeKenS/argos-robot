@@ -212,6 +212,9 @@ local_costmap:
         observation_sources: scan
         scan:
           topic: /scan
+          # ARGOS : rien en face (retour infini) = passage libre. Par défaut (false), ce qui
+          # a bougé laisse un obstacle fantôme dans un grand espace (suivi, problème 7).
+          inf_is_valid: true
           max_obstacle_height: 2.0
           clearing: True
           marking: True

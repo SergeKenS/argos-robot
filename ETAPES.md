@@ -130,8 +130,9 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    une seule paire de personnes essayée). Nœud « regard » ✔ (la tête garde
    la personne au centre) : essayé sur Argos avec une personne, roues immobiles : 2,1°
    d'écart, retrouvée 2 fois sur 2 après s'être cachée ; 2,2° corps qui pivote jusqu'à 76 °/s.
-   Encore un programme d'essai (`essais/`), pas un nœud du robot. Prochaine : étape 7,
-   la compétence « suivre ». Corrigé au passage : l'angle de la tête arrivait
+   Encore un programme d'essai (`essais/`), pas un nœud du robot. En cours : étape 7,
+   la compétence « suivre » ; 7a (Nav2 conduit et planifie sans carte ni placement) ✔ en
+   simulation, Service revérifié 18 sur 18, pas encore essayé sur Argos. Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
@@ -602,8 +603,8 @@ page. Les points existants gardent leur theta : les recréer pour le corriger.
 État **REPOS** : robot arrêté, prêt (ex-« VEILLE »). **Veille** (menu ⏻) arrête la
 tâche en cours et met le robot en veille.
 **VEILLE** = économie de batterie : après 2 min au REPOS sans commande (ou commande
-« veille »), navigation en pause (PAUSE de `lifecycle_manager_navigation`) et LiDAR
-arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne
+« veille »), navigation en pause (PAUSE de `lifecycle_manager_navigation`
+puis, depuis le 2026-12-20, de `lifecycle_manager_conduite`) et LiDAR arrêté. AMCL garde la position. Une page ouverte ne réveille pas (« actualiser » ne
 compte pas) ; toute autre commande réveille le robot (environ 6 s) puis s'exécute.
 Pilote du LiDAR corrigé pour que `/stop_motor` l'arrête vraiment
 (`essais/lidar/sllidar_arret.patch`, voir `essais/lidar/README.md`).

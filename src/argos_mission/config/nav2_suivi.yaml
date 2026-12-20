@@ -1,0 +1,25 @@
+# Planificateur du SUIVI D'UNE PERSONNE : sans carte ni placement. Chargé après
+# nav2_params.yaml (et nav2_robot.yaml sur le vrai robot), pour /suivi/planner_server
+# seulement (autonomie.launch.py). Le Service garde ses réglages.
+# Comparaisons : essais/suivi_personne/README.md, essai 3.
+
+# Un carré de 10 m qui se déplace avec le robot, rempli par le LiDAR seul, dans le repère
+# des roues (odom). Principe de nav2_no_map_params.yaml (dépôt navigation2_tutorials).
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      global_frame: odom
+      rolling_window: true
+      width: 10
+      height: 10
+      update_frequency: 5.0
+      plugins: ["obstacle_layer", "inflation_layer"]
+      # Rien en face (retour infini) = passage libre. Sans cela (défaut de Nav2), la personne
+      # laisse derrière elle des obstacles fantômes dès qu'aucun mur n'est à portée.
+      obstacle_layer:
+        scan:
+          inf_is_valid: true
+      # Marge douce : passer au large quand il y a la place, serrer sinon.
+      inflation_layer:
+        inflation_radius: 0.5
+        cost_scaling_factor: 4.0
