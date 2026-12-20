@@ -1,71 +1,80 @@
-# Essai : suivre une personne (étude du 2026-12-19)
+# Essai : suivre une personne
 
-But : préparer le rôle Suivi (« suis-moi »). Inspiration : Beni (Mondo Robotics).
-Suite de `essais/suivi_corps/`, où la cible était un objet vert de taille connue.
+But : une compétence « suivre » qui marche **n'importe où**, comme la conduite manuelle :
+ni carte, ni placement, ni réglage selon le lieu. Elle contourne les obstacles pendant le
+suivi. Revenir à la base n'en fait pas partie (rôle Service).
 
-## Principe retenu
+## Principe
 
-- **Direction** : caméra de la tête + petit modèle d'IA qui détecte une personne.
-- **Distance** : LiDAR, dans la direction où regarde la tête. La caméra n'a qu'un
-  objectif : elle ne mesure pas la profondeur.
-- **Déplacement** : Nav2. Il ne reste à coder que la position de la personne.
-
-## Ce que disent les sources
-
-- Caméra simple + RPLIDAR A1 + Nav2 : erreur de 2 cm à l'arrêt, 5 à 13 cm en roulant.
-  Mais LiDAR à 48 cm du sol (le nôtre : 16 cm) et personnes immobiles.
-  (https://www.mdpi.com/1424-8220/26/21/7046)
-- Caméra seule : erreur jusqu'à 0,5 m. (https://arxiv.org/pdf/2204.10540)
-- YOLO26n sur Pi 5 : environ 65 ms par image (NCNN FP16, 640 px), Pi sans autre
-  travail. (https://docs.ultralytics.com/guides/raspberry-pi)
-- Caméra de profondeur OAK-D Lite : 269 $ US. Pas maintenant : elle perd aussi une
-  personne cachée, et la distance n'est pas le point le plus difficile.
-
-## Deux solutions de Nav2 Jazzy (lues dans le code source)
-
-| | `follow_point.xml` (essayé, écarté : essai 3) | `opennav_following` (1.3.14, par apt) |
+| Question | Réponse | État |
 |---|---|---|
-| Obstacles | contournés (chemin recalculé à 1 Hz) | non contournés (ligne directe) |
-| Personne perdue | va à la dernière position connue | tourne pour chercher, puis abandonne |
-| Distance gardée | 1 m (`TruncatePath`) | 1 m (`desired_distance`) |
-| Reçoit | position (PoseStamped) sur `goal_update` | position (PoseStamped) |
+| Où est une personne ? | Caméra (YOLO26n) pour la direction, LiDAR pour la distance | ✔ essais 1 et 2 |
+| Est-ce la bonne ? | Trajectoire (filtre de Kalman) + apparence des vêtements | à faire, le plus difficile |
+| Où aller ? | `suiveur.py` : 1 m derrière elle, en visant où elle sera dans 0,5 s | ✔ essai 3, simulation |
+| Par où passer ? | Nav2 **sans carte** : le LiDAR remplit un carré de 10 m qui suit le robot | ✔ essai 3, simulation |
 
-Même entrée : on peut changer d'avis sans refaire la détection.
+Décision, 5 fois par seconde :
 
-## Risques
+1. Passage libre entre le robot et la personne : tout droit, sans calcul de chemin.
+2. Passage bloqué : le planificateur de Nav2 trouve un détour.
+3. Personne cachée : aller où elle a disparu, puis faire un tour du côté où elle est partie.
+4. Toujours rien : s'arrêter et dire « perdue ».
 
-1. Vitesse : Nav2 à 0,5 m/s au plus, une personne marche à environ 1,3 m/s.
-2. Points du LiDAR sur une cheville de 10 cm (calcul ; 720 points par tour, soit 0,5°,
-   mesuré le 2026-12-19) : 11 à 1 m, 5 ou 6 à 2 m, 3 ou 4 à 3 m. Suivre entre 1 et 2 m.
-3. De près, la caméra ne voit que les jambes : lever la tête du robot (confirmé, +20°).
-4. Nav2 voit la personne comme un obstacle : pas un problème en simulation (essai 3).
-5. Cible perdue (coin, porte) ou confondue avec une autre personne : le plus difficile.
-6. Licence : YOLO (Ultralytics) est en AGPL, le dépôt en MIT. Accepté (2026-12-19) si
-   YOLO est le meilleur choix : le code du robot reste ouvert.
+Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
+`collision_monitor` (Nav2 aussi) freine en dernier recours. Aucun évitement écrit à la main.
+
+## Sources
+
+- Comparaison de méthodes de suivi : un contrôleur prédictif (famille de MPPI) qui connaît
+  la trajectoire prévue de la personne est le meilleur ; viser sa position est plus naturel
+  que refaire son trajet. (https://arxiv.org/abs/2509.10796)
+- Combiner suivi direct de près et planification : 3 pertes sur 75 essais ; mauvaise personne
+  1 fois sur 75 avec reconnaissance de l'apparence, 7 sans. (https://arxiv.org/abs/2309.12479)
+- Nav2 sans carte : `nav2_no_map_params.yaml`
+  (https://github.com/ros-navigation/navigation2_tutorials).
+- Caméra simple + LiDAR 2D : 5 à 13 cm d'erreur en roulant, mais personnes immobiles.
+  (https://www.mdpi.com/1424-8220/26/21/7046)
+- YOLO26n sur Pi 5 : environ 65 ms par image. (https://docs.ultralytics.com/guides/raspberry-pi)
+
+Écartés :
+- `opennav_following` (Nav2) : il coupe la détection de collision et va en ligne droite.
+- `follow_point.xml` et `NavigateToPose` (premières versions, commits ddacee2 et b03817c) :
+  carte et placement obligatoires, environ 2 m de retard.
+- Refaire exactement le trajet de la personne : le robot hésite aux coins.
+
+## Limites connues
+
+1. **Vitesse** : 0,5 m/s au plus, une personne marche à environ 1,3 m/s. Tous les essais
+   sont à 0,4 m/s. Les roues sont validées à 0,70 m/s : à augmenter sur le robot, par pas.
+2. **Passant qui coupe la route sans regarder : touché** (essai 3). Étape 9.
+3. **Invisible pour le LiDAR** (16 cm du sol) : objet bas, marche, table, verre.
+4. Cheville de 10 cm : 5 ou 6 points du LiDAR à 2 m, 3 ou 4 à 3 m. Suivre entre 1 et 2 m.
+5. De près, la caméra ne voit que les jambes : lever la tête du robot (+20°).
+6. Licence : YOLO est en AGPL, le dépôt en MIT. Accepté (2026-12-19) : le code reste ouvert.
 
 ## Étapes
 
-| # | Essai | Réussi quand | État |
+| # | Étape | Réussi quand | État |
 |---|---|---|---|
-| 1 | Distance d'une personne par le LiDAR, contre un mètre ruban | moins de 10 cm d'erreur entre 1 et 2 m | ✔ (2026-12-19), immobile et en marchant sur place |
-| 2 | Vitesse de détection sur le Pi, Nav2 en marche | 10 images/s visées, 5 au minimum ; réponse en moins de 200 ms dans 95 % des cas ; Nav2 tient ses 10 Hz ; Pi sous 80 °C | ✔ (2026-12-19), modèle 256 x 448 ; à refaire en roulant, couloir vide (fausses détections) |
-| 3 | Suivre un point mobile avec Nav2, en simulation | suit sans se bloquer ; 1,9 m au plus en marche | ✔ (2026-12-19), avec l'arbre du robot ; distances acceptées par l'utilisateur : environ 2 m en marche, 1,4 m au plus à l'arrêt |
-| 4 | Nœud « regard » (caméra, tête), avec l'objet vert : publie la direction de la cible | l'objet vert est suivi par la tête comme dans `suivi_corps` | après 1 à 3 |
-| 5 | Arbitre des organes (`organes.py`) : un seul maître pour la tête, un seul pour les roues | un test par conflit | après 4 |
-| 6 | Compétences « suivre » (tête + roues) et « chercher » (tête, puis roues), sans ROS | tests sans robot | après 5 |
-| 7 | Rôle Suivi avec l'objet vert : « suivre » ; cible perdue, « chercher » ; retrouvée, « suivre » | essai sur le robot | après 6 |
-| 8 | La personne remplace l'objet vert : seul le nœud « regard » change | essai sur le robot | après 7 |
+| 1 | Distance par le LiDAR | moins de 10 cm d'erreur entre 1 et 2 m | ✔ 2026-12-19 |
+| 2 | Détection sur le Pi, Nav2 en marche | au moins 5 images/s, Nav2 tient 10 Hz | ✔ 2026-12-19, 256 x 448, 10 images/s |
+| 3 | Suivre en évitant les obstacles, sans carte | aucun contact avec un obstacle fixe, personne rejointe | ✔ 2026-12-20, simulation |
+| 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | prochaine |
+| 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | |
+| 6 | Nœud « regard » : détection, tête, position de la personne | la tête la garde au centre | |
+| 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
+| 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; Nav2 tient 10 Hz avec la détection | |
+| 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
 
-Couleur, puis personne (ordre prévu dans `ETAPES.md`) : l'objet vert est déjà détecté,
-il permet de valider les étapes 4 à 7 sans l'IA.
+Étape 7, point à régler : au démarrage actuel, Nav2 attend le placement sur la carte avant
+d'activer la suite. « Suivre » aura donc son propre groupe de nœuds, comme Manuel.
 
-La vision tourne dans un nœud ROS à part, démarré au besoin ; le rôle reçoit la
-direction de la cible et dirige, il ne calcule pas (règle 4 d'`ARCHITECTURE.md`).
+Les anciennes étapes avec l'objet vert sont retirées : détection de la personne et
+déplacement sont déjà validés sans lui.
 
-Découpage de la fin d'`ARCHITECTURE.md` (organes, compétences, rôles). Le LiDAR et la
-caméra ne sont pas des organes : des capteurs, que plusieurs compétences lisent à la fois.
+## Essai 1 : distance par le LiDAR
 
-Essai 1 : `distance_personne.py` (sur le Pi, robot immobile), `--reel` = distance au
+`distance_personne.py` (sur le Pi, robot immobile), `--reel` = distance au
 mètre ruban, du centre du LiDAR au devant des chevilles.
 
 Résultats (2026-12-19, une personne, 10 s par mesure, environ 100 tours) :
@@ -86,7 +95,7 @@ sol). Sans gravité pour suivre à 1 m.
 Limite : le script prend l'objet étroit le plus proche ; un pied de table passerait pour
 une jambe. C'est la caméra qui dira où regarder.
 
-## Essai 2 : détection sur le Pi (préparation, 2026-12-19)
+## Essai 2 : détection sur le Pi (2026-12-19)
 
 Choix relu par un agent critique : **YOLO26n** (le plus précis des petits modèles
 comparés ; en secours NanoDet-Plus, licence libre) avec le moteur **NCNN**. Modèles
@@ -167,67 +176,37 @@ et jambes du LiDAR dans la même direction.
 À corriger avant de combiner les deux : à 3 m, la caméra place la personne à -4,4°, le
 LiDAR à environ -1°. Focale en 16:9 supposée, ou tête pas tout à fait centrée.
 
-## Essai 3 : suivre une cible avec Nav2 (simulation, 2026-12-19)
+## Essai 3 : suivre en évitant les obstacles, sans carte (simulation, 2026-12-20)
 
-Script : `suivre_point.py` (usage en tête de fichier). Une fausse personne (deux jambes
-de 10 cm vues par le LiDAR) marche, s'arrête, repart, revient vers le robot.
+Vrai Nav2, vrais réglages du robot (`nav2_robot.yaml`) plus `banc/suivi.yaml`. Personne à
+0,4 m/s : deux jambes vues par le LiDAR, position bruitée et en retard, perdue derrière un
+mur. **Supposé acquis : c'est toujours la bonne personne** (étape 5).
 
-### Méthode retenue : l'arbre du robot, but remplacé en route
+| Cas | Rejointe, banc 2D (3 essais) | Écart médian | Au plus près d'un obstacle | Gazebo (1 essai) |
+|---|---|---|---|---|
+| Ligne droite | 3 sur 3 | 1,4 m | | ✔ 1,4 m |
+| Cartons à contourner | 3 sur 3 | 1,9 m | 18 cm | ✔ 2,1 m, à 8 cm |
+| Porte, puis mur qui la cache | 3 sur 3 | 1,4 m | 8 cm | ✔ 1,5 m, à 8 cm |
+| Couloir en L | 3 sur 3 | 1,7 m | 29 cm | ✔ 1,6 m, à 27 cm |
+| Carton posé devant le robot en marche | 3 sur 3 | 2,9 m | 27 cm | ✔ 3,0 m, à 21 cm |
+| Demi-tour de la personne | 3 sur 3 | 1,4 m | | ✔ 1,4 m |
+| Passage de 30 cm (2 fois la largeur d'Argos) | 3 sur 3 | 1,9 m | 6 cm | ✘ arrêté à 30 cm, sans contact : le TurtleBot3 y est trop large (44 cm) |
+| Passant qui coupe la route | 3 sur 3 | 1,4 m | **touché 3 fois sur 3**, à 0,4 m/s | **touché** |
 
-Un but à 1 m de la personne, renvoyé à Nav2 quand il a bougé de plus de 0,3 m (classe
-`Suiveur`, valeurs en tête du script). Série : 10 suivis prévus, chacun suivi d'un retour à
-`base` avec le même arbre, rotation limitée à 0,5 rad/s comme sur le vrai robot. Deux
-n'ont pas eu lieu (destination inaccessible, remplacée depuis dans le script).
+Écart mesuré du centre du robot à la personne. À 0,8 m/s (9 essais), la personne prend de
+l'avance (3 à 5 m) et n'est rejointe que lorsqu'elle s'arrête, toujours sans contact.
 
-| Critère | Résultat sur 8 suivis | |
-|---|---|---|
-| Aucun blocage, refus ni abandon en route, au moins 100 buts remplacés | 279 remplacés, 0 problème ; 8 retours sur 8 | ✔ |
-| Réponse de Nav2 en moins de 200 ms | 34 ms au plus | ✔ |
-| Aucun recul ni rotation de secours | 0 (2 annulations à temps, le suivi a repris) | ✔ |
-| Au plus 1 arrêt pour 10 m de marche | 9 en 99 m, de 0,5 s au plus | ✔ |
-| Personne trop près : immobile en 0,7 s | 0,3 à 0,8 s | presque |
-| Arrêt entre 1,0 et 1,3 m | 1,1 à 1,4 m | ✘ |
-| À 0,4 m/s : médiane 1,9 m, maximum 2,5 m | 2,1 m en ligne droite ; 2,6 à 3,0 m (maximum 3,3) si le robot doit d'abord se retourner | ✘ |
+Le banc 2D calcule les mouvements du robot, sans glissement ni inertie. Gazebo le confirme
+avec un autre robot, le TurtleBot3. Rien n'a encore roulé sur Argos.
 
-- Le retard s'additionne : lissage (0,5 s), seuil de 0,3 m, recalcul du chemin 1 fois par
-  seconde. Et le robot (0,5 m/s au plus) ne rattrape que 10 cm par seconde une personne à
-  0,4 m/s. À 0,8 m/s, il finit à plus de 6 m.
-- Personne non vue pendant 5 s : le robot s'arrête, puis reprend quand elle est revue.
-- À retenir pour le rôle Suivi : annuler quand elle est trop près (se taire laisse l'ancien
-  but actif) ; juger l'arrivée par la distance, car Nav2 peut annoncer « réussi » pour un
-  but qu'il n'a pas encore pris en compte (`pipeline_sequence.cpp`) ; annuler dès la
-  première manœuvre de secours, car un nouveau but ne l'interrompt pas
-  (https://github.com/ros-navigation/navigation2/issues/6082).
+Réglages comparés (3 essais par cas) : marge douce de 0,5 m retenue (avec 0,25 m, il suit
+de plus près, mais passe à 6 cm des cartons au lieu de 18) ; 3 cm ajoutés au contour du
+robot écartés (il ne passe plus dans le passage étroit).
 
-### Première méthode, écartée : follow_point.xml
-
-Script : version du commit ddacee2. Quand le suivi fonctionne :
-
-| La personne | Distance robot-personne |
-|---|---|
-| marche à 0,4 m/s | environ 1,5 à 1,7 m |
-| marche à 0,8 m/s (robot : 0,5 au plus) | jusqu'à 5,4 m, rattrapée à l'arrêt |
-| s'arrête | environ 1,2 m |
-| revient vers le robot | il ne recule pas (distance finale 0,7 à 0,9 m) |
-
-**Le blocage vient du changement d'arbre de navigation.** Quand les essais alternaient
-`follow_point.xml` et l'arbre habituel (retour à `base`), Nav2 finissait par se figer
-(robot immobile, aucune erreur) ou par abandonner au départ, à partir du 2e ou 3e essai,
-dans les quatre simulations lancées après nettoyage du PC. Avec `follow_point.xml` seul :
-**8 suivis sur 8 sans abandon ni blocage**.
-
-- Nav2 recrée ses liaisons internes à chaque changement d'arbre
-  (`bt_action_server_impl.hpp:246-264`). Cause probable, non prouvée : un défaut de
-  Fast DDS 2.14.6 bloque alors des réponses (https://github.com/eProsima/Fast-DDS/pull/6542,
-  corrigé en 2.14.8 ; apt propose 2.14.7, sans ce correctif).
-- Le vrai robot n'est pas touché : il garde toujours le même arbre. Le rôle Suivi ne doit
-  donc pas en changer.
-- Après un abandon, le contrôleur peut continuer de rouler vers l'ancien but (vu sur un
-  trajet vers `base`, annoncé en échec, terminé 24 s plus tard).
-- Écartés : `default_server_timeout` à 500 ms, arrêt de la mémoire partagée (aucun ne
-  règle le blocage), et la relance du contrôleur à 50 Hz quand la personne est arrêtée
-  (20 257 relances sans blocage ; du calcul gaspillé tout de même).
-- `opennav_following` écarté : il impose l'arrêt de la détection de collision.
+Relancer :
+- sans Gazebo (Docker suffit) : `bash banc/serie.sh 3 > res.txt && python banc/bilan.py res.txt`
+- dans Gazebo (PC Ubuntu), depuis `banc/`, deux terminaux en `export ROS_DOMAIN_ID=42` :
+  `ros2 launch gazebo.launch.py cas:=porte`, puis `python3 banc.py porte --gazebo`
 
 ## Problèmes rencontrés
 
@@ -250,10 +229,14 @@ dans les quatre simulations lancées après nettoyage du PC. Avec `follow_point.
    ROS). Le robot en veille s'est réveillé, s'est cru en (0, 0) et a chargé un serveur de
    Nav2 de la simulation ; il n'a pas roulé. Solution : `argos.launch.py` met la
    simulation dans le domaine 42 (le robot est sur 0), vérifié : aucun nœud visible sur le
-   domaine 0. Autres terminaux : `export ROS_DOMAIN_ID=42` ; `suivre_point.py` refuse de
+   domaine 0. Autres terminaux : `export ROS_DOMAIN_ID=42` ; `banc.py` refuse de
    démarrer sinon. Programme du robot relancé ensuite.
 6. **Messages de ROS perdus sur le PC**, erreur « open_and_lock_file failed ». Le serveur
    de la page d'une simulation mal arrêtée tenait des verrous de la mémoire partagée.
    Solution : arrêter aussi `serveur_page.py`, puis `fastdds shm clean`.
-7. **Nav2 coupé après 2 min** : le répartiteur, sans commande, met le robot en veille (la
-   veille automatique marche). Solution : le script lui envoie « repos » à chaque phase.
+7. **Dans un espace vide, le robot calait puis suivait à 4 m** (Gazebo, essai 3). Nav2
+   n'efface pas un obstacle quand le LiDAR ne voit rien derrière (`inf_is_valid: false` par
+   défaut) : la personne laissait une traînée d'obstacles fantômes devant le robot.
+   Solution : `inf_is_valid: true` dans `suivi.yaml`, comme l'exemple officiel sans carte.
+   Écart ramené de 4,0 à 1,4 m. `nav2_params.yaml` (Service) a le même défaut, non corrigé :
+   sans effet près des murs, à tester dans un grand espace.

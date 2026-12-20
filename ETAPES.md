@@ -121,13 +121,12 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    direction de la cible). La tourelle garde son croquis `suivi_fluide.ino` et son
    protocole texte, qui marche : micro-ROS seulement s'il apporte quelque chose.
 2. Rôle Suivi (`roles/suivi.py`) : détails dans « Pistes notées ».
-   Suivre une personne : étude faite le 2026-12-19 (`essais/suivi_personne/README.md`),
-   direction par la caméra, distance par le LiDAR, déplacement par Nav2. Ordre : 3 essais
-   (1, distance par le LiDAR ✔ : moins de 10 cm d'erreur de 1 à 2 m, personne immobile ;
-   2, détection sur le Pi ✔ : YOLO26n 256 x 448, 10 images/s avec Nav2 en marche, tête +20° ;
-   3, suivre un point en simulation ✔ : sans blocage, à environ 2 m en marche),
-   nœud « regard », `organes.py`, compétences « suivre » et « chercher », rôle Suivi avec
-   l'objet vert, puis la personne.
+   Suivre une personne : compétence qui marche n'importe où, sans carte ni placement
+   (`essais/suivi_personne/README.md`, plan en 9 étapes). Distance par le LiDAR ✔,
+   détection sur le Pi ✔ (10 images/s), suivi avec contournement des obstacles ✔ (en
+   simulation seulement, 2026-12-20 : Nav2 sans carte, environ 1,4 m derrière la personne).
+   Prochaine : enregistrer caméra et LiDAR avec une vraie personne, pour apprendre à ne
+   pas la confondre avec une autre.
 3. Image à la demande sur la page (une photo, pas forcément un flux).
 
 ## Phase 5 : supervision
@@ -293,9 +292,8 @@ Mesurer sur le Pi : `ros2 topic hz /cmd_vel_nav`, `htop`, `vcgencmd measure_temp
   (commande « suivre rouge »). Chaque nom correspond à une plage HSV rangée dans un
   YAML, mesurée sur de vrais objets sous l'éclairage du bâtiment (la couleur à l'écran
   n'est pas celle que voit la caméra). Peu de couleurs bien séparées (ex. rouge, vert,
-  bleu, jaune) ; éviter orange, rose, marron, proches de la peau. Déplacement par Nav2 (arbre « follow point » :
-  but mis à jour en continu, arrêt à 1 m), jamais de vitesses envoyées directement aux
-  moteurs. Tourelle : garder le croquis et le protocole texte de l'essai 4
+  bleu, jaune) ; éviter orange, rose, marron, proches de la peau. Déplacement par Nav2, comme pour une personne
+  (`essais/suivi_personne/`), jamais de vitesses envoyées directement aux moteurs. Tourelle : garder le croquis et le protocole texte de l'essai 4
   (`suivi_fluide.ino`), qui acceptent 500 ordres/s. L'ancienne limite de 25 ordres/s
   venait de la bibliothèque ESP32Servo, pas de l'ESP32 (voir `essais/tourelle/README.md`). Vérifier qu'il
   reste 2 broches libres pour les servos sur la carte du robot. Ordre : couleur, puis

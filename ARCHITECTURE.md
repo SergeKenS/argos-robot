@@ -243,7 +243,9 @@ Points faibles connus, non traités ici (voir la feuille de route dans `ETAPES.m
 
 - **Suivi** : `roles/suivi.py` + un nœud « regard » (caméra, tourelle,
   repris de `essais/tourelle/suivi_fluide.py`). Le rôle reçoit la
-  direction de la cible par un topic et demande les trajets avec les outils du robot.
+  position de la cible par un topic. La compétence « suivre » utilise Nav2 sans carte,
+  dans son propre groupe de nœuds : elle ne dépend ni de la carte ni du placement
+  (`essais/suivi_personne/README.md`).
 - **Observation** : parcourt des points, demande au nœud « regard » de balayer, au
   nœud « mémoire » de noter ce qui est vu.
 - **Superviseur** : aucun code dans le répartiteur. Il lui faut seulement un
@@ -369,8 +371,8 @@ Ce qu'il apprend ne reste que si on l'écrit (paramètres, tests, documentation)
 ## Migration en trois pas, chacun testé
 
 1. Les organes dans le répartiteur (qui tient les roues, qui tient la tête).
-2. Les compétences extraites de Service ; « suivre » et « chercher » reprises de
-   `essais/suivi_corps/`.
+2. Les compétences extraites de Service ; « suivre » reprise de
+   `essais/suivi_personne/suiveur.py`, « chercher » (tête) de `essais/suivi_corps/`.
 3. Les recettes ; Service devient les rôles Appel et Patrouille.
 
 ## Modèles et défauts connus
