@@ -12,6 +12,7 @@ dans l'espace libre que voit le LiDAR au départ.
 Cas :
   marche     elle marche tout droit, s'arrête, fait un pas de côté, s'arrête ; puis STOP
   cachee     elle disparaît 3 s en marchant, puis réapparaît ; puis STOP
+  approche   elle revient vers le robot jusqu'à 0,3 m de son départ : il doit reculer
   perdue     elle disparaît pour de bon : le suivi doit finir seul, robot arrêté
   muet       le regard se tait en pleine marche : robot freiné, puis fin du suivi
   page       la vraie page (http://<PC>:8080/#suivi) fait « Suis-moi », choisit et STOP
@@ -116,6 +117,8 @@ class FauxRegard(Node):
         """Chemin de la personne en odom : devant, puis un pas de côté (là où c'est libre)."""
         x, y, cap = self.pose
         devant = min(4.5, self.libre(0.0) - 0.8)
+        if self.cas == 'approche' and self.libre(math.pi) < 1.4:
+            raise SystemExit(f'Pas assez de place derrière ({self.libre(math.pi):.1f} m).')
         if devant < 2.0:
             raise SystemExit(f'Pas assez de place devant le robot ({devant + 0.8:.1f} m).')
         cote = 1 if self.libre(math.pi / 2) > self.libre(-math.pi / 2) else -1
@@ -125,6 +128,8 @@ class FauxRegard(Node):
             return (x + c * avant - s * gauche, y + s * avant + c * gauche)
         # (point, heure d'arrivée) ; elle attend 2 s au départ, 6 s aux arrêts.
         etapes = [(point(1.5, 0), 2.0), (point(1.5 + devant, 0), None)]
+        if self.cas == 'approche':          # elle s'arrête puis revient vers le robot
+            etapes = [(point(1.5, 0), 3.0), (point(0.3, 0), None), (point(0.3, 0), 8.0)]
         if self.cas == 'marche':
             etapes += [(point(1.5 + devant, 0), 6.0), (point(1.5 + devant, 1.2 * cote), None),
                        (point(1.5 + devant, 1.2 * cote), 6.0)]
@@ -199,6 +204,10 @@ class FauxRegard(Node):
                 x, y, _, _ = self.personne(t)
                 self.mesures.append((t, math.dist((x, y), self.pose[:2]), *self.vitesse,
                                      self.etat))
+                # Recul : de combien le robot est passé derrière son point de départ.
+                dx, dy = self.pose[0] - self.depart[0], self.pose[1] - self.depart[1]
+                avance = dx * math.cos(self.cap_depart) + dy * math.sin(self.cap_depart)
+                self.recul = max(self.recul, -avance)
 
     def commande(self, texte):
         self.pub_commande.publish(String(data=texte))
@@ -220,7 +229,7 @@ class FauxRegard(Node):
             raise SystemExit(f'Le robot doit être au REPOS (état : {self.etat}).')
         self.orienter()
         duree = self.preparer()
-        self.cap_depart = self.pose[2]
+        self.cap_depart, self.depart, self.recul = self.pose[2], self.pose[:2], 0.0
         if self.cas == 'cachee':
             self.cachee = (4.5, 7.5)
         if self.cas == 'page':
@@ -273,6 +282,7 @@ class FauxRegard(Node):
             'etat_final': self.etat,
             'vitesse_max': round(max(abs(v) for _, _, v, _, _ in m), 2),
             'chemins_calcules': self.chemins,
+            'recul_max': round(self.recul, 2),
             'corps_tourne': round(math.degrees(math.remainder(
                 self.pose[2] - self.cap_depart, 2 * math.pi))),
         }

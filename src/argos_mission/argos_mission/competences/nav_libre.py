@@ -39,8 +39,15 @@ MODES = (CHARGEMENT, PANNE, CHOIX, CHERCHE, SUIT)
 PLANIFICATEUR = '/suivi/planner_server'
 CALCUL = '/suivi/compute_path_to_pose'   # action de ce planificateur (essai 3, étape 7a)
 CARTE_LOCALE = '/local_costmap/local_costmap'
-MARGE = 'inflation_layer.inflation_radius'
 MARGE_SUIVI = 0.5           # m : marge douce de l'essai 3 (0,25 : passe à 6 cm des cartons)
+VITESSE_SUIVI = 0.7         # m/s : plafond des roues (argos_base/config/base.yaml) ; Service 0,5
+# Réglages de Nav2 changés pendant le suivi, puis rendus : (nœud, paramètre, valeur, case).
+# case : indice dans une liste (lisseur : avance, côté, rotation), sinon None (un nombre).
+REGLAGES = (
+    (CARTE_LOCALE, 'inflation_layer.inflation_radius', MARGE_SUIVI, None),
+    ('/controller_server', 'FollowPath.vx_max', VITESSE_SUIVI, None),
+    ('/velocity_smoother', 'max_velocity', VITESSE_SUIVI, 0),
+)
 TOPIC_CIBLE = '/argos/regard/cible'      # argos_vision/cible.py
 
 
@@ -56,8 +63,9 @@ class NavLibre:
         self.pub_designer = noeud.create_publisher(String, TOPIC_DESIGNER, 10)
         self.etat_planif = noeud.create_client(GetState, f'{PLANIFICATEUR}/get_state')
         self.change_planif = noeud.create_client(ChangeState, f'{PLANIFICATEUR}/change_state')
-        self.lire_marge = noeud.create_client(GetParameters, f'{CARTE_LOCALE}/get_parameters')
-        self.ecrire_marge = noeud.create_client(SetParameters, f'{CARTE_LOCALE}/set_parameters')
+        self.reglages = [(noeud.create_client(GetParameters, f'{n}/get_parameters'),
+                          noeud.create_client(SetParameters, f'{n}/set_parameters'))
+                         for n, _, _, _ in REGLAGES]
         self.session = 0            # change à chaque arrêt des roues (trajets en retard)
         self.numero = 0             # change à chaque début et fin de suivi (planificateur)
         self.actif = False
@@ -65,13 +73,13 @@ class NavLibre:
         self.trajet = None          # trajet suivi par le contrôleur (poignée de l'action)
         self.envoye = False         # un trajet est demandé, pas encore accepté
         self.calcul = False         # un chemin est en cours de calcul
-        self.marge_avant = None     # marge de la carte locale avant le suivi
+        self.avant = [None] * len(REGLAGES)     # valeurs des réglages avant le suivi
         self.cible, self.heure_cible = None, None
         self.abonnements = []
 
     # --- Début et fin d'un suivi ---------------------------------------------------
     def demarrer(self):
-        """Écoute le regard, démarre le planificateur, élargit la marge."""
+        """Écoute le regard, démarre le planificateur, règle marge et vitesse."""
         self.arreter_roues()
         self.actif, self.pret = True, False
         self.cible = self.heure_cible = None
@@ -82,12 +90,12 @@ class NavLibre:
         numero = self.numero
         self.appeler(self.etat_planif, GetState.Request(),
                      lambda r: self.planificateur_lu(r, numero))
-        self.appeler(self.lire_marge, GetParameters.Request(names=[MARGE]),
-                     lambda r: self.marge_lue(r, numero))
-        self.regler_marge(MARGE_SUIVI)
+        for i, (_, nom, _, _) in enumerate(REGLAGES):
+            self.appeler(self.reglages[i][0], GetParameters.Request(names=[nom]),
+                         lambda r, i=i: self.reglage_lu(i, r, numero))
 
     def arreter(self):
-        """Fin du suivi : robot arrêté, planificateur éteint, marge rendue."""
+        """Fin du suivi : robot arrêté, planificateur éteint, réglages rendus."""
         self.freiner()
         self.numero += 1            # un démarrage du planificateur en cours l'éteindra
         if self.pret:
@@ -96,9 +104,10 @@ class NavLibre:
         for abonnement in self.abonnements:
             self.noeud.destroy_subscription(abonnement)
         self.abonnements = []
-        if self.marge_avant is not None:
-            self.regler_marge(self.marge_avant)
-            self.marge_avant = None
+        for i, valeur in enumerate(self.avant):
+            if valeur is not None:
+                self.regler(i, valeur)
+        self.avant = [None] * len(REGLAGES)
 
     def planificateur_lu(self, reponse, numero):
         """Configure et active le planificateur selon son état (il a pu rester actif)."""
@@ -139,18 +148,25 @@ class NavLibre:
                      lambda r: rappel and rappel(r is not None and r.success))
         return True
 
-    def marge_lue(self, reponse, numero):
-        if reponse is None or not reponse.values:
+    def reglage_lu(self, i, reponse, numero):
+        """Valeur d'avant le suivi gardée, puis celle du suivi écrite (lue d'abord : une
+        liste n'est changée qu'à sa case). Suivi déjà fini : rien n'a changé, rien à faire."""
+        if reponse is None or not reponse.values or numero != self.numero:
             return
-        if numero == self.numero:
-            self.marge_avant = reponse.values[0].double_value
+        avant, (_, _, suivi, case) = reponse.values[0], REGLAGES[i]
+        self.avant[i] = avant
+        if case is None:
+            valeur = ParameterValue(type=ParameterType.PARAMETER_DOUBLE, double_value=suivi)
         else:
-            self.regler_marge(reponse.values[0].double_value)   # suivi déjà fini : rendue
+            liste = list(avant.double_array_value)
+            liste[case] = suivi
+            valeur = ParameterValue(type=ParameterType.PARAMETER_DOUBLE_ARRAY,
+                                    double_array_value=liste)
+        self.regler(i, valeur)
 
-    def regler_marge(self, valeur):
-        valeur = ParameterValue(type=ParameterType.PARAMETER_DOUBLE, double_value=float(valeur))
-        self.appeler(self.ecrire_marge, SetParameters.Request(
-            parameters=[Parameter(name=MARGE, value=valeur)]), lambda r: None)
+    def regler(self, i, valeur):
+        self.appeler(self.reglages[i][1], SetParameters.Request(
+            parameters=[Parameter(name=REGLAGES[i][1], value=valeur)]), lambda r: None)
 
     def appeler(self, client, requete, rappel):
         """Appel de service sans attendre ; rappel(None) si le service est absent."""

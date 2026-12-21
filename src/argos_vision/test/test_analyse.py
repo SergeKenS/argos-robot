@@ -1,7 +1,7 @@
 """Analyse d'une image (analyse.py) avec un faux détecteur et une fausse empreinte."""
 import math
 
-from argos_vision import cible
+from argos_vision import cible, visee
 from argos_vision.analyse import Analyse, Capteurs, FRAICHEUR, octets
 from argos_vision.geometrie import CAMERA_X, CAMERA_Y, DECALAGE, FOCALE, LIDAR_X
 import cv2
@@ -63,7 +63,9 @@ def test_choix_montre_les_personnes_et_attend():
     assert d == pytest.approx(2.0 + LIDAR_X - CAMERA_X, abs=0.02)
     # Mêmes numéros d'une image à l'autre : la page peut les toucher.
     assert [p[0] for p in messages[0]['pistes']] == [p[0] for p in m['pistes']]
-    assert analyse.viser(0.5, (0.0, 0.0, 0.0), (0.0, 0.0)) is None   # tête immobile
+    # Tête droit devant, levée : la caméra voit les personnes en entier, pas leurs pieds.
+    gauche, haut = analyse.viser(0.5, (0.0, 0.0, 0.0), (0.0, 0.0))
+    assert abs(gauche) < 2 and 20 <= haut <= 26
 
 
 def test_designer_par_numero_puis_changer():
@@ -76,7 +78,7 @@ def test_designer_par_numero_puis_changer():
     analyse.designer(cible.RECOMMENCER, 0.8)
     _, (m,) = analyser([GAUCHE, DROITE], t0=0.8, analyse=analyse)
     assert m['mode'] == cible.CHOIX and 'x' not in m
-    assert analyse.viser(0.9, (0.0, 0.0, 0.0), (0.0, 0.0)) is None
+    assert analyse.viser(0.9, (0.0, 0.0, 0.0), (0.0, 0.0)) == visee.regard_de_choix()
 
 
 def test_personne_demandee_absente_puis_oubliee():

@@ -62,7 +62,7 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 4 | Enregistrer caméra + LiDAR, robot immobile : la personne s'éloigne, tourne, passe une porte, croise quelqu'un | fichiers rejouables sur le PC | ✔ 2026-12-20, 8 scènes |
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | ✔ 2026-12-20, une seule paire de personnes |
 | 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | ✔ 2026-12-20 : 2,0° en rejeu ; avec une personne, 2,1° roues immobiles, 2,2° corps qui pivote |
-| 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | |
+| 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | ✔ 2026-12-20, simulation (7a à 7e) |
 | 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
 | 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
 
@@ -195,6 +195,32 @@ pris. Maintenant :
   1,16 m derrière, cachee 1,43 m, perdue fin seule, muet arrêté 1,0 s après le silence ;
   avec la vraie page : choix par « C'est moi », suivi à 1,42 m, STOP arrêté 0,44 s après.
   Service revérifié 18 sur 18.
+
+### Étape 8 : sur Argos
+
+Mesure : `banc/mesurer_suivi.py` sur le Pi (n'envoie rien, écoute seulement) ; chiffres dans
+`~/argos_essais/suivi`, hors du dépôt.
+
+**8a (2026-12-21), première sortie.** Choix sur la page : bon, rien ne roule avant. Nav2 un
+ordre toutes les 100 ms avec la détection, aucune alerte ; 2,4 cœurs sur 4 (regard 1,1) ;
+arrêt 0,36 s après la fin. La personne a reculé quand le robot approchait : il l'a suivie à
+environ 1 m, sans à-coups visibles, puis l'a perdue dans un couloir sombre. Corrigé ensuite :
+- pendant le choix, la tête restait à l'horizontale (la caméra ne voyait que les pieds) :
+  elle regarde maintenant droit devant, levée vers le torse à 2 m (`visee.regard_de_choix`) ;
+- quand la personne venait vers lui, il restait sur place : il recule maintenant, tourné
+  vers elle, jusqu'à environ 1 m ; si derrière lui n'est pas libre, il s'écarte sur le côté ;
+  coincé, il s'arrête et le signale (`suivre.py`, idée reprise du Following Server de Nav2,
+  qui ne fait que reculer en ligne droite sans regarder les obstacles). MPPI roule déjà en
+  arrière (`vx_min` -0,35) et le collision_monitor surveille à 360°. Simulation (cas
+  `approche`, elle revient jusqu'à 0,3 m) : recul de 0,65 m, jamais à moins de 0,64 m
+  d'elle, arrêt à 0,95 m. Le pas de côté n'est essayé que dans les tests.
+- vitesse : 0,7 m/s pendant le suivi (plafond des roues, `base.yaml` ; 0,5 pour le Service),
+  réglée au début du suivi et rendue à la fin, comme la marge (`nav_libre.py` : `vx_max` de
+  MPPI et `max_velocity` du lisseur, paramètres dynamiques vérifiés dans le code de Jazzy et en
+  simulation). En simulation, le robot reste vers 0,46 m/s : son but n'est qu'à 1 m environ
+  devant lui, MPPI ralentit en approchant.
+- À voir : la perte dans le noir (luminosité) ; le robot qui ne la retrouvait plus, sans doute
+  appris sur ses pieds (à revoir avec la tête levée).
 
 ### Coordination tête + corps (étapes 6 à 8)
 

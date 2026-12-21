@@ -127,8 +127,10 @@ class Suivi(Role):
         """Fait l'action décidée ; les arrêts et messages seulement quand elle change."""
         nav = self.robot.nav_libre
         precedente, self.phase = self.phase, action
-        if action == 'droit':
+        if action in ('droit', 'reculer'):
             nav.suivre(details[0])
+            if action == 'reculer' and precedente != 'reculer':
+                self.robot.signaler('info', 'Suivi : trop près, je recule.')
         elif action == 'planifier':
             but, garde = details
             if not nav.pret:
@@ -144,6 +146,12 @@ class Suivi(Role):
                 self.robot.signaler('info', 'Suivi : je ne la vois plus, je la cherche.')
         elif action == 'arreter' and details[0] == 'perdue':
             self.terminer('avertissement', 'Suivi arrêté : personne perdue de vue.')
+        elif action == 'arreter' and details[0] == 'coincé':
+            if precedente != 'coince':
+                nav.freiner()
+                self.robot.signaler('avertissement',
+                                    'Suivi : trop près et pas de place pour reculer.')
+            self.phase = 'coince'
         else:                                   # 'freiner', ou 'arreter' (près, doute)
             self.phase = 'freiner'
             if precedente != 'freiner':

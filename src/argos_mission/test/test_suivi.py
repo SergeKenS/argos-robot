@@ -77,6 +77,48 @@ def test_trop_pres_on_s_arrete():
     assert Suivre().decider(0.0, vue(0.7, 0.0), ROBOT, None, True) == ('arreter', 'assez près')
 
 
+def test_elle_vient_trop_pres_il_recule_face_a_elle():
+    action = Suivre().decider(0.0, vue(0.5, 0.0), ROBOT, None, False)
+    assert action[0] == 'reculer'
+    chemin = action[1]
+    assert chemin[-1][:2] == pytest.approx((0.5 - suivre.PLACE, 0.0))        # derrière
+    assert all(abs(cap) < 0.01 for _, _, cap in chemin)    # toujours tourné vers elle
+
+
+def test_elle_arrive_vite_il_recule_avant():
+    # 0,9 m mais à 0,8 m/s vers lui : dans 0,5 s, à 0,5 m. Il recule déjà.
+    action = Suivre().decider(0.0, vue(0.9, 0.0, vx=-0.8), ROBOT, None, False)
+    assert action[0] == 'reculer'
+    assert action[1][-1][0] == pytest.approx(0.5 - suivre.PLACE)
+
+
+def test_recul_continue_jusqu_a_assez_loin():
+    decision = Suivre()
+    assert decision.decider(0.0, vue(0.6, 0.0), ROBOT, None, False)[0] == 'reculer'
+    assert decision.decider(0.2, vue(0.8, 0.0), ROBOT, None, True)[0] == 'reculer'
+    assert decision.decider(0.4, vue(0.95, 0.0), ROBOT, None, True) == ('arreter', 'assez près')
+
+
+def test_recul_meme_en_cas_de_doute():
+    assert Suivre().decider(0.0, vue(0.5, 0.0, sure=False), ROBOT, None, False)[0] == 'reculer'
+
+
+def test_mur_derriere_il_s_ecarte_sur_le_cote():
+    mur = np.array([[-0.35, y] for y in np.arange(-0.4, 0.41, 0.05)])
+    action = Suivre().decider(0.0, vue(0.5, 0.0), ROBOT, mur, False)
+    assert action[0] == 'reculer'
+    x, y, cap = action[1][-1]
+    assert math.dist((x, y), (0.5, 0.0)) == pytest.approx(suivre.PLACE)
+    assert abs(y) > 0.3 and x > -0.35                       # à côté, pas dans le mur
+    assert cap == pytest.approx(math.atan2(-y, 0.5 - x))    # tourné vers elle
+
+
+def test_coince_il_s_arrete():
+    autour = np.array([[0.45 * math.cos(a), 0.45 * math.sin(a)]
+                       for a in np.radians(np.arange(60, 301, 5))])
+    assert Suivre().decider(0.0, vue(0.5, 0.0), ROBOT, autour, False) == ('arreter', 'coincé')
+
+
 def test_cachee_loin_on_va_ou_elle_a_disparu():
     action = Suivre().decider(1.0, vue(3.0, 0.0, mode='cherche', age=0.0), ROBOT, None, False)
     assert action == ('planifier', (3.0, 0.0), suivre.GARDE_CACHEE)
@@ -260,6 +302,16 @@ def test_personne_jamais_choisie_fin(robot, role):
         role.tic()
     assert role.etat() is None and nav.t > 100.0 + CHOIX_MAX
     assert 'choisi' in robot.messages[-1][1]
+
+
+def test_trop_pres_recule_message_une_fois(robot, role):
+    nav = robot.nav_libre
+    for _ in range(3):
+        nav.voir(vue(0.5, 0.0, t=nav.t + DECISION))
+        attendre(robot, role, DECISION)
+    assert nav.appels.count('suivre') == 3
+    assert [m for m in robot.messages if 'recule' in m[1]] == [
+        ('info', 'Suivi : trop près, je recule.')]
 
 
 def test_regard_muet_au_depart_fin(robot, role):
@@ -467,7 +519,8 @@ def nav_libre(monkeypatch):
     module('nav2_msgs.action', ComputePathToPose=type_message(), FollowPath=type_message())
     module('nav_msgs.msg', Path=lambda: Message(poses=[]))
     module('rcl_interfaces.msg', Parameter=type_message(),
-           ParameterType=type_message(PARAMETER_DOUBLE=3), ParameterValue=type_message())
+           ParameterType=type_message(PARAMETER_DOUBLE=3, PARAMETER_DOUBLE_ARRAY=8),
+           ParameterValue=type_message())
     module('rcl_interfaces.srv', GetParameters=type_message(), SetParameters=type_message())
     module('rclpy.action', ActionClient=FauxClientAction)
     module('rclpy.serialization', deserialize_message=lambda brut, _type: brut)
@@ -498,20 +551,43 @@ def test_nav_libre_demarre_planificateur_et_marge(nav_libre):
     noms = [nom for nom, _, _ in noeud.appels]
     assert noms == ['/suivi/planner_server/get_state',
                     '/local_costmap/local_costmap/get_parameters',
-                    '/local_costmap/local_costmap/set_parameters']
-    assert noeud.appels[2][1].parameters[0].value.double_value == nav_libre.MARGE_SUIVI
+                    '/controller_server/get_parameters',
+                    '/velocity_smoother/get_parameters']
     noeud.appels[1][2].terminer(Message(values=[Message(double_value=0.25)]))
+    assert noeud.appels[4][0] == '/local_costmap/local_costmap/set_parameters'
+    assert noeud.appels[4][1].parameters[0].value.double_value == nav_libre.MARGE_SUIVI
     noeud.appels[0][2].terminer(Message(current_state=Message(id=1)))     # non configuré
-    noeud.appels[3][2].terminer(Message(success=True))                      # configure
-    assert noeud.appels[3][1].transition.id == 1 and not nav.pret
-    noeud.appels[4][2].terminer(Message(success=True))                      # active
-    assert noeud.appels[4][1].transition.id == 3 and nav.pret
+    noeud.appels[5][2].terminer(Message(success=True))                      # configure
+    assert noeud.appels[5][1].transition.id == 1 and not nav.pret
+    noeud.appels[6][2].terminer(Message(success=True))                      # active
+    assert noeud.appels[6][1].transition.id == 3 and nav.pret
     nav.arreter()
     assert noeud.abonnements == 0 and not nav.pret
-    assert noeud.appels[5][1].transition.id == 4                            # désactive
-    assert noeud.appels[6][1].parameters[0].value.double_value == 0.25     # marge rendue
-    noeud.appels[5][2].terminer(Message(success=True))
-    assert noeud.appels[7][1].transition.id == 2                            # puis vide
+    assert noeud.appels[7][1].transition.id == 4                            # désactive
+    assert noeud.appels[8][1].parameters[0].value.double_value == 0.25     # marge rendue
+    noeud.appels[7][2].terminer(Message(success=True))
+    assert noeud.appels[9][1].transition.id == 2                            # puis vide
+
+
+def test_nav_libre_vitesse_du_suivi_puis_rendue(nav_libre):
+    noeud = FauxNoeud()
+    nav = nav_libre.NavLibre(noeud)
+    nav.demarrer()
+    avant_mppi = Message(double_value=0.5)
+    avant_lisseur = Message(double_array_value=[0.5, 0.0, 0.5])
+    noeud.appels[2][2].terminer(Message(values=[avant_mppi]))
+    noeud.appels[3][2].terminer(Message(values=[avant_lisseur]))
+    (nom1, mppi, _), (nom2, lisseur, _) = noeud.appels[4:6]
+    assert nom1 == '/controller_server/set_parameters'
+    assert mppi.parameters[0].name == 'FollowPath.vx_max'
+    assert mppi.parameters[0].value.double_value == nav_libre.VITESSE_SUIVI == 0.7
+    assert nom2 == '/velocity_smoother/set_parameters'
+    assert lisseur.parameters[0].name == 'max_velocity'
+    assert lisseur.parameters[0].value.double_array_value == [0.7, 0.0, 0.5]  # rotation gardée
+    nav.arreter()
+    rendus = {a[1].parameters[0].name: a[1].parameters[0].value
+              for a in noeud.appels[6:] if a[0].endswith('set_parameters')}
+    assert rendus == {'FollowPath.vx_max': avant_mppi, 'max_velocity': avant_lisseur}
 
 
 def test_nav_libre_freiner_n_empeche_pas_le_demarrage(nav_libre):
@@ -539,14 +615,15 @@ def test_nav_libre_stop_pendant_le_demarrage_du_planificateur(nav_libre):
     assert not nav.pret
 
 
-def test_nav_libre_stop_avant_lecture_de_la_marge(nav_libre):
+def test_nav_libre_stop_avant_lecture_des_reglages(nav_libre):
     noeud = FauxNoeud()
     nav = nav_libre.NavLibre(noeud)
     nav.demarrer()
     nav.arreter()
-    noeud.appels[1][2].terminer(Message(values=[Message(double_value=0.25)]))
-    assert noeud.appels[-1][0].endswith('set_parameters')
-    assert noeud.appels[-1][1].parameters[0].value.double_value == 0.25    # rendue quand même
+    for i in (1, 2, 3):
+        noeud.appels[i][2].terminer(Message(values=[Message(double_value=0.25)]))
+    # Rien n'a été changé avant la lecture : rien à rendre, rien d'écrit.
+    assert not any(a[0].endswith('set_parameters') for a in noeud.appels)
 
 
 def test_nav_libre_rien_ne_repart_apres_stop(nav_libre):

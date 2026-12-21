@@ -139,7 +139,9 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    s'arrête seul s'il perd la personne ou si le regard se tait. 7d ✔ : onglet « Suivi » de la page
    (« Suis-moi », STOP) ; en simulation, STOP en roulant : arrêté en 0,4 s. 7e ✔ en simulation :
    la personne se choisit sur l'image de la page (cadres numérotés, « C'est moi »,
-   « Changer de personne ») ; le robot ne roule pas avant. Prochaine : étape 8, Argos qui roule.
+   « Changer de personne ») ; le robot ne roule pas avant. 8a (2026-12-21) : premier suivi
+   sur Argos ; corrigés : tête levée pendant le choix, recul (ou pas de côté) quand la
+   personne s'approche, 0,7 m/s pendant le suivi (0,5 ailleurs). En cours : étape 8 (`essais/suivi_personne/README.md`).
    Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).

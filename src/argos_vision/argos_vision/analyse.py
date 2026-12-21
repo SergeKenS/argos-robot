@@ -14,7 +14,8 @@ from argos_vision import cible
 from argos_vision.cible import RECOMMENCER
 from argos_vision.bonne_personne import BonnePersonne
 from argos_vision.geometrie import DECALAGE, distance, HAUTEUR, LARGEUR
-from argos_vision.visee import au_sol, Historique, milieu, SERVO_PAR_DEGRE, sommet, Visee
+from argos_vision.visee import (au_sol, Historique, milieu, regard_de_choix, SERVO_PAR_DEGRE,
+                                sommet, Visee)
 import cv2
 import numpy as np
 
@@ -200,6 +201,8 @@ class Analyse:
     def viser(self, t, robot, vitesse):
         """Angles (gauche, haut) à demander à la tourelle maintenant, ou None."""
         with self.verrou:
+            if not self.auto and self.bonne.debut is None:
+                return regard_de_choix()        # personne à choisir : tête droit devant, levée
             return self.visee.viser(t, robot, vitesse)
 
 

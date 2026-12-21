@@ -7,12 +7,15 @@ repère des roues (odom) : ni carte ni placement.
 
 decider() renvoie :
   ('droit', points)            passage libre : chemin à donner au contrôleur de Nav2
+  ('reculer', points)          elle vient trop près : chemin vers une place libre à PLACE
+                               d'elle (derrière le robot, sinon sur le côté), le robot
+                               restant tourné vers elle (MPPI roule en arrière)
   ('planifier', cible, garde)  passage bloqué ou personne cachée : demander un chemin au
                                planificateur du suivi, puis le couper avec couper()
   ('chercher', sens)           arrivé là où elle a disparu : tourner sur place (+1 à gauche)
   ('pivoter', sens)            à l'arrêt, elle part sur le côté : le corps tourne pour aider
                                la tête (jamais en route : là, Nav2 conduit seul)
-  ('arreter', raison)          assez près, doute sur la personne, ou perdue
+  ('arreter', raison)          assez près, doute sur la personne, perdue, ou coincé
   None                         rien à changer
 """
 import math
@@ -42,6 +45,16 @@ PAS = 0.05              # m entre deux points du chemin
 # voit à ±66° du corps (38° de tête + 28° d'image) : on tourne avant d'y arriver.
 PIVOT_DEBUT = math.radians(35)
 PIVOT_FIN = math.radians(10)
+# Nouveau (étape 8) : elle vient vers le robot. Comme le Following Server de Nav2, le robot
+# revient à DISTANCE d'elle, en reculant ; et si derrière lui n'est pas libre, il s'écarte
+# sur le côté. Le collision_monitor (LiDAR à 360°) surveille aussi la marche arrière.
+RECULER = 0.7           # m : plus près, le robot recule ou s'écarte
+ASSEZ_LOIN = 0.9        # m : un recul commencé continue jusque-là (pas de va-et-vient)
+PLACE_LIBRE = 0.25      # m : aucun point du LiDAR si près de la place visée
+# Place visée à PLACE m d'elle : Nav2 s'arrête jusqu'à 0,25 m avant (xy_goal_tolerance), le
+# robot finit donc au-delà d'ASSEZ_LOIN.
+PLACE = DISTANCE + 0.15
+COTES = (0, 30, -30, 60, -60, 90, -90)  # ° : places essayées autour d'elle, dans cet ordre
 
 
 def ecart_angle(robot, x, y):
@@ -55,6 +68,7 @@ class Suivre:
     def __init__(self):
         self.recherche = None       # (début, sens) de la recherche en cours
         self.pivot = None           # sens du pivot en cours (+1 gauche), ou None
+        self.recul = False          # un recul est en cours
 
     def decider(self, t, cible, robot, points, en_route):
         """Décision à l'heure t (même horloge que cible['t']).
@@ -67,13 +81,21 @@ class Suivre:
         x, y = cible['x'], cible['y']
         age = cible.get('age', 0.0) + max(0.0, t - cible['t'])
         vx, vy = (cible.get('vx', 0.0), cible.get('vy', 0.0)) if age < OUBLI else (0.0, 0.0)
+        distance = math.dist(robot[:2], (x, y))
+        # Elle vient vers lui : on regarde où elle sera dans AVANCE s (réagir avant).
+        bientot = (x + vx * AVANCE, y + vy * AVANCE)
+        proche = min(distance, math.dist(robot[:2], bientot))
+        if cible['mode'] == SUIT and age < CACHEE and (
+                proche < RECULER or self.recul and proche < ASSEZ_LOIN):
+            self.pivot = self.recherche = None
+            return self.s_ecarter(robot, bientot if proche < distance else (x, y), points)
+        self.recul = False
         if cible['mode'] == SUIT:
             self.recherche = None
             if not cible.get('sure'):
                 self.pivot = None
                 return 'arreter', 'doute'           # la regarder, sans avancer vers elle
         vitesse = math.hypot(vx, vy)
-        distance = math.dist(robot[:2], (x, y))
         cachee = age > CACHEE
         if cachee and (self.recherche or distance < 0.5):
             self.pivot = None
@@ -97,6 +119,18 @@ class Suivre:
         if not passage_libre(robot, but, points, (x, y)):
             return 'planifier', but, DISTANCE
         return 'droit', couper([robot[:2], but], but, DISTANCE)
+
+    def s_ecarter(self, robot, personne, points):
+        """Trop près : une place libre à PLACE d'elle, derrière le robot ou sur le côté."""
+        derriere = math.atan2(robot[1] - personne[1], robot[0] - personne[0])
+        for degres in COTES:
+            a = derriere + math.radians(degres)
+            place = (personne[0] + PLACE * math.cos(a), personne[1] + PLACE * math.sin(a))
+            if place_libre(robot, place, points, personne):
+                self.recul = True
+                return 'reculer', face_a(robot[:2], place, personne)
+        self.recul = False
+        return 'arreter', 'coincé'
 
     def a_l_arret(self, robot, x, y, en_route, sinon):
         """Assez près : s'arrêter ; une fois arrêté, pivoter si elle s'écarte sur le côté."""
@@ -122,6 +156,25 @@ def passage_libre(robot, cible, points, personne):
     le_long, de_cote = dx * ux + dy * uy, np.abs(dy * ux - dx * uy)
     autre = np.hypot(points[:, 0] - personne[0], points[:, 1] - personne[1]) > 0.35
     return not np.any((le_long > 0.1) & (le_long < longueur) & (de_cote < DEMI_PASSAGE) & autre)
+
+
+def place_libre(robot, place, points, personne):
+    """Vrai si le robot peut aller en ligne droite à cette place, libre elle aussi."""
+    if not passage_libre(robot, place, points, personne):
+        return False
+    if points is None or len(points) == 0:
+        return True
+    pres = np.hypot(points[:, 0] - place[0], points[:, 1] - place[1]) < PLACE_LIBRE
+    autre = np.hypot(points[:, 0] - personne[0], points[:, 1] - personne[1]) > 0.35
+    return not np.any(pres & autre)
+
+
+def face_a(depart, place, personne):
+    """Chemin en ligne droite tous les 5 cm, chaque point tourné vers la personne."""
+    n = max(2, int(math.dist(depart, place) / PAS))
+    chemin = [(depart[0] + (place[0] - depart[0]) * j / n,
+               depart[1] + (place[1] - depart[1]) * j / n) for j in range(n + 1)]
+    return [(x, y, math.atan2(personne[1] - y, personne[0] - x)) for x, y in chemin]
 
 
 def couper(points, cible, garde):

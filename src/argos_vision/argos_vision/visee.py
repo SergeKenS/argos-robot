@@ -42,6 +42,7 @@ HAUTEUR_VISEE = 0.85                # m au-dessus de la caméra : le torse, pers
 SOUS_LE_SOMMET = 0.30               # m : accroupie ou penchée, on vise sous sa tête
 DEBOUT = 1.5                        # m au-dessus de la caméra : sommet supposé, s'il est coupé
 LEVEE = (5.0, 35.0)                 # ° : hauteur de la tête, au plus bas et au plus haut
+CHOIX = 2.0                         # m : pendant le choix, la tête vise le torse à cette distance
 
 
 class Historique:
@@ -121,6 +122,13 @@ def place_camera(robot):
     x, y, cap = robot
     c, s = math.cos(cap), math.sin(cap)
     return np.array([x + c * CAMERA_X - s * CAMERA_Y, y + s * CAMERA_X + c * CAMERA_Y])
+
+
+def regard_de_choix():
+    """Angles (gauche, haut) pendant le choix de la personne : droit devant, levée vers le
+    torse d'une personne debout à CHOIX m (sinon la caméra ne voit que les pieds)."""
+    gauche = math.degrees(-DECALAGE) * SERVO_PAR_DEGRE
+    return gauche, borner(math.degrees(math.atan2(HAUTEUR_VISEE, CHOIX)), *LEVEE)
 
 
 def borner(valeur, bas, haut):
