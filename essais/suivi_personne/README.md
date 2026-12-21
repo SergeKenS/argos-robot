@@ -234,6 +234,15 @@ personne n'était plus reprise, même devant le robot. Corrigé ensuite :
 - à mesurer : le regard publie la meilleure preuve de reconnaissance (`preuve`) ;
   `mesurer_suivi.py` dit si quelqu'un est vu sans être reconnu pendant une recherche.
 
+**8c (2026-12-21), à 1,5 m.** Suivi 37 s (environ 2 m), perdue une fois au bout de 17 s,
+jamais reprise : pendant la recherche, quelqu'un était vu 58 % du temps, mais la preuve de
+reconnaissance restait négative (au mieux -0,03 ; en suivant : +0,23). Remarque de
+l'utilisateur : pendant le choix, la tête restait à 23°, il n'était vu qu'à moitié.
+Corrigé : pendant le choix, la tête se lève vers le haut du corps de la personne proposée
+(son cadre coupé en haut : elle monte, jusqu'à 45°), avec le même calcul que pendant le
+suivi (`visee.levee_vers`) : la personne est apprise et reconnue avec le même cadrage. Un
+corps entier est impossible de près : 34° de champ en hauteur, il faudrait environ 3 m.
+
 ### Coordination tête + corps (étapes 6 à 8)
 
 Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les

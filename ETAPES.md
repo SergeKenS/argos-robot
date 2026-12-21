@@ -142,7 +142,8 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    « Changer de personne ») ; le robot ne roule pas avant. 8a (2026-12-21) : premier suivi
    sur Argos ; corrigés : tête levée pendant le choix, recul (ou pas de côté) quand la
    personne s'approche, 0,7 m/s pendant le suivi (0,5 ailleurs). 8b : distance gardée 1,5 m,
-   tête jusqu'à 45°, preuve de reconnaissance mesurée. En cours : étape 8 (`essais/suivi_personne/README.md`).
+   tête jusqu'à 45°, preuve de reconnaissance mesurée. 8c : pendant le choix, la tête cadre
+   le haut du corps comme pendant le suivi. En cours : étape 8 (`essais/suivi_personne/README.md`).
    Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).

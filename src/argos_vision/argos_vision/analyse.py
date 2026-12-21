@@ -14,8 +14,8 @@ from argos_vision import cible
 from argos_vision.cible import RECOMMENCER
 from argos_vision.bonne_personne import BonnePersonne
 from argos_vision.geometrie import DECALAGE, distance, HAUTEUR, LARGEUR
-from argos_vision.visee import (au_sol, Historique, milieu, regard_de_choix, SERVO_PAR_DEGRE,
-                                sommet, Visee)
+from argos_vision.visee import (au_sol, Historique, levee_vers, milieu, regard_de_choix,
+                                SERVO_PAR_DEGRE, sommet, Visee)
 import cv2
 import numpy as np
 
@@ -102,6 +102,7 @@ class Analyse:
         self.detecteur, self.empreinte = detecteur, empreinte
         self.periode, self.auto = 1 / cadence, auto
         self.visee, self.bonne = Visee(), BonnePersonne(*REGLAGES_OSNET)
+        self.levee_choix = None     # ° : hauteur de la tête pendant le choix (None : défaut)
         self.demande = None         # (numéro de piste ou RECOMMENCER, heure) : voir designer()
         self.verrou = threading.Lock()
 
@@ -134,12 +135,14 @@ class Analyse:
             self.demande = None                         # « changer de personne »
             with self.verrou:
                 self.visee, self.bonne = Visee(), BonnePersonne(*REGLAGES_OSNET)
+                self.levee_choix = None
         vus = self.personnes(jpeg, scan, tete)
         stables = [(au_sol(c, robot[2] + angle_tete, levee), e, d) for c, e, d in vus]
         i = self.bonne.choisir(heure, stables)
         if self.bonne.debut is None:                    # personne n'est encore désigné
             i = self.choisir(heure, vus)
             if i is None:
+                self.lever_pour_choisir(vus, levee)
                 return self.choix(heure, vus)
         champs = {'personnes': len(vus)}
         if self.bonne.visibles:                         # pour les mesures : reconnue ou pas
@@ -164,6 +167,18 @@ class Analyse:
             x, y, vx, vy = (float(v) for v in suivie.etat)
             champs.update(x=x, y=y, vx=vx, vy=vy, age=max(0.0, heure - suivie.t))
         return cible.ecrire(heure, cible.SUIT if i is not None else cible.CHERCHE, **champs)
+
+    def lever_pour_choisir(self, vus, levee):
+        """Pendant le choix : la tête se lève vers le haut du corps de la personne proposée
+        (son cadre coupé en haut : elle monte). Elle ne bouge que si l'écart dépasse 3°."""
+        i = self.proposee(vus)
+        if i is None:
+            return
+        cadre, _, d = vus[i]
+        voulue = levee_vers(sommet(cadre, d, levee), d)
+        with self.verrou:
+            if self.levee_choix is None or abs(voulue - self.levee_choix) > 3.0:
+                self.levee_choix = voulue
 
     def proposee(self, vus):
         """Numéro dans « vus » de la plus proche (distance LiDAR connue), ou None."""
@@ -204,7 +219,7 @@ class Analyse:
         """Angles (gauche, haut) à demander à la tourelle maintenant, ou None."""
         with self.verrou:
             if not self.auto and self.bonne.debut is None:
-                return regard_de_choix()        # personne à choisir : tête droit devant, levée
+                return regard_de_choix(self.levee_choix)    # droit devant, levée
             return self.visee.viser(t, robot, vitesse)
 
 

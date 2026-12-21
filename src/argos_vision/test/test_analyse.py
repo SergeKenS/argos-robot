@@ -68,6 +68,18 @@ def test_choix_montre_les_personnes_et_attend():
     assert abs(gauche) < 2 and 20 <= haut <= 26
 
 
+def test_choix_la_tete_se_leve_vers_le_haut_du_corps():
+    # Adulte : haut du cadre au-dessus du centre de l'image ; enfant : bien en dessous.
+    adulte, _ = analyser([(580, 100, 120, 500, 0.9)], n=2, auto=False)
+    enfant, _ = analyser([(580, 450, 120, 250, 0.9)], n=2, auto=False)
+    _, haut_adulte = adulte.viser(0.5, (0.0, 0.0, 0.0), (0.0, 0.0))
+    _, haut_enfant = enfant.viser(0.5, (0.0, 0.0, 0.0), (0.0, 0.0))
+    assert haut_enfant < haut_adulte - 10                   # la tête s'adapte
+    # Cadre coupé en haut (personne trop grande pour l'image) : sommet supposé, elle monte.
+    coupe, _ = analyser([(580, 0, 120, 700, 0.9)], n=2, auto=False)
+    assert coupe.viser(0.5, (0.0, 0.0, 0.0), (0.0, 0.0))[1] >= haut_adulte
+
+
 def test_designer_par_numero_puis_changer():
     analyse, messages = analyser([GAUCHE, DROITE], n=3, auto=False)
     droite = messages[-1]['pistes'][1][0]
@@ -78,7 +90,10 @@ def test_designer_par_numero_puis_changer():
     analyse.designer(cible.RECOMMENCER, 0.8)
     _, (m,) = analyser([GAUCHE, DROITE], t0=0.8, analyse=analyse)
     assert m['mode'] == cible.CHOIX and 'x' not in m
-    assert analyse.viser(0.9, (0.0, 0.0, 0.0), (0.0, 0.0)) == visee.regard_de_choix()
+    # De nouveau le choix : tête droit devant, levée vers la personne proposée.
+    assert analyse.viser(0.9, (0.0, 0.0, 0.0), (0.0, 0.0)) == visee.regard_de_choix(
+        analyse.levee_choix)
+    assert analyse.levee_choix is not None
 
 
 def test_personne_demandee_absente_puis_oubliee():

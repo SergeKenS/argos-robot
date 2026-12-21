@@ -126,11 +126,21 @@ def place_camera(robot):
     return np.array([x + c * CAMERA_X - s * CAMERA_Y, y + s * CAMERA_X + c * CAMERA_Y])
 
 
-def regard_de_choix():
-    """Angles (gauche, haut) pendant le choix de la personne : droit devant, levée vers le
-    torse d'une personne debout à CHOIX m (sinon la caméra ne voit que les pieds)."""
+def levee_vers(sommet_vu, distance):
+    """Levée (°) de la tête : le haut du corps, sous le sommet de la personne (m au-dessus
+    de la caméra ; DEBOUT si le cadre est coupé en haut), vu à « distance » m. La même
+    pendant le choix et le suivi : la personne est apprise et reconnue avec le même cadrage.
+    La caméra ne voit que 34° en hauteur : un corps entier demanderait environ 3 m."""
+    hauteur = min(HAUTEUR_VISEE, sommet_vu - SOUS_LE_SOMMET)
+    return borner(math.degrees(math.atan2(hauteur, distance)), *LEVEE)
+
+
+def regard_de_choix(levee=None):
+    """Angles (gauche, haut) pendant le choix de la personne : droit devant (toutes les
+    personnes restent dans l'image), levée vers la personne proposée (levee, °), ou vers le
+    torse d'un adulte à CHOIX m tant que personne n'est vu."""
     gauche = math.degrees(-DECALAGE) * SERVO_PAR_DEGRE
-    return gauche, borner(math.degrees(math.atan2(HAUTEUR_VISEE, CHOIX)), *LEVEE)
+    return gauche, levee_vers(DEBOUT, CHOIX) if levee is None else levee
 
 
 def borner(valeur, bas, haut):
@@ -222,8 +232,7 @@ class Visee:
             balayage = self.balayer(t, dx, dy)
         angle = math.atan2(dy, dx) - futur[2] - DECALAGE + balayage
         angle = math.degrees(math.atan2(math.sin(angle), math.cos(angle))) * SERVO_PAR_DEGRE
-        hauteur = min(HAUTEUR_VISEE, self.sommet - SOUS_LE_SOMMET)
-        levee = borner(math.degrees(math.atan2(hauteur, math.hypot(dx, dy))), *LEVEE)
+        levee = levee_vers(self.sommet, math.hypot(dx, dy))
         # La hauteur ne suit pas chaque pas : elle ne bouge que si l'écart le mérite.
         if self.levee is None or abs(levee - self.levee) > 3.0:
             self.levee = levee
