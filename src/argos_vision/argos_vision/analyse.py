@@ -1,7 +1,8 @@
 """Une image : les personnes, la bonne, où regarder, et le message de la cible. Sans ROS.
 
-Repris de la boucle de essais/suivi_personne/regard/regard.py (étape 6). La personne
-désignée est la plus proche quand le suivi commence (« suis-moi », devant le robot).
+Repris de la boucle de essais/suivi_personne/regard/regard.py (étape 6). Personne n'est
+suivi avant d'être désigné (étape 7e) : en « choix », les personnes vues sont publiées avec
+leur numéro, et la page fait toucher la bonne (designer). En essai (auto), la plus proche.
 
 Deux fils : traiter() dans celui de la détection (10 images/s), viser() dans celui de ROS
 (20 fois par seconde : la tête n'attend pas l'image suivante). Un verrou protège la visée.
@@ -10,6 +11,7 @@ import math
 import threading
 
 from argos_vision import cible
+from argos_vision.cible import RECOMMENCER
 from argos_vision.bonne_personne import BonnePersonne
 from argos_vision.geometrie import DECALAGE, distance, HAUTEUR, LARGEUR
 from argos_vision.visee import au_sol, Historique, milieu, SERVO_PAR_DEGRE, sommet, Visee
@@ -20,6 +22,7 @@ import numpy as np
 # (identite/juger.py) : garder, reprendre, marge, rupture.
 REGLAGES_OSNET = (0.60, 0.69, 0.03, 0.68)
 PETIT = 8                   # px : un cadre plus étroit ou plus bas est ignoré
+DEMANDE = 2.0               # s : une personne demandée hors de l'image est attendue autant
 
 # Retards mesurés sur Argos (étape 6) : l'image reçue montre la tête telle qu'elle était
 # 0,040 s plus tôt (retard_image.py), et le corps 0,015 s plus tôt (retard_corps.py).
@@ -93,12 +96,17 @@ class Capteurs:
 class Analyse:
     """Un suivi : désigne la personne, la garde d'image en image, dit où regarder."""
 
-    def __init__(self, detecteur, empreinte, cadence):
+    def __init__(self, detecteur, empreinte, cadence, auto=False):
+        """auto : désigne seule la plus proche (essais sans page, regard/mesurer.py)."""
         self.detecteur, self.empreinte = detecteur, empreinte
-        self.periode = 1 / cadence
+        self.periode, self.auto = 1 / cadence, auto
         self.visee, self.bonne = Visee(), BonnePersonne(*REGLAGES_OSNET)
-        self.designee = False
+        self.demande = None         # (numéro de piste ou RECOMMENCER, heure) : voir designer()
         self.verrou = threading.Lock()
+
+    def designer(self, demande, heure):
+        """Appelé par le nœud (autre fil) : prise en compte à l'image suivante."""
+        self.demande = (demande, heure)
 
     def personnes(self, jpeg, scan, tete):
         """Personnes vues : liste de (cadre, empreinte, distance ou None)."""
@@ -121,14 +129,17 @@ class Analyse:
         scan, vitesse de la caméra (rad/s) : à l'heure de l'image (Capteurs.a_l_heure).
         """
         angle_tete, levee = math.radians(tete[0] / SERVO_PAR_DEGRE), math.radians(tete[1])
+        if self.demande is not None and self.demande[0] == RECOMMENCER:
+            self.demande = None                         # « changer de personne »
+            with self.verrou:
+                self.visee, self.bonne = Visee(), BonnePersonne(*REGLAGES_OSNET)
         vus = self.personnes(jpeg, scan, tete)
-        qui = None
-        if not self.designee:                           # « suis-moi » : la plus proche
-            proches = [(v[2], i) for i, v in enumerate(vus) if v[2] is not None]
-            qui = min(proches)[1] if proches else None
-            self.designee = qui is not None
         stables = [(au_sol(c, robot[2] + angle_tete, levee), e, d) for c, e, d in vus]
-        i = self.bonne.choisir(heure, stables, qui)
+        i = self.bonne.choisir(heure, stables)
+        if self.bonne.debut is None:                    # personne n'est encore désigné
+            i = self.choisir(heure, vus)
+            if i is None:
+                return self.choix(heure, vus)
         champs = {'personnes': len(vus)}
         if i is not None:
             cadre, _, d = vus[i]
@@ -150,6 +161,41 @@ class Analyse:
             x, y, vx, vy = (float(v) for v in suivie.etat)
             champs.update(x=x, y=y, vx=vx, vy=vy, age=max(0.0, heure - suivie.t))
         return cible.ecrire(heure, cible.SUIT if i is not None else cible.CHERCHE, **champs)
+
+    def proposee(self, vus):
+        """Numéro dans « vus » de la plus proche (distance LiDAR connue), ou None."""
+        proches = [(v[2], i) for i, v in enumerate(vus) if v[2] is not None]
+        return min(proches)[1] if proches else None
+
+    def choisir(self, heure, vus):
+        """Désigne la personne demandée (ou la plus proche en auto) ; son numéro, ou None.
+
+        Une demande dont la personne n'est pas dans l'image attend DEMANDE s (elle a pu
+        être cachée un instant), puis est oubliée : la page la redemandera.
+        """
+        pistes = self.bonne.visibles
+        if self.auto:
+            i = self.proposee(vus)
+        elif self.demande is not None:
+            numero, quand = self.demande
+            i = next((k for k, p in enumerate(pistes) if p.numero == numero), None)
+            if i is not None or heure - quand > DEMANDE:
+                self.demande = None
+        else:
+            i = None
+        if i is not None:
+            self.bonne.designer(heure, pistes[i])
+        return i
+
+    def choix(self, heure, vus):
+        """Message « choix » : chaque personne vue, son numéro et son cadre (0 à 1)."""
+        pistes = [[p.numero, round(c[0] / LARGEUR, 3), round(c[1] / HAUTEUR, 3),
+                   round(c[2] / LARGEUR, 3), round(c[3] / HAUTEUR, 3),
+                   None if d is None else round(float(d), 2)]
+                  for p, (c, _, d) in zip(self.bonne.visibles, vus)]
+        i = self.proposee(vus)
+        return cible.ecrire(heure, cible.CHOIX, personnes=len(vus), pistes=pistes,
+                            proposee=None if i is None else self.bonne.visibles[i].numero)
 
     def viser(self, t, robot, vitesse):
         """Angles (gauche, haut) à demander à la tourelle maintenant, ou None."""

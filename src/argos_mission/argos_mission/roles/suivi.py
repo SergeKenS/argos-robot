@@ -1,9 +1,14 @@
 """Rôle Suivi : le robot suit une personne, n'importe où (ni carte ni placement).
 
 Entrée : « suivre » ; sortie : « repos » (STOP de la page) ou un autre rôle. État publié :
-« SUIVI », qui réveille le nœud « regard » (argos_vision) : il trouve la personne devant le
-robot, la garde au centre de l'image avec la tête et publie où elle est
-(/argos/regard/cible). Ce rôle décide où aller (competences/suivre.py) toutes les 0,2 s, et
+« SUIVI choix » puis « SUIVI » ; le premier mot réveille le nœud « regard » (argos_vision),
+qui garde la personne au centre de l'image avec la tête et publie où elle est
+(/argos/regard/cible).
+
+Choix de la personne (étape 7e) : le regard montre les personnes vues, numérotées ; la page
+les affiche sur l'image et on touche la bonne : « choisir <numéro> ». Le robot ne roule pas
+avant. « suivre » pendant un suivi : en choisir une autre. Personne choisi en CHOIX_MAX s :
+fin du suivi. Ce rôle décide où aller (competences/suivre.py) toutes les 0,2 s, et
 Nav2 sans carte conduit (competences/nav_libre.py, prêté par le répartiteur).
 
 Le robot est autonome : une fois lancé, le suivi ne dépend pas de la page. La personne est
@@ -15,21 +20,22 @@ moindre doute. Le suivi s'arrête seul, robot freiné, si :
 Après un suivi, le robot a bougé : AMCL suit le mouvement si le robot était placé, mais
 vérifier sa position sur la carte avant un trajet du Service.
 """
-from argos_mission.competences.suivre import (CHARGEMENT, DEMARRAGE, PANNE, SILENCE, Suivre,
-                                              couper)
+from argos_mission.competences.suivre import (CHARGEMENT, CHOIX, DEMARRAGE, PANNE,
+                                              RECOMMENCER, SILENCE, Suivre, couper)
 from argos_mission.roles import Role
 
 DECISION = 0.2          # s entre deux décisions (comme l'essai 3)
 MUET = 3.0              # s sans message du regard : fin du suivi
 REPLANIFIER = 1.0       # s au moins entre deux chemins demandés au planificateur
 ROTATION = 0.5          # rad/s pour chercher et pivoter (essai 3)
+CHOIX_MAX = 60.0        # s pour choisir la personne sur la page, puis fin du suivi
 
 
 class Suivi(Role):
     """Suit la personne vue par le regard ; s'arrête au moindre doute."""
 
     nom = 'Suivi'
-    commandes = ('suivre',)
+    commandes = ('suivre', 'choisir')
     entrees = ('suivre',)
 
     def __init__(self, robot):
@@ -40,6 +46,7 @@ class Suivi(Role):
         self.decision = Suivre()
         self.debut = self.heure_decision = self.heure_plan = 0.0
         self.phase = None           # dernière action faite (pour ne pas la répéter)
+        self.debut_choix = None     # depuis quand on attend que la personne soit choisie
 
     def entrer(self):
         self.robot.annuler()        # un trajet du Service s'arrête
@@ -49,11 +56,34 @@ class Suivi(Role):
         self.debut = self.robot.nav_libre.heure()
         self.heure_decision = self.heure_plan = 0.0
         self.phase = None
-        self.robot.signaler('info', 'Suivi : je cherche la personne devant moi.')
+        self.debut_choix = self.debut
+        self.robot.signaler('info', 'Suivi : choisissez sur la page la personne à suivre.')
         return True
 
     def commande(self, mots):
-        """« suivre » pendant un suivi : rien à changer."""
+        """« suivre » : en choisir une autre ; « choisir <numéro> » : la personne à suivre."""
+        nav = self.robot.nav_libre
+        if mots[0] == 'suivre':
+            if self.en_choix():
+                return                  # entrée tout juste faite, ou déjà en train de choisir
+            self.agir('freiner')
+            self.decision = Suivre()
+            nav.designer(RECOMMENCER)
+            self.debut_choix = nav.heure()
+            self.robot.signaler('info', 'Suivi : choisissez la personne à suivre.')
+        elif len(mots) != 2 or not mots[1].isdigit():
+            self.robot.signaler('avertissement', 'Choisir : « choisir <numéro> ».')
+        elif not self.en_choix():
+            self.robot.signaler('avertissement',
+                                'Personne déjà suivie : « Changer de personne » d\'abord.')
+        else:
+            nav.designer(int(mots[1]))
+            self.robot.signaler('info', 'Suivi : personne choisie, je la suis.')
+
+    def en_choix(self):
+        """Vrai tant qu'aucune personne n'est désignée (le regard le dit)."""
+        cible = self.robot.nav_libre.cible
+        return cible is None or cible['mode'] in (CHARGEMENT, CHOIX)
 
     def tic(self):
         nav = self.robot.nav_libre
@@ -66,9 +96,14 @@ class Suivi(Role):
             self.terminer(*fin)
             return
         cible, pose = nav.cible, nav.pose()
-        if (cible is None or cible['mode'] == CHARGEMENT or pose is None
-                or t - nav.heure_cible > SILENCE):
-            self.agir('freiner')    # regard pas prêt ou en retard, odométrie absente
+        if self.en_choix():
+            if self.debut_choix is None:
+                self.debut_choix = t
+            self.agir('freiner')    # personne n'est choisi : on ne roule pas
+            return
+        self.debut_choix = None
+        if pose is None or t - nav.heure_cible > SILENCE:
+            self.agir('freiner')    # regard en retard, odométrie absente
             return
         action = self.decision.decider(t, cible, pose, nav.points(), nav.en_route())
         if action is not None:
@@ -84,6 +119,8 @@ class Suivi(Role):
             return 'erreur', 'Suivi arrêté : le regard ne répond plus.'
         elif nav.cible['mode'] == PANNE:
             return 'erreur', 'Suivi arrêté : regard en panne (détail dans le journal).'
+        if self.debut_choix is not None and t - self.debut_choix > CHOIX_MAX:
+            return 'avertissement', 'Suivi arrêté : personne n\'a été choisi.'
         return None
 
     def agir(self, action, *details):
@@ -129,4 +166,6 @@ class Suivi(Role):
         self.actif, self.fini = False, True
 
     def etat(self):
-        return None if self.fini else 'SUIVI'
+        if self.fini:
+            return None
+        return 'SUIVI choix' if self.en_choix() else 'SUIVI'

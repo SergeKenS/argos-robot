@@ -560,6 +560,7 @@ class NavLibreFactice:
         self.pret, self.actif, self.trajet = True, False, False
         self.cible = self.heure_cible = None
         self.vitesse = Editeur('cmd_vel_nav')
+        self.designation = Editeur('/argos/regard/designer')
         BUS.abonner(noeud, '/argos/regard/cible', self.recevoir_cible)
 
     def recevoir_cible(self, m):
@@ -597,6 +598,9 @@ class NavLibreFactice:
         self.trajet = False
         self.rouler(0.0, rotation)
 
+    def designer(self, texte):
+        self.designation.publish(Msg(data=str(texte)))
+
     def en_route(self):
         return self.trajet
 
@@ -611,33 +615,63 @@ class NavLibreFactice:
 
 
 class RegardFactice:
-    """Nœud « regard » factice : pendant un suivi, une personne immobile, 2,5 m devant
-    le robot au départ. Pannes pour les tests : mode = 'panne', 'cherche' ou 'muet'."""
+    """Nœud « regard » factice : pendant un suivi, deux personnes immobiles devant le robot
+    au départ (1 : 2,5 m droit devant, proposée ; 2 : 3,5 m, 1 m à gauche). Il les montre
+    à choisir jusqu'à un numéro reçu sur /argos/regard/designer, puis suit celle-là
+    (« choix » : on rechoisit). Pannes pour les tests : mode = 'panne', 'cherche' ou 'muet'."""
+
+    # Personne : (numéro, devant (m), à gauche (m), cadre dans l'image x1, y1, x2, y2)
+    PERSONNES = ((1, 2.5, 0.0, (0.42, 0.20, 0.58, 0.95)),
+                 (2, 3.5, 1.0, (0.18, 0.30, 0.30, 0.80)))
 
     def __init__(self, etat):
         """etat() : état publié par le répartiteur."""
-        self.etat, self.mode, self.personne = etat, 'suit', None
+        self.etat, self.mode = etat, 'suit'
+        self.places, self.choisie = None, None
+        self.designations = BUS.espionner('/argos/regard/designer')
         threading.Thread(target=self.boucle, daemon=True).start()
 
     def boucle(self):
-        from argos_vision import cible
         while not ARRET.is_set():
             time.sleep(0.1)
+            lues = []
+            while self.designations:            # liste vivante, remplie par le bus
+                lues.append(self.designations.pop(0))
             if not (self.etat() or '').startswith('SUIVI'):
-                self.personne = None
+                self.places = self.choisie = None
                 continue
-            if self.personne is None:
-                self.personne = (CORPS.x + 2.5 * math.cos(CORPS.t),
-                                 CORPS.y + 2.5 * math.sin(CORPS.t))
-            if self.mode == 'muet':
-                continue
-            x, y = self.personne
-            champs = {} if self.mode == 'panne' else {
-                'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'personnes': 1,
-                'age': 0.0 if self.mode == 'suit' else 1.0}
-            if self.mode == 'suit':
+            if self.places is None:     # les personnes sont posées au début du suivi
+                c, s = math.cos(CORPS.t), math.sin(CORPS.t)
+                self.places = {n: (CORPS.x + devant * c - gauche * s,
+                                   CORPS.y + devant * s + gauche * c)
+                               for n, devant, gauche, _ in self.PERSONNES}
+            for m in lues:
+                texte = m.get('data', '')
+                if texte == 'choix':
+                    self.choisie = None
+                elif texte.isdigit() and int(texte) in self.places:
+                    self.choisie = int(texte)
+            if self.mode != 'muet':
+                self.publier()
+
+    def publier(self):
+        from argos_vision import cible
+        champs = {}
+        if self.mode == 'panne':
+            mode = 'panne'
+        elif self.choisie is None:
+            mode = 'choix'
+            champs = {'personnes': 2, 'proposee': 1, 'pistes': [
+                [n, *cadre, round(math.dist(self.places[n], (CORPS.x, CORPS.y)), 2)]
+                for n, _, _, cadre in self.PERSONNES]}
+        else:
+            mode = self.mode
+            x, y = self.places[self.choisie]
+            champs = {'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'personnes': 2,
+                      'age': 0.0 if mode == 'suit' else 1.0}
+            if mode == 'suit':
                 champs.update(sure=True, distance=math.hypot(x - CORPS.x, y - CORPS.y))
-            BUS.publier(cible.TOPIC, Msg(data=cible.ecrire(time.time(), self.mode, **champs)))
+        BUS.publier(cible.TOPIC, Msg(data=cible.ecrire(time.time(), mode, **champs)))
 
 
 def publier_carte(chemin_yaml):

@@ -21,7 +21,8 @@ import numpy as np
 
 # Format du message du regard : mêmes valeurs que argos_vision/cible.py (vérifié par
 # test_suivi.py ; argos_mission ne dépend pas d'argos_vision, absent en simulation).
-SUIT, CHERCHE, CHARGEMENT, PANNE = 'suit', 'cherche', 'chargement', 'panne'
+SUIT, CHERCHE, CHARGEMENT, PANNE, CHOIX = 'suit', 'cherche', 'chargement', 'panne', 'choix'
+TOPIC_DESIGNER, RECOMMENCER = '/argos/regard/designer', 'choix'
 SILENCE = 0.5           # s sans message du regard : arrêt
 DEMARRAGE = 5.0         # s au plus avant son premier message
 

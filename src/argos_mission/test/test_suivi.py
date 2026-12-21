@@ -17,7 +17,7 @@ import types
 
 from argos_mission.competences import suivre
 from argos_mission.competences.suivre import Suivre
-from argos_mission.roles.suivi import DECISION, MUET, ROTATION, Suivi
+from argos_mission.roles.suivi import CHOIX_MAX, DECISION, MUET, ROTATION, Suivi
 import numpy as np
 import pytest
 
@@ -40,7 +40,8 @@ def test_constantes_identiques_au_regard():
     spec = importlib.util.spec_from_file_location('cible_du_regard', chemin)
     cible = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cible)
-    for nom in ('SUIT', 'CHERCHE', 'CHARGEMENT', 'PANNE', 'SILENCE', 'DEMARRAGE'):
+    for nom in ('SUIT', 'CHERCHE', 'CHARGEMENT', 'PANNE', 'CHOIX', 'SILENCE', 'DEMARRAGE',
+                'TOPIC_DESIGNER', 'RECOMMENCER'):
         assert getattr(suivre, nom) == getattr(cible, nom), nom
     assert cible.tache(Suivi(None).nom.upper()) == 'suivre'     # « SUIVI » réveille le regard
 
@@ -171,6 +172,9 @@ class FauxNavLibre:
     def tourner(self, rotation):
         self.appels.append(('tourner', rotation))
 
+    def designer(self, texte):
+        self.appels.append(('designer', texte))
+
 
 class FauxRobot:
     def __init__(self):
@@ -209,12 +213,58 @@ def attendre(robot, role, duree):
 
 def test_entree(robot, role):
     assert robot.appels == ['annuler'] and robot.nav_libre.appels == ['demarrer']
-    assert role.etat() == 'SUIVI'
+    assert role.etat() == 'SUIVI choix'             # personne n'est encore choisi
+
+
+CHOIX = {'mode': 'choix', 'personnes': 2, 'proposee': 7,
+         'pistes': [[7, 0.1, 0.2, 0.3, 0.9, 1.5], [8, 0.5, 0.2, 0.7, 0.9, 2.5]]}
+
+
+def test_choix_ne_roule_pas_puis_personne_choisie(robot, role):
+    nav = robot.nav_libre
+    for _ in range(50):                             # 10 s à attendre le choix
+        nav.t += DECISION
+        nav.voir(dict(CHOIX, t=nav.t))
+        role.tic()
+    assert role.etat() == 'SUIVI choix'
+    assert nav.appels == ['demarrer', 'freiner']    # freiné une fois, jamais roulé
+    role.commande(['choisir', '8'])
+    assert nav.appels[-1] == ('designer', 8)
+    nav.voir(vue(3.0, 0.0, t=nav.t + DECISION))     # le regard la suit
+    attendre(robot, role, DECISION)
+    assert role.etat() == 'SUIVI' and nav.appels[-1] == 'suivre'
+
+
+def test_choisir_refuse_sans_numero_ou_deja_suivie(robot, role):
+    nav = robot.nav_libre
+    role.commande(['choisir', 'abc'])
+    assert robot.messages[-1][0] == 'avertissement'
+    nav.voir(vue(3.0, 0.0, t=nav.t))
+    role.commande(['choisir', '8'])
+    assert robot.messages[-1][0] == 'avertissement' and ('designer', 8) not in nav.appels
+
+
+def test_changer_de_personne(robot, role):
+    nav = robot.nav_libre
+    nav.voir(vue(3.0, 0.0, t=nav.t))
+    attendre(robot, role, DECISION)
+    role.commande(['suivre'])                       # « Changer de personne »
+    assert nav.appels[-2:] == ['freiner', ('designer', 'choix')]
+
+
+def test_personne_jamais_choisie_fin(robot, role):
+    nav = robot.nav_libre
+    while role.etat() is not None and nav.t < 100.0 + CHOIX_MAX + 5:
+        nav.t += DECISION
+        nav.voir(dict(CHOIX, t=nav.t))
+        role.tic()
+    assert role.etat() is None and nav.t > 100.0 + CHOIX_MAX
+    assert 'choisi' in robot.messages[-1][1]
 
 
 def test_regard_muet_au_depart_fin(robot, role):
     attendre(robot, role, suivre.DEMARRAGE - 0.5)
-    assert role.etat() == 'SUIVI'
+    assert role.etat() == 'SUIVI choix'
     attendre(robot, role, 1.0)
     assert role.etat() is None and robot.messages[-1][0] == 'erreur'
     role.sortir()

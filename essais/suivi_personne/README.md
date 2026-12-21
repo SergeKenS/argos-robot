@@ -80,6 +80,7 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 | 7b | Nœud `regard` | nouveau paquet `argos_vision` | comme l'étape 6 ; presque rien consommé à l'arrêt |
 | 7c | Décision et rôle | `competences/suivre.py`, `nav_libre.py`, `roles/suivi.py` | tests verts ; essai 3 refait avec le vrai code |
 | 7d | Bouton « Suis-moi » et STOP | page web | tests de la page verts |
+| 7e | Choisir sur la page la personne à suivre | `analyse.py`, `roles/suivi.py`, page | le robot ne roule pas avant le choix ; on peut changer de personne |
 
 À respecter :
 - après STOP, aucun chemin en retard ne fait repartir le robot (test) ;
@@ -168,6 +169,32 @@ au plus 2 messages du regard par seconde et seulement panneau affiché.
   Service.
 - En simulation, vraie page et vrai rosbridge (`banc/faux_regard.py page`) : STOP en roulant
   à 0,41 m/s, robot arrêté 0,4 s après. Aucune erreur dans la page.
+
+**7e, choix de la personne (2026-12-20) : réussi en simulation.**
+Avant, le robot prenait seul la personne la plus proche : on ne savait pas qui il avait
+pris. Maintenant :
+1. « Suis-moi » : le robot ne bouge pas (état `SUIVI choix`). La page montre l'image de la
+   caméra et un cadre numéroté sur chaque personne vue ; la plus proche est proposée (cadre
+   plein).
+2. Toucher un cadre (commande `choisir <numéro>`), ou « C'est moi » pour la proposée : le
+   regard apprend cette personne (2 s) et le robot la suit.
+3. « Changer de personne » (commande `suivre` pendant un suivi) : il freine et redemande.
+   STOP reste toujours là.
+- Chemin de la désignation : page → répartiteur (rôle Suivi) → `/argos/regard/designer`
+  (`choix`, ou le numéro) → nœud « regard ». Le regard publie le mode `choix` avec les cadres
+  (`pistes`, en fraction de l'image) et le numéro proposé (`proposee`), format dans `cible.py`.
+- Personne choisie en 60 s, sinon le suivi s'arrête. Un numéro qui n'est plus dans l'image
+  est oublié après 2 s.
+- L'image n'est envoyée que pendant le choix, panneau affiché (le nœud « camera » la sert
+  déjà en JPEG : rien n'est réencodé). Ensuite, le suivi ne dépend plus de la page.
+- Mode « essai » du regard (`mesurer.py`) : il prend toujours la plus proche, sans page.
+- Tests : rôle (pas de roulage pendant le choix, choix refusé si déjà suivie, changer,
+  60 s sans choix), regard (cadres, numéro, personne absente oubliée), page (cadres sur
+  l'image, choisir la personne 2 la fait suivre, changer, STOP).
+- Simulation (`banc/faux_regard.py`, qui choisit maintenant « 1 » lui-même) : marche
+  1,16 m derrière, cachee 1,43 m, perdue fin seule, muet arrêté 1,0 s après le silence ;
+  avec la vraie page : choix par « C'est moi », suivi à 1,42 m, STOP arrêté 0,44 s après.
+  Service revérifié 18 sur 18.
 
 ### Coordination tête + corps (étapes 6 à 8)
 

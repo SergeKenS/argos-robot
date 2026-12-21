@@ -1,9 +1,10 @@
-"""Essai du rôle Suivi en simulation (étape 7c) : faux regard + fausse page, vrai reste.
+"""Essai du rôle Suivi en simulation (étapes 7c et 7e) : faux regard + fausse page, vrai reste.
 
 Tout Argos tourne en simulation (sim.sh start : Gazebo, Nav2, répartiteur), SANS placement.
 Ce script joue :
-  - la page : commande « suivre », STOP (« repos ») ;
-  - le regard : une personne virtuelle marche devant le robot ; il publie où elle est
+  - la page : commande « suivre », puis « choisir 1 » (la personne), STOP (« repos ») ;
+  - le regard : une personne virtuelle marche devant le robot ; il la montre à choisir
+    (numéro 1) jusqu'à la désignation (/argos/regard/designer), puis publie où elle est
     (/argos/regard/cible, format d'argos_vision/cible.py) tant que l'état est SUIVI.
 La personne n'existe pas dans Gazebo (le LiDAR ne la voit pas) : son chemin est choisi
 dans l'espace libre que voit le LiDAR au départ.
@@ -13,7 +14,7 @@ Cas :
   cachee     elle disparaît 3 s en marchant, puis réapparaît ; puis STOP
   perdue     elle disparaît pour de bon : le suivi doit finir seul, robot arrêté
   muet       le regard se tait en pleine marche : robot freiné, puis fin du suivi
-  page       la vraie page (http://<PC>:8080/#suivi) fait « Suis-moi » et STOP
+  page       la vraie page (http://<PC>:8080/#suivi) fait « Suis-moi », choisit et STOP
 
   ROS_DOMAIN_ID=42 python3 faux_regard.py marche
 """
@@ -41,6 +42,7 @@ CADENCE = 10.0          # messages du regard par seconde (comme le vrai)
 PORTEE = 5.0            # m : au-delà, la caméra ne la reconnaît plus (essais 1 et 2)
 VUE = math.radians(66)  # vrai champ : 38° de tête + 28° d'image (README, étape 7)
 ARRETE = (0.02, 0.05)   # m/s, rad/s : en dessous, le robot est arrêté
+CHOIX = 1.0             # s après « suivre » : la fausse page choisit la personne
 
 
 class FauxRegard(Node):
@@ -58,6 +60,9 @@ class FauxRegard(Node):
         # Chemins du planificateur du suivi (publiés par Nav2 à chaque calcul).
         self.chemins = 0
         self.create_subscription(Chemin, '/suivi/plan', self.compter_chemin, 10)
+        # Désignation de la personne (le répartiteur la relaie depuis la page).
+        self.choisie = False
+        self.create_subscription(String, cible.TOPIC_DESIGNER, self.recevoir_designation, 10)
         self.pub_commande = self.create_publisher(String, '/argos/commande', 10)
         self.pub_cible = self.create_publisher(String, cible.TOPIC, 10)
         self.pub_roues = self.create_publisher(Twist, 'cmd_vel', 10)    # mise en place
@@ -78,6 +83,10 @@ class FauxRegard(Node):
         p, q = m.pose.pose.position, m.pose.pose.orientation
         self.pose = (p.x, p.y, 2 * math.atan2(q.z, q.w))
         self.vitesse = (m.twist.twist.linear.x, m.twist.twist.angular.z)
+
+    def recevoir_designation(self, m):
+        self.choisie = m.data.strip().isdigit()     # « choix » : à rechoisir
+        print(f'  désignation : {m.data}')
 
     def compter_chemin(self, _m):
         self.chemins += 1
@@ -154,7 +163,16 @@ class FauxRegard(Node):
         rx, ry, cap = self.pose
         angle = math.remainder(math.atan2(y - ry, x - rx) - cap, 2 * math.pi)
         cachee = self.cachee is not None and self.cachee[0] <= t < self.cachee[1]
-        if not cachee and math.dist((x, y), (rx, ry)) < PORTEE and abs(angle) < VUE:
+        visible = not cachee and math.dist((x, y), (rx, ry)) < PORTEE and abs(angle) < VUE
+        if not self.choisie:
+            # Le choix : un cadre (approché) sur la personne, si elle est en vue.
+            d = math.dist((x, y), (rx, ry))
+            cx, large = 0.5 - angle / VUE, min(0.4, 0.3 / max(d, 0.5))
+            cadre = [1, cx - large / 2, 0.15, cx + large / 2, 0.95, round(d, 2)]
+            pistes = [cadre] if visible else []
+            texte = cible.ecrire(maintenant, cible.CHOIX, personnes=len(pistes), pistes=pistes,
+                                 proposee=1 if visible else None)
+        elif visible:
             self.vue_t, self.vue = maintenant, (x, y, vx, vy)
             texte = cible.ecrire(maintenant, cible.SUIT, sure=True, x=x, y=y, vx=vx, vy=vy,
                                  age=0.0, personnes=1)
@@ -209,12 +227,14 @@ class FauxRegard(Node):
             return self.avec_la_page()
         self.commande('suivre')
         t0 = time.time()
+        self.attendre(CHOIX, t0)
+        self.commande('choisir 1')                  # la personne montrée
         if self.cas == 'muet':
             self.attendre(6.0, t0)
             self.muet = True
             print('Regard muet.')
             self.attendre(6.0, t0)
-            return self.bilan(6.0)
+            return self.bilan(CHOIX + 6.0)       # muet 6 s après le choix
         if self.cas == 'perdue':
             self.cachee = (4.5, 1e9)
             self.attendre(30.0, t0)
@@ -227,7 +247,7 @@ class FauxRegard(Node):
         return self.bilan(stop)
 
     def avec_la_page(self):
-        """La vraie page envoie « Suis-moi » et STOP ; ici, le regard seul."""
+        """La vraie page envoie « Suis-moi », choisit la personne et STOP ; ici, le regard seul."""
         print('En attente de « Suis-moi » sur la page...', flush=True)
         fin = time.time() + 90.0
         while not (self.etat or '').startswith('SUIVI') and time.time() < fin:
@@ -242,7 +262,8 @@ class FauxRegard(Node):
     def bilan(self, arret):
         m = self.mesures
         suivi = [d for t, d, _, _, e in m if e == 'SUIVI' and t > 4.0]
-        fin_suivi = next((t for t, _, _, _, e in m if t > 1 and e != 'SUIVI'), None)
+        fin_suivi = next((t for t, _, _, _, e in m
+                          if t > 1 and not (e or '').startswith('SUIVI')), None)
         resultat = {
             'cas': self.cas,
             'distance_mediane': round(float(np.median(suivi)), 2) if suivi else None,

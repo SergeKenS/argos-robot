@@ -236,6 +236,20 @@ button.suivi { min-height: 72px; min-width: 240px; font-size: 24px; background: 
 .vue-suivi .nom { font-size: 12px; color: var(--discret); letter-spacing: 1px; }
 .vue-suivi .grand { font-size: 30px; color: var(--texte); }
 .vue-suivi[data-mode=cherche] .grand, .vue-suivi[data-mode=panne] .grand { color: var(--discret); }
+/* Choix de la personne : cadres posés sur l'image (positions en % de l'image) */
+.choix-suivi { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.choix-suivi[hidden] { display: none; }
+.ecran-choix { width: 100%; max-width: 720px; }
+.ecran-choix > .cadres { position: absolute; inset: 0; z-index: 3; }
+.cadres > button {
+  position: absolute; min-width: 0; min-height: 0; padding: 0; background: transparent;
+  border: 2px dashed var(--suivi); color: var(--suivi); cursor: pointer;
+}
+.cadres > button[aria-pressed=true] { border-style: solid; border-width: 3px; background: rgba(108, 182, 255, 0.12); }
+.cadres > button > span {
+  position: absolute; top: -2px; left: -2px; padding: 2px 8px; background: var(--suivi);
+  color: var(--fond); font: 700 16px var(--mono);
+}
 .bloc.alerte { background: #2A2110; border-left-color: var(--orange); color: #F2D9A6; }
 .ligne { display: flex; justify-content: space-between; gap: 12px; color: var(--discret); }
 .bloc h3 { margin: 4px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--discret); }

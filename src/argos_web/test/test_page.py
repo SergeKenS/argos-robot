@@ -12,6 +12,7 @@ Navigateur : Chrome ou Edge déjà installés (sinon : python -m playwright inst
 À lancer seul (pas dans la même commande que les tests d'argos_mission : le robot
 factice remplace rclpy pour tout le processus).
 """
+import math
 import os
 import re
 import sys
@@ -592,16 +593,63 @@ def attendre_etat(factice, etat, delai=5.0):
     assert factice.repartiteur.etat_publie == etat
 
 
-def lancer_suivi(page):
+def lancer_suivi(page, factice):
+    """Suis-moi, puis « C'est moi » : la personne proposée (1) est suivie."""
     montrer(page, 'Suivi')
     page.click('#btn-suis-moi')
     attendre_toast(page, 'Suis-moi', 'ok')
     expect(page.locator('#etiquette-etat')).to_have_text('SUIVI')
+    expect(page.locator('#btn-suivi-moi')).to_be_enabled(timeout=5000)
+    page.click('#btn-suivi-moi')
+    attendre_toast(page, 'Suivre la personne 1', 'ok')
+    attendre_etat(factice, 'SUIVI')
+
+
+def test_suivi_choisir_la_personne_puis_changer(page, factice):
+    vitesses = factice.bus.espionner('/cmd_vel_nav')
+    montrer(page, 'Suivi')
+    page.click('#btn-suis-moi')
+    attendre_toast(page, 'Suis-moi', 'ok')
+    # Le choix : l'image, un cadre par personne, la plus proche proposée (cadre plein).
+    cadres = page.locator('#suivi-cadres button')
+    expect(cadres).to_have_count(2, timeout=5000)
+    expect(page.locator('#suivi-titre')).to_have_text('Qui suivre ?')
+    expect(cadres.filter(has_text='1')).to_have_attribute('aria-pressed', 'true')
+    expect(cadres.filter(has_text='2')).to_have_attribute('aria-pressed', 'false')
+    expect(page.locator('#suivi-video')).to_have_attribute('src', re.compile('/flux'))
+    expect(page.locator('#btn-suivi-changer')).to_be_hidden()
+    expect(page.locator('#btn-suivi-stop')).to_be_visible()
+    time.sleep(1.5)
+    assert factice.repartiteur.etat_publie == 'SUIVI choix'
+    assert all(v['linear']['x'] == 0 for v in vitesses), 'roulé avant le choix'
+    # La personne 2 (à gauche) est choisie : il la suit, l'image est coupée.
+    x0, y0, t0 = factice.corps.x, factice.corps.y, factice.corps.t
+    page.click('#suivi-cadres button[data-numero="2"]')
+    attendre_toast(page, 'Suivre la personne 2', 'ok')
+    attendre_etat(factice, 'SUIVI')
+    expect(page.locator('#suivi-titre')).to_have_text('Il vous suit', timeout=5000)
+    expect(page.locator('#suivi-choix')).to_be_hidden()
+    expect(page.locator('#suivi-video')).not_to_have_attribute('src', re.compile('.'))
+    time.sleep(2.0)
+    dx, dy = factice.corps.x - x0, factice.corps.y - y0
+    gauche = -dx * math.sin(t0) + dy * math.cos(t0)
+    assert gauche > 0.05, f'pas parti vers la personne 2 (à gauche : {gauche:.2f} m)'
+    # Changer de personne : il s'arrête et redemande.
+    page.click('#btn-suivi-changer')
+    attendre_toast(page, 'Suis-moi', 'ok')
+    attendre_etat(factice, 'SUIVI choix')
+    expect(cadres).to_have_count(2, timeout=5000)
+    time.sleep(0.5)
+    assert factice.corps.v == 0
+    page.click('#btn-suivi-stop')
+    attendre_toast(page, 'Repos', 'ok')
+    attendre_etat(factice, 'REPOS')
+    expect(page.locator('#suivi-cadres button')).to_have_count(0)
 
 
 def test_suivi_suis_moi_puis_stop(page, factice):
     vitesses = factice.bus.espionner('/cmd_vel_nav')
-    lancer_suivi(page)
+    lancer_suivi(page, factice)
     expect(page.locator('#suivi-titre')).to_have_text('Il vous suit', timeout=5000)
     expect(page.locator('#suivi-distance')).to_contain_text(' m')
     time.sleep(1.5)
@@ -618,7 +666,7 @@ def test_suivi_suis_moi_puis_stop(page, factice):
 def test_suivi_continue_page_cachee_puis_s_arrete_seul(page, factice):
     # Le robot est autonome : écran éteint, il suit toujours ; il s'arrête de lui-même
     # quand il ne peut plus voir la personne (ici, regard muet).
-    lancer_suivi(page)
+    lancer_suivi(page, factice)
     cacher_page(page, True)                           # écran éteint
     time.sleep(4.0)
     assert factice.repartiteur.etat_publie == 'SUIVI'
@@ -631,14 +679,14 @@ def test_suivi_continue_page_cachee_puis_s_arrete_seul(page, factice):
 
 
 def test_suivi_regard_en_panne(page, factice):
-    lancer_suivi(page)
+    lancer_suivi(page, factice)
     factice.regard.mode = 'panne'
     attendre_etat(factice, 'REPOS')
     expect(page.locator('#journal')).to_contain_text('regard en panne')
 
 
 def test_suivi_tete_pas_commandee_depuis_service(page, factice):
-    lancer_suivi(page)
+    lancer_suivi(page, factice)
     montrer(page, 'Service')
     page.click('#btn-camera')
     expect(page.locator('#service-aide-tete')).to_be_visible()

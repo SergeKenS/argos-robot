@@ -7,7 +7,8 @@ Un rôle n'importe pas ROS : le répartiteur crée cet objet et le prête au rô
   follow_path                 : contrôleur (MPPI), le même que pour le Service
   cmd_vel_nav                 : rotation sur place (chercher, pivoter), par le lisseur et
                                 l'anti-collision, comme les ordres du contrôleur
-Reçu pendant un suivi seulement : /argos/regard/cible (nœud « regard »).
+Reçu pendant un suivi seulement : /argos/regard/cible (nœud « regard »). Envoyé au regard :
+la personne choisie sur la page (/argos/regard/designer).
 
 Rien n'attend : chaque demande part, sa réponse arrive plus tard (rappel), pendant que la
 boucle du répartiteur fait tourner ROS. STOP reste donc immédiat. Chaque arrêt change de
@@ -31,9 +32,10 @@ from rclpy.serialization import deserialize_message
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 
-from argos_mission.competences.suivre import CHARGEMENT, CHERCHE, PANNE, SUIT
+from argos_mission.competences.suivre import (CHARGEMENT, CHERCHE, CHOIX, PANNE, SUIT,
+                                              TOPIC_DESIGNER)
 
-MODES = (CHARGEMENT, PANNE, CHERCHE, SUIT)
+MODES = (CHARGEMENT, PANNE, CHOIX, CHERCHE, SUIT)
 PLANIFICATEUR = '/suivi/planner_server'
 CALCUL = '/suivi/compute_path_to_pose'   # action de ce planificateur (essai 3, étape 7a)
 CARTE_LOCALE = '/local_costmap/local_costmap'
@@ -51,6 +53,7 @@ class NavLibre:
         self.planificateur = ActionClient(noeud, ComputePathToPose, CALCUL)
         self.controleur = ActionClient(noeud, FollowPath, 'follow_path')
         self.pub_vitesse = noeud.create_publisher(Twist, 'cmd_vel_nav', 10)
+        self.pub_designer = noeud.create_publisher(String, TOPIC_DESIGNER, 10)
         self.etat_planif = noeud.create_client(GetState, f'{PLANIFICATEUR}/get_state')
         self.change_planif = noeud.create_client(ChangeState, f'{PLANIFICATEUR}/change_state')
         self.lire_marge = noeud.create_client(GetParameters, f'{CARTE_LOCALE}/get_parameters')
@@ -166,6 +169,10 @@ class NavLibre:
         if (isinstance(cible, dict) and cible.get('mode') in MODES
                 and isinstance(cible.get('t'), (int, float))):
             self.cible, self.heure_cible = cible, time.time()
+
+    def designer(self, texte):
+        """Au regard : numéro de la personne choisie, ou RECOMMENCER (en choisir une autre)."""
+        self.pub_designer.publish(String(data=str(texte)))
 
     def heure(self):
         """Horloge du regard (time.time, la même sur le robot)."""

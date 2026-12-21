@@ -15,6 +15,8 @@ Principe :
   l'avoir apprise. Cette erreur-là ne se rattraperait pas ;
 - dans le doute, personne : mieux vaut s'arrêter que suivre quelqu'un d'autre.
 """
+import itertools
+
 import numpy as np
 
 APPRENTISSAGE = 2.0     # s au début : la personne désignée est la bonne, on l'apprend
@@ -71,10 +73,14 @@ class Album:
         return float(np.mean(np.sort(notes[pareil] if comparables else notes)[-3:])), comparables
 
 
+NUMEROS = itertools.count(1)   # chaque piste a son numéro, montré par la page au choix
+
+
 class Piste:
     """Une personne vue d'image en image, avec ses preuves d'être (ou non) la bonne."""
 
     def __init__(self, t, vu):
+        self.numero = next(NUMEROS)
         self.vue, self.cadre = t, vu[0]
         self.passe = []                         # (heure, empreinte) de la dernière demi-seconde
         self.attente = []                       # en quarantaine : (heure, empreinte, distance)
@@ -125,8 +131,7 @@ class BonnePersonne:
         seul = [all(recouvrement(v[0], w[0]) < CONTACT for j, w in enumerate(vus) if j != i)
                 for i, v in enumerate(vus)]
         if designee is not None and self.debut is None:
-            self.debut, self.choisie = t, piste_de[designee]
-            self.choisie.doute = None
+            self.designer(t, piste_de[designee])
         if self.debut is None:
             return None
         if t - self.debut < APPRENTISSAGE:
@@ -142,6 +147,11 @@ class BonnePersonne:
             for p, v, s in zip(piste_de, vus, seul):
                 self.etudier(t, p, v, s)
         return next((i for i, p in enumerate(piste_de) if p is self.choisie), None)
+
+    def designer(self, t, piste):
+        """La personne choisie (sur la page) : la bonne, apprise à partir de maintenant."""
+        self.debut, self.choisie = t, piste
+        piste.doute = None
 
     @property
     def sure(self):

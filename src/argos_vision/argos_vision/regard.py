@@ -5,6 +5,9 @@
           l'active sans le rôle : ros2 param set /regard essai true
   reçoit /argos/tete/angles (Vector3), /odom, /scan : tête, roues et LiDAR (analyse.Capteurs),
           seulement quand il est actif
+  reçoit /argos/regard/designer (String) : la personne choisie sur la page (numéro de piste),
+          ou « choix » pour en choisir une autre ; envoyé par le rôle Suivi. En essai, la
+          plus proche est désignée seule
   publie /argos/tete/viser  (Vector3) : 20 fois par seconde, vers la position prédite
   publie /argos/regard/cible (String, JSON, format dans cible.py) : à chaque image analysée,
           même sans personne ; « chargement » puis, si les modèles manquent, « panne »
@@ -105,6 +108,7 @@ class Regard(Node):
             self.create_subscription(Odometry, '/odom', self.recevoir_odom, 10),
             self.create_subscription(LaserScan, '/scan', self.recevoir_scan,
                                      qos_profile_sensor_data),
+            self.create_subscription(String, cible.TOPIC_DESIGNER, self.recevoir_designation, 10),
             self.create_timer(0.05, self.viser),
             self.create_timer(0.1, self.annoncer),
         ]
@@ -121,6 +125,16 @@ class Regard(Node):
         self.entrees = []
 
     # --- Réception (pendant l'activité seulement) --------------------------------------
+    def recevoir_designation(self, msg):
+        analyse = self.analyse
+        if analyse is None:
+            return                          # rien n'est montré à choisir avant la 1re image
+        texte = msg.data.strip()
+        if texte == cible.RECOMMENCER:
+            analyse.designer(texte, time.time())
+        elif texte.isdigit():
+            analyse.designer(int(texte), time.time())
+
     def recevoir_tete(self, msg):
         self.capteurs.ajouter_tete(time.time(), msg.x, msg.y)
 
@@ -156,7 +170,7 @@ class Regard(Node):
         from argos_vision.flux import Flux
         if self.modeles is None and not self.charger():
             return                          # « panne » publiée par annoncer() tant qu'actif
-        analyse, capteurs = Analyse(*self.modeles, self.cadence), self.capteurs
+        analyse, capteurs = Analyse(*self.modeles, self.cadence, auto=self.essai), self.capteurs
         flux = Flux(self.adresse)
         numero, prochaine, derniere, muette = 0, time.time(), time.time(), False
         try:

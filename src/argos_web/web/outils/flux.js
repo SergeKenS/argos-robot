@@ -2,7 +2,7 @@
 // La caméra ne s'allume que tant qu'un spectateur est connecté : on ne se branche
 // que si quelqu'un regarde, et on coupe dès que ce n'est plus le cas (retirer le
 // src de l'image ferme la connexion).
-// Utilisé par les panneaux Manuel et Service (un seul visible à la fois).
+// Utilisé par les panneaux Manuel, Service et Suivi (un seul visible à la fois).
 
 const PORT = 8081;
 const RELANCE = 3000;   // ms avant un nouvel essai si l'image n'arrive pas

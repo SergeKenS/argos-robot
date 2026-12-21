@@ -10,6 +10,8 @@ Champs (absents quand ils n'ont pas de valeur) :
   t          heure de l'image (s, horloge du robot)
   mode       « chargement » : le regard démarre (modèles au premier suivi, ouverture de la
              caméra : 2 à 3 s), aucune image analysée encore ;
+             « choix » : personne n'est encore désigné ; la page montre les personnes vues
+             (« pistes ») et on y touche la bonne (TOPIC_DESIGNER) ;
              « panne » : ncnn ou un modèle manque (détail dans /argos/journal) ;
              « cherche » : la bonne personne n'est pas dans cette image ;
              « suit » : elle y est
@@ -22,13 +24,22 @@ Champs (absents quand ils n'ont pas de valeur) :
   distance   mesurée par le LiDAR dans cette image (m)
   ecart      écart de la personne au centre de l'image (°, gauche +), pour les mesures
   personnes  nombre de personnes dans l'image
+  pistes     en « choix » : [numéro, x1, y1, x2, y2, distance] par personne vue ; cadre en
+             fraction de l'image (0 à 1, origine en haut à gauche), distance en m ou null
+  proposee   en « choix » : numéro de la plus proche (proposée par défaut)
+
+Désigner (/argos/regard/designer, String, envoyé par le rôle Suivi) : un numéro de piste,
+ou RECOMMENCER pour revenir au choix (« changer de personne »).
 """
 import json
 
 TOPIC = '/argos/regard/cible'
-CHARGEMENT, PANNE, CHERCHE, SUIT = 'chargement', 'panne', 'cherche', 'suit'
-MODES = (CHARGEMENT, PANNE, CHERCHE, SUIT)
-CHAMPS = ('sure', 'x', 'y', 'vx', 'vy', 'age', 'distance', 'ecart', 'personnes')
+TOPIC_DESIGNER = '/argos/regard/designer'
+RECOMMENCER = 'choix'
+CHARGEMENT, PANNE, CHOIX, CHERCHE, SUIT = 'chargement', 'panne', 'choix', 'cherche', 'suit'
+MODES = (CHARGEMENT, PANNE, CHOIX, CHERCHE, SUIT)
+CHAMPS = ('sure', 'x', 'y', 'vx', 'vy', 'age', 'distance', 'ecart', 'personnes', 'pistes',
+          'proposee')
 SILENCE = 0.5           # s sans message : le regard ne répond plus
 DEMARRAGE = 5.0         # s au plus avant le premier message, à l'activation
 

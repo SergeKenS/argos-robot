@@ -137,7 +137,9 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    (paquet `argos_vision`) essayé sur Argos, tête seule : 1,3° d'écart médian. 7c ✔ en
    simulation non placée : rôle Suivi (commande « suivre »), 1,2 m derrière la personne,
    s'arrête seul s'il perd la personne ou si le regard se tait. 7d ✔ : onglet « Suivi » de la page
-   (« Suis-moi », STOP) ; en simulation, STOP en roulant : arrêté en 0,4 s. Prochaine : étape 8, Argos qui roule.
+   (« Suis-moi », STOP) ; en simulation, STOP en roulant : arrêté en 0,4 s. 7e ✔ en simulation :
+   la personne se choisit sur l'image de la page (cadres numérotés, « C'est moi »,
+   « Changer de personne ») ; le robot ne roule pas avant. Prochaine : étape 8, Argos qui roule.
    Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).

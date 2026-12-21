@@ -127,13 +127,20 @@ export const liaison = {
 
   ecouter(evenement, fonction) { ecouteurs[evenement].push(fonction); },
 
+  // Un même topic demandé à un autre rythme (throttle_rate) = un second objet : le suivi
+  // lit le regard vite pendant le choix de la personne, lentement ensuite. Sans options,
+  // ou au même rythme, c'est toujours le premier objet.
   topic(nom, type, options = {}) {
-    if (!topics.has(nom)) {
+    const premier = topics.get(nom);
+    const autre = premier && options.throttle_rate !== undefined
+      && options.throttle_rate !== premier.options.throttle_rate;
+    const cle = autre ? `${nom}@${options.throttle_rate}` : nom;
+    if (!topics.has(cle)) {
       const topic = new TopicDurable(nom, type, options);
-      topics.set(nom, topic);
+      topics.set(cle, topic);
       if (ros) topic.rattacher();
     }
-    return topics.get(nom);
+    return topics.get(cle);
   },
 
   // Appel de service ROS. Rejetée si pas de liaison, pas de réponse ou erreur.

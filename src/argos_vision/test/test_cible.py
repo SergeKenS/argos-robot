@@ -18,6 +18,14 @@ def test_aller_retour():
                        'personnes': 2}
 
 
+def test_choix_avec_pistes():
+    texte = cible.ecrire(1.0, cible.CHOIX, personnes=2, proposee=7,
+                         pistes=[[7, 0.1, 0.2, 0.3, 0.9, 1.5], [8, 0.5, 0.2, 0.7, 0.9, None]])
+    message = cible.lire(texte)
+    assert message['mode'] == 'choix' and message['proposee'] == 7
+    assert message['pistes'][1] == [8, 0.5, 0.2, 0.7, 0.9, None]
+
+
 def test_flottants_numpy_acceptes():
     np = pytest.importorskip('numpy')
     assert cible.lire(cible.ecrire(np.float64(1.0), cible.CHERCHE, x=np.float64(0.5)))['x'] == 0.5
