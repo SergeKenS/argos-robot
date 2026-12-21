@@ -29,9 +29,11 @@ TOPIC_DESIGNER, RECOMMENCER = '/argos/regard/designer', 'choix'
 SILENCE = 0.5           # s sans message du regard : arrêt
 DEMARRAGE = 5.0         # s au plus avant son premier message
 
-# Réglages de l'essai 3 (suiveur.py), inchangés.
-DISTANCE = 1.0          # m : distance gardée (centre du robot à la personne)
-TROP_PRES = 0.8         # m : en dessous, on s'arrête toujours
+# Réglages de l'essai 3 (suiveur.py), sauf la distance.
+# Distance gardée (centre du robot à la personne) : 1,5 m depuis l'essai 8b (1 m avant) ; à
+# 1 m, la caméra ne voyait plus assez de la personne pour la détecter.
+DISTANCE = 1.5
+TROP_PRES = DISTANCE - 0.2  # m : en dessous, on s'arrête toujours
 REPARTIR = 0.3          # m : à l'arrêt, on ne repart que si elle est à DISTANCE + 0,3
 IMMOBILE = 0.15         # m/s : en dessous, la personne est considérée arrêtée
 AVANCE = 0.5            # s : on vise où elle sera (compense les retards)
@@ -48,13 +50,17 @@ PIVOT_FIN = math.radians(10)
 # Nouveau (étape 8) : elle vient vers le robot. Comme le Following Server de Nav2, le robot
 # revient à DISTANCE d'elle, en reculant ; et si derrière lui n'est pas libre, il s'écarte
 # sur le côté. Le collision_monitor (LiDAR à 360°) surveille aussi la marche arrière.
-RECULER = 0.7           # m : plus près, le robot recule ou s'écarte
-ASSEZ_LOIN = 0.9        # m : un recul commencé continue jusque-là (pas de va-et-vient)
+RECULER = DISTANCE - 0.5     # m : plus près, le robot recule ou s'écarte
+ASSEZ_LOIN = DISTANCE - 0.1  # m : un recul commencé continue jusque-là (pas de va-et-vient)
 PLACE_LIBRE = 0.25      # m : aucun point du LiDAR si près de la place visée
 # Place visée à PLACE m d'elle : Nav2 s'arrête jusqu'à 0,25 m avant (xy_goal_tolerance), le
 # robot finit donc au-delà d'ASSEZ_LOIN.
 PLACE = DISTANCE + 0.15
 COTES = (0, 30, -30, 60, -60, 90, -90)  # ° : places essayées autour d'elle, dans cet ordre
+# Chemin de recul limité à RECUL_MAX m (refait à chaque décision) : à moins de 0,5 m du but,
+# MPPI ne préfère plus la marche avant (threshold_to_consider) et recule ; plus loin, il
+# faisait demi-tour (essai en simulation, distance de 1,5 m).
+RECUL_MAX = 0.45
 
 
 def ecart_angle(robot, x, y):
@@ -128,7 +134,8 @@ class Suivre:
             place = (personne[0] + PLACE * math.cos(a), personne[1] + PLACE * math.sin(a))
             if place_libre(robot, place, points, personne):
                 self.recul = True
-                return 'reculer', face_a(robot[:2], place, personne)
+                return 'reculer', face_a(robot[:2], vers(robot[:2], place, RECUL_MAX),
+                                         personne)
         self.recul = False
         return 'arreter', 'coincé'
 
@@ -167,6 +174,15 @@ def place_libre(robot, place, points, personne):
     pres = np.hypot(points[:, 0] - place[0], points[:, 1] - place[1]) < PLACE_LIBRE
     autre = np.hypot(points[:, 0] - personne[0], points[:, 1] - personne[1]) > 0.35
     return not np.any(pres & autre)
+
+
+def vers(depart, place, longueur):
+    """Le point à « longueur » m au plus de depart, en direction de place."""
+    d = math.dist(depart, place)
+    if d <= longueur:
+        return place
+    return (depart[0] + (place[0] - depart[0]) * longueur / d,
+            depart[1] + (place[1] - depart[1]) * longueur / d)
 
 
 def face_a(depart, place, personne):

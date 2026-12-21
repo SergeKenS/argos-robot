@@ -117,7 +117,7 @@ class FauxRegard(Node):
         """Chemin de la personne en odom : devant, puis un pas de côté (là où c'est libre)."""
         x, y, cap = self.pose
         devant = min(4.5, self.libre(0.0) - 0.8)
-        if self.cas == 'approche' and self.libre(math.pi) < 1.4:
+        if self.cas == 'approche' and self.libre(math.pi) < 2.0:
             raise SystemExit(f'Pas assez de place derrière ({self.libre(math.pi):.1f} m).')
         if devant < 2.0:
             raise SystemExit(f'Pas assez de place devant le robot ({devant + 0.8:.1f} m).')

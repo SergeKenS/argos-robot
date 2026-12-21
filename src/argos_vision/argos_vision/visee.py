@@ -41,7 +41,9 @@ VERIFIER = 0.5                      # s : durée d'un coup d'œil demandé par e
 HAUTEUR_VISEE = 0.85                # m au-dessus de la caméra : le torse, personne debout
 SOUS_LE_SOMMET = 0.30               # m : accroupie ou penchée, on vise sous sa tête
 DEBOUT = 1.5                        # m au-dessus de la caméra : sommet supposé, s'il est coupé
-LEVEE = (5.0, 35.0)                 # ° : hauteur de la tête, au plus bas et au plus haut
+# Hauteur de la tête (°), au plus bas et au plus haut : 45 = limite de la tourelle (35
+# avant l'essai 8b : de près, la caméra ne voyait plus la personne).
+LEVEE = (5.0, 45.0)
 CHOIX = 2.0                         # m : pendant le choix, la tête vise le torse à cette distance
 
 

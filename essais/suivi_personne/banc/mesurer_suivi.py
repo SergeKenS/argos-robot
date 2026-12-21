@@ -8,6 +8,8 @@ dans ~/argos_essais/suivi (hors du dépôt).
 
 Mesuré :
   - la personne : distance (vue par le robot), part des images où elle est suivie et sûre ;
+  - la reconnaissance : pendant une recherche, part des images où quelqu'un est vu sans être
+    reconnu, et sa meilleure preuve (positive = reconnue ; seuil de reprise, bonne_personne) ;
   - la tête : écart au centre de l'image, temps en butée ;
   - le corps : vitesses, accélération (98 %), va-et-vient de la vitesse (une personne qui
     marche puis s'arrête en donne un ; plus = le robot hésite), inversions de rotation ;
@@ -179,6 +181,18 @@ def bilan(e, debut, fin, cpu):
             pertes.append(t - en_cours)
             en_cours = None
     r['pertes'] = len(pertes) + (en_cours is not None)
+    # Recherche : quelqu'un est dans l'image, mais pas reconnu ?
+    cherche = [c for c in analyses if c['mode'] == cible.CHERCHE]
+    vus = [c for c in cherche if c.get('personnes')]
+    if cherche:
+        r['cherche_quelqu_un_vu_pct'] = round(100 * len(vus) / len(cherche))
+    preuves = [c['preuve'] for c in vus if isinstance(c.get('preuve'), (int, float))]
+    if preuves:
+        r['cherche_preuve_mediane'] = round(float(np.median(preuves)), 3)
+        r['cherche_preuve_max'] = round(max(preuves), 3)
+    suivies_preuve = [c['preuve'] for c in suivies if isinstance(c.get('preuve'), (int, float))]
+    if suivies_preuve:
+        r['suit_preuve_mediane'] = round(float(np.median(suivies_preuve)), 3)
     if pertes:
         r['perte_max_s'] = round(max(pertes), 1)
     silences = np.diff([t for t, _ in entre(e.cibles, debut, fin)])

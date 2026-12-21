@@ -96,6 +96,7 @@ def test_la_plus_proche_est_suivie_au_centre():
     analyse, messages = analyser([(580, 100, 120, 500, 0.9)], n=5)
     m = messages[-1]
     assert m['mode'] == cible.SUIT and m['sure'] and m['personnes'] == 1
+    assert isinstance(m['preuve'], float)           # pour les mesures (mesurer_suivi.py)
     # Mur à 2 m du LiDAR ; la distance se compte depuis la caméra, 8 cm plus en arrière.
     assert m['distance'] == pytest.approx(2.0 + LIDAR_X - CAMERA_X, abs=0.02)
     # Cadre au centre de l'image : la caméra regarde DECALAGE à gauche, depuis CAMERA_Y.
@@ -103,7 +104,7 @@ def test_la_plus_proche_est_suivie_au_centre():
     assert m['y'] == pytest.approx(CAMERA_Y + m['distance'] * math.tan(DECALAGE), abs=0.01)
     assert abs(m['ecart']) < math.degrees(60 / FOCALE)
     gauche, haut = analyse.viser(0.5, (0.0, 0.0, 0.0), (0.0, 0.0))
-    assert abs(gauche) < 3 and 5 <= haut <= 35
+    assert abs(gauche) < 3 and 5 <= haut <= 45
 
 
 def test_perdue_puis_cherchee_position_gardee():

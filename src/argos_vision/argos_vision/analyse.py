@@ -142,6 +142,8 @@ class Analyse:
             if i is None:
                 return self.choix(heure, vus)
         champs = {'personnes': len(vus)}
+        if self.bonne.visibles:                         # pour les mesures : reconnue ou pas
+            champs['preuve'] = float(max(p.preuve for p in self.bonne.visibles))
         if i is not None:
             cadre, _, d = vus[i]
             angle = milieu(cadre, d, levee)

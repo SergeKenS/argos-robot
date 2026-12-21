@@ -74,33 +74,39 @@ def test_doute_on_s_arrete():
 
 
 def test_trop_pres_on_s_arrete():
-    assert Suivre().decider(0.0, vue(0.7, 0.0), ROBOT, None, True) == ('arreter', 'assez près')
+    entre = (suivre.RECULER + suivre.TROP_PRES) / 2     # trop près, pas assez pour reculer
+    assert Suivre().decider(0.0, vue(entre, 0.0), ROBOT, None, True) == ('arreter', 'assez près')
 
 
 def test_elle_vient_trop_pres_il_recule_face_a_elle():
-    action = Suivre().decider(0.0, vue(0.5, 0.0), ROBOT, None, False)
+    pres = suivre.RECULER - 0.2
+    action = Suivre().decider(0.0, vue(pres, 0.0), ROBOT, None, False)
     assert action[0] == 'reculer'
     chemin = action[1]
-    assert chemin[-1][:2] == pytest.approx((0.5 - suivre.PLACE, 0.0))        # derrière
+    # Vers la place à PLACE m d'elle, droit derrière, par morceaux de RECUL_MAX au plus.
+    assert chemin[-1][:2] == pytest.approx((-suivre.RECUL_MAX, 0.0))
     assert all(abs(cap) < 0.01 for _, _, cap in chemin)    # toujours tourné vers elle
 
 
 def test_elle_arrive_vite_il_recule_avant():
-    # 0,9 m mais à 0,8 m/s vers lui : dans 0,5 s, à 0,5 m. Il recule déjà.
-    action = Suivre().decider(0.0, vue(0.9, 0.0, vx=-0.8), ROBOT, None, False)
+    # 0,2 m au-delà du seuil, mais à 0,8 m/s vers lui : dans 0,5 s, 0,2 m en deçà. Il recule.
+    action = Suivre().decider(0.0, vue(suivre.RECULER + 0.2, 0.0, vx=-0.8), ROBOT, None, False)
     assert action[0] == 'reculer'
-    assert action[1][-1][0] == pytest.approx(0.5 - suivre.PLACE)
+    assert action[1][-1][0] == pytest.approx(-suivre.RECUL_MAX)
 
 
 def test_recul_continue_jusqu_a_assez_loin():
     decision = Suivre()
-    assert decision.decider(0.0, vue(0.6, 0.0), ROBOT, None, False)[0] == 'reculer'
-    assert decision.decider(0.2, vue(0.8, 0.0), ROBOT, None, True)[0] == 'reculer'
-    assert decision.decider(0.4, vue(0.95, 0.0), ROBOT, None, True) == ('arreter', 'assez près')
+    r, a = suivre.RECULER, suivre.ASSEZ_LOIN
+    assert decision.decider(0.0, vue(r - 0.1, 0.0), ROBOT, None, False)[0] == 'reculer'
+    assert decision.decider(0.2, vue(a - 0.1, 0.0), ROBOT, None, True)[0] == 'reculer'
+    assert decision.decider(0.4, vue(a + 0.05, 0.0), ROBOT, None, True) == (
+        'arreter', 'assez près')
 
 
 def test_recul_meme_en_cas_de_doute():
-    assert Suivre().decider(0.0, vue(0.5, 0.0, sure=False), ROBOT, None, False)[0] == 'reculer'
+    pres = suivre.RECULER - 0.2
+    assert Suivre().decider(0.0, vue(pres, 0.0, sure=False), ROBOT, None, False)[0] == 'reculer'
 
 
 def test_mur_derriere_il_s_ecarte_sur_le_cote():
@@ -108,8 +114,8 @@ def test_mur_derriere_il_s_ecarte_sur_le_cote():
     action = Suivre().decider(0.0, vue(0.5, 0.0), ROBOT, mur, False)
     assert action[0] == 'reculer'
     x, y, cap = action[1][-1]
-    assert math.dist((x, y), (0.5, 0.0)) == pytest.approx(suivre.PLACE)
-    assert abs(y) > 0.3 and x > -0.35                       # à côté, pas dans le mur
+    assert math.hypot(x, y) == pytest.approx(suivre.RECUL_MAX)
+    assert abs(y) > 0.2 and x > -0.35                       # vers le côté, pas dans le mur
     assert cap == pytest.approx(math.atan2(-y, 0.5 - x))    # tourné vers elle
 
 
@@ -375,7 +381,8 @@ def test_un_chemin_par_seconde_et_chemin_tardif_ignore(robot, role):
         nav.voir(vue(3.0, 0.0, t=nav.t, mode='cherche', age=1.0))
         role.tic()
     assert nav.appels.count('planifier') == 1
-    nav.voir(vue(0.7, 0.0, t=nav.t + DECISION))      # elle revient tout près : arrêt
+    entre = (suivre.RECULER + suivre.TROP_PRES) / 2
+    nav.voir(vue(entre, 0.0, t=nav.t + DECISION))    # elle revient tout près : arrêt
     attendre(robot, role, DECISION)
     nav.rappel([(0.0, 0.0), (3.0, 0.0)])            # le chemin demandé avant arrive
     assert 'suivre' not in nav.appels

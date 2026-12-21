@@ -112,7 +112,7 @@ function afficherCible(texte) {
       : ["Qui suivre ?", "Personne en vue : placez-vous devant le robot, à 1 ou 2 m."],
     cherche: ["Il vous cherche", "Mettez-vous face à lui, à moins de 5 m."],
     suit: cible.sure === false ? ["Il hésite", "Il vous regarde sans avancer : est-ce bien vous ?"]
-      : ["Il vous suit", "Il garde environ 1 m. STOP l'arrête tout de suite."],
+      : ["Il vous suit", "Il garde environ 1,5 m. STOP l'arrête tout de suite."],
   };
   const [titre, aide] = titres[cible.mode] || ["…", ""];
   $("suivi-titre").textContent = titre;

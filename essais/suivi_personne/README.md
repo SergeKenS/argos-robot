@@ -222,6 +222,18 @@ environ 1 m, sans à-coups visibles, puis l'a perdue dans un couloir sombre. Cor
 - À voir : la perte dans le noir (luminosité) ; le robot qui ne la retrouvait plus, sans doute
   appris sur ses pieds (à revoir avec la tête levée).
 
+**8b (2026-12-21), salle éclairée.** Suivi de 114 s, fin « personne perdue ». Recul vu
+(jamais sous 0,46 m), 0,67 m/s au plus, 2,4 cœurs (60 % du Pi, attendu : détection à
+10 images/s ; Nav2 sans alerte). 17 pertes, presque toutes à moins de 1 m : la caméra n'y
+détectait plus personne (34° de champ en hauteur, tête bridée à 35°). Une fois perdue, la
+personne n'était plus reprise, même devant le robot. Corrigé ensuite :
+- distance gardée 1,5 m (1 m avant), seuils qui en dépendent recalculés ; tête jusqu'à 45° ;
+- recul par morceaux de 0,45 m : avec un chemin plus long, MPPI préférait la marche avant et
+  faisait demi-tour (vu en simulation). Simulation `approche` : recul de 1,17 m sans tourner,
+  jamais sous 0,86 m, fin à 1,47 m ; `marche` 1,69 m, `cachee` 1,82 m ;
+- à mesurer : le regard publie la meilleure preuve de reconnaissance (`preuve`) ;
+  `mesurer_suivi.py` dit si quelqu'un est vu sans être reconnu pendant une recherche.
+
 ### Coordination tête + corps (étapes 6 à 8)
 
 Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les
