@@ -90,8 +90,11 @@ src/
 │   │   ├── roles/               les modes du robot
 │   │   │   ├── service.py, cartographie.py  ✔
 │   │   │   ├── manuel.py        ✔
-│   │   │   └── suivi.py, observation.py     ○
-│   │   └── competences/         ○ (avec le LiDAR)
+│   │   │   ├── suivi.py         ✔ suivre une personne (simulation ; Argos : étape 8)
+│   │   │   └── observation.py   ○
+│   │   └── competences/         savoir-faire réutilisables
+│   │       ├── suivre.py        ✔ où aller pour suivre quelqu'un, sans carte, sans ROS
+│   │       └── nav_libre.py     ✔ Nav2 sans carte piloté sans attendre (prêté aux rôles)
 │   ├── config/   nav2_params.yaml, nav2_robot.yaml, slam_robot.yaml ✔,
 │   │             garde_manuel.yaml ✔ (Manuel avec LiDAR), nav2_suivi.yaml
 │   ├── launch/   autonomie.launch.py ✔ (commun : Nav2, garde, répartiteur, page),

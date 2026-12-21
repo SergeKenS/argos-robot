@@ -304,6 +304,9 @@ def faux_rclpy():
         'nav2_simple_commander.robot_navigator': types.SimpleNamespace(
             BasicNavigator=Navigateur, TaskResult=Resultat),
         'argos_mission.cycle_de_vie': faux_cycle_de_vie(),
+        # Suivi d'une personne : pas encore sur la page (étape 7d), outils inertes.
+        'argos_mission.competences.nav_libre': types.SimpleNamespace(
+            NavLibre=lambda noeud: types.SimpleNamespace()),
     }
 
 

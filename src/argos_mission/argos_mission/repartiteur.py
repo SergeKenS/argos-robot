@@ -72,13 +72,15 @@ from argos_mission import cycle_de_vie
 from argos_mission import protocole
 from argos_mission import systeme
 from argos_mission.cartes import Cartes, ORIGINE
+from argos_mission.competences.nav_libre import NavLibre
 from argos_mission.roles.cartographie import Cartographie
 from argos_mission.roles.manuel import Manuel
 from argos_mission.roles.service import Service
+from argos_mission.roles.suivi import Suivi
 from argos_mission.sante import Sante
 
 # Les rôles du robot. En ajouter un = une ligne ici.
-ROLES = [Service, Cartographie, Manuel]
+ROLES = [Service, Cartographie, Manuel, Suivi]
 
 # Le rôle actif est appelé au plus tant de fois par seconde (tic) : assez pour la
 # tête et le corps, sans calcul inutile. (L'ancienne limite de l'ESP32, 25 ordres/s,
@@ -232,6 +234,8 @@ class Repartiteur(BasicNavigator):
         self.create_subscription(Twist, '/argos/manuel/corps', self.recevoir_conduite, 10)
         self.create_subscription(Odometry, 'odom', self.recevoir_odometrie, 10)
         self.create_subscription(Vector3, '/argos/tete/angles', self.recevoir_angles, qos_dernier)
+        # Rôle Suivi : Nav2 sans carte et ce que voit le regard (competences/nav_libre.py).
+        self.nav_libre = NavLibre(self)
         self.create_subscription(String, '/argos/tete/etat', self.recevoir_etat_tete, qos_dernier)
         # LiDAR : seulement l'heure du dernier scan. raw=True : le message n'est pas
         # décodé (aucun calcul sur les 500 mesures du tour).

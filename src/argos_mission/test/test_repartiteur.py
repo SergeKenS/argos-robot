@@ -201,6 +201,9 @@ def robot(tmp_path, monkeypatch):
         'std_msgs': faux_module('std_msgs'),
         'std_msgs.msg': faux_module('std_msgs.msg', String=Objet),
         'argos_mission.cycle_de_vie': cycle,
+        # Outils du suivi (vrai code testé dans test_suivi.py).
+        'argos_mission.competences.nav_libre': faux_module(
+            'argos_mission.competences.nav_libre', NavLibre=lambda noeud: Objet()),
     }
     for nom, module in faux.items():
         monkeypatch.setitem(sys.modules, nom, module)

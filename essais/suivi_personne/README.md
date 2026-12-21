@@ -136,6 +136,27 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - Corrigé en route : la tourelle immobile ne republie son angle que toutes les 2 s (et non
   chaque seconde) ; le regard n'exige donc qu'un angle de moins de 3 s.
 
+**7c, en simulation (2026-12-20) : réussi.** Rôle `Suivi` (commande « suivre », état SUIVI),
+décision `competences/suivre.py` (celle de l'essai 3, plus le pivot à l'arrêt), Nav2 sans
+carte piloté sans attendre par `competences/nav_libre.py`. Tests : `test/test_suivi.py`.
+Essai : tout Argos en simulation, **non placé** ; `banc/faux_regard.py` joue la page et le
+regard (personne virtuelle, champ de 66° de chaque côté, 5 m au plus).
+
+| Cas | Résultat |
+|---|---|
+| `marche` : 4,5 m tout droit, arrêt, pas de côté de 1,2 m, STOP | 1,17 m derrière elle (médiane) ; corps tourné de 50° au pas de côté ; déjà arrêté au STOP |
+| `cachee` : cachée 3 s en marchant | va où elle a disparu (2 chemins du planificateur), la cherche, la reprend : 1,45 m |
+| `perdue` : cachée pour de bon | va, cherche 14 s, « personne perdue de vue », robot arrêté |
+| `muet` : le regard se tait | freiné et arrêté en 1,0 s ; suivi fini 3 s après |
+| `sans_page` : page jamais signalée | ne roule pas ; suivi fini à 5 s |
+
+- Corrigé grâce à l'essai : le planificateur du suivi n'était jamais activé (un freinage
+  rendait « périmée » la réponse qui l'activait) ; sans page, le robot roulait pendant les
+  5 s d'attente. Les deux ont leur test.
+- Après un suivi, pas de placement exigé : AMCL suit le mouvement si le robot était placé ;
+  le journal rappelle de vérifier la position avant un trajet du Service.
+- Pas simulé : la vraie reconnaissance (toujours juste ici), la personne vue par le LiDAR.
+
 ### Coordination tête + corps (étapes 6 à 8)
 
 Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les
@@ -152,7 +173,7 @@ retard au lieu de 0,03.
 | Personne cachée | regarde où elle a disparu, puis cherche de ce côté | y va ; ne tourne qu'ensuite |
 
 - La tête et le corps utilisent la même position prédite : celle de `Cible` (`visee.py`),
-  publiée par le nœud « regard » (étape 7b). `Personne` (`suiveur.py`, banc) sera remplacée en 7c.
+  publiée par le nœud « regard » (étape 7b), que lit le rôle Suivi (étape 7c).
 - Repère de la balle : 34 px d'écart médian pour un objet à 50-100 °/s, soit environ 4,5°.
 - La fluidité se mesure : écart de la tête, butées, inversions de sens du corps. L'essai 3
   ne l'a pas fait, et la tête n'y était pas simulée.
@@ -296,6 +317,9 @@ Relancer :
 - sans Gazebo (Docker suffit) : `bash banc/serie.sh 3 > res.txt && python banc/bilan.py res.txt`
 - dans Gazebo (PC Ubuntu), depuis `banc/`, deux terminaux en `export ROS_DOMAIN_ID=42` :
   `ros2 launch gazebo.launch.py cas:=porte`, puis `python3 banc.py porte --gazebo`
+- le vrai rôle Suivi (7c), PC Ubuntu, `export ROS_DOMAIN_ID=42` : simulation d'Argos lancée
+  (`argos.launch.py`), puis `python3 banc/faux_regard.py marche` (ou `cachee`, `perdue`,
+  `muet`, `sans_page`)
 
 ## Étape 4 : enregistrer de vraies personnes
 

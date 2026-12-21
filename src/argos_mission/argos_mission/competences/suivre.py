@@ -1,0 +1,137 @@
+"""Compétence « suivre » : où aller pour suivre une personne, sans carte. Sans ROS.
+
+Reprend la décision de l'essai 3 (essais/suivi_personne/suiveur.py : 8 cas sur 8 en
+simulation, banc 2D et Gazebo), avec la position que publie le nœud « regard »
+(/argos/regard/cible, déjà filtrée : la tête et le corps suivent la même). Tout est dans le
+repère des roues (odom) : ni carte ni placement.
+
+decider() renvoie :
+  ('droit', points)            passage libre : chemin à donner au contrôleur de Nav2
+  ('planifier', cible, garde)  passage bloqué ou personne cachée : demander un chemin au
+                               planificateur du suivi, puis le couper avec couper()
+  ('chercher', sens)           arrivé là où elle a disparu : tourner sur place (+1 à gauche)
+  ('pivoter', sens)            à l'arrêt, elle part sur le côté : le corps tourne pour aider
+                               la tête (jamais en route : là, Nav2 conduit seul)
+  ('arreter', raison)          assez près, doute sur la personne, ou perdue
+  None                         rien à changer
+"""
+import math
+
+import numpy as np
+
+# Format du message du regard : mêmes valeurs que argos_vision/cible.py (vérifié par
+# test_suivi.py ; argos_mission ne dépend pas d'argos_vision, absent en simulation).
+SUIT, CHERCHE, CHARGEMENT, PANNE = 'suit', 'cherche', 'chargement', 'panne'
+SILENCE = 0.5           # s sans message du regard : arrêt
+DEMARRAGE = 5.0         # s au plus avant son premier message
+
+# Réglages de l'essai 3 (suiveur.py), inchangés.
+DISTANCE = 1.0          # m : distance gardée (centre du robot à la personne)
+TROP_PRES = 0.8         # m : en dessous, on s'arrête toujours
+REPARTIR = 0.3          # m : à l'arrêt, on ne repart que si elle est à DISTANCE + 0,3
+IMMOBILE = 0.15         # m/s : en dessous, la personne est considérée arrêtée
+AVANCE = 0.5            # s : on vise où elle sera (compense les retards)
+CACHEE = 0.8            # s sans la voir : on va où elle a disparu
+GARDE_CACHEE = 0.15     # m : distance gardée à cet endroit
+RECHERCHE = 14.0        # s : un tour complet à 0,5 rad/s, puis « perdue »
+OUBLI = 3.0             # s sans la voir : sa vitesse d'avant ne vaut plus rien
+DEMI_PASSAGE = 0.16     # m : demi-largeur à trouver libre pour aller tout droit
+PAS = 0.05              # m entre deux points du chemin
+# Nouveau (étape 7c) : à l'arrêt, le corps se tourne vers elle quand elle s'écarte. La tête
+# voit à ±66° du corps (38° de tête + 28° d'image) : on tourne avant d'y arriver.
+PIVOT_DEBUT = math.radians(35)
+PIVOT_FIN = math.radians(10)
+
+
+def ecart_angle(robot, x, y):
+    """Angle (rad, gauche +) de (x, y) vu du robot (x, y, cap), entre -pi et pi."""
+    return math.remainder(math.atan2(y - robot[1], x - robot[0]) - robot[2], 2 * math.pi)
+
+
+class Suivre:
+    """Décisions successives d'un suivi (garde la recherche et le pivot en cours)."""
+
+    def __init__(self):
+        self.recherche = None       # (début, sens) de la recherche en cours
+        self.pivot = None           # sens du pivot en cours (+1 gauche), ou None
+
+    def decider(self, t, cible, robot, points, en_route):
+        """Décision à l'heure t (même horloge que cible['t']).
+
+        cible : dernier message du regard (dict), ou None ; robot : (x, y, cap) en odom ;
+        points : points du LiDAR en odom (n x 2) ; en_route : un chemin est suivi.
+        """
+        if cible is None or 'x' not in cible:
+            return None
+        x, y = cible['x'], cible['y']
+        age = cible.get('age', 0.0) + max(0.0, t - cible['t'])
+        vx, vy = (cible.get('vx', 0.0), cible.get('vy', 0.0)) if age < OUBLI else (0.0, 0.0)
+        if cible['mode'] == SUIT:
+            self.recherche = None
+            if not cible.get('sure'):
+                self.pivot = None
+                return 'arreter', 'doute'           # la regarder, sans avancer vers elle
+        vitesse = math.hypot(vx, vy)
+        distance = math.dist(robot[:2], (x, y))
+        cachee = age > CACHEE
+        if cachee and (self.recherche or distance < 0.5):
+            self.pivot = None
+            if self.recherche is None:
+                ecart = math.atan2(vy, vx) - robot[2]
+                self.recherche = (t, 1 if math.sin(ecart) >= 0 else -1)
+            if t - self.recherche[0] > RECHERCHE:
+                return 'arreter', 'perdue'
+            return 'chercher', self.recherche[1]
+        if not cachee:
+            arretee = vitesse < IMMOBILE
+            if distance < TROP_PRES or (arretee and distance < DISTANCE + 0.1):
+                return self.a_l_arret(robot, x, y, en_route, ('arreter', 'assez près'))
+            if arretee and not en_route and distance < DISTANCE + REPARTIR:
+                return self.a_l_arret(robot, x, y, en_route, None)
+        self.pivot = None
+        devant = AVANCE + min(age, 1.0) if vitesse > 0.12 else 0.0
+        but = (float(x + vx * devant), float(y + vy * devant))
+        if cachee:
+            return 'planifier', but, GARDE_CACHEE
+        if not passage_libre(robot, but, points, (x, y)):
+            return 'planifier', but, DISTANCE
+        return 'droit', couper([robot[:2], but], but, DISTANCE)
+
+    def a_l_arret(self, robot, x, y, en_route, sinon):
+        """Assez près : s'arrêter ; une fois arrêté, pivoter si elle s'écarte sur le côté."""
+        if en_route:
+            self.pivot = None
+            return 'arreter', 'assez près'
+        ecart = ecart_angle(robot, x, y)
+        if self.pivot is not None and abs(ecart) < PIVOT_FIN:
+            self.pivot = None
+            return 'arreter', 'face à elle'
+        if self.pivot is None and abs(ecart) > PIVOT_DEBUT:
+            self.pivot = 1 if ecart > 0 else -1
+        return ('pivoter', self.pivot) if self.pivot is not None else sinon
+
+
+def passage_libre(robot, cible, points, personne):
+    """Vrai si le LiDAR ne voit rien sur la ligne droite (la personne elle-même exclue)."""
+    longueur = math.dist(robot[:2], cible)
+    if points is None or len(points) == 0 or longueur < PAS:
+        return True
+    ux, uy = (cible[0] - robot[0]) / longueur, (cible[1] - robot[1]) / longueur
+    dx, dy = points[:, 0] - robot[0], points[:, 1] - robot[1]
+    le_long, de_cote = dx * ux + dy * uy, np.abs(dy * ux - dx * uy)
+    autre = np.hypot(points[:, 0] - personne[0], points[:, 1] - personne[1]) > 0.35
+    return not np.any((le_long > 0.1) & (le_long < longueur) & (de_cote < DEMI_PASSAGE) & autre)
+
+
+def couper(points, cible, garde):
+    """Chemin en points (x, y, cap) tous les 5 cm, arrêté à « garde » mètres de la cible."""
+    fin = []
+    for a, b in zip(points, points[1:]):
+        n = max(1, int(math.dist(a, b) / PAS))
+        fin += [(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for j in range(n)]
+    while len(fin) > 3 and math.dist(fin[-1], cible) < garde:
+        fin.pop()
+    if len(fin) < 4:
+        return []                   # déjà arrivé
+    suivants = fin[1:] + [cible]
+    return [(x, y, math.atan2(sy - y, sx - x)) for (x, y), (sx, sy) in zip(fin, suivants)]
