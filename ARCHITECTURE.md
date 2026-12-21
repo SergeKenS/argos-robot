@@ -118,7 +118,8 @@ src/
         ├── noyau/               ✔ liaison.js (seul à utiliser ROSLIB), robot.js (ce que la
         │                          page sait du robot), commandes.js (envoi + suivi), textes.js
         ├── ui/                  ✔ toasts.js, sante.js (témoins), dialogue.js, clavier.js, journal.js
-        ├── panneaux/            ✔ un fichier par rôle : service.js, cartographie.js, manuel.js
+        ├── panneaux/            ✔ un fichier par rôle : service.js, cartographie.js, manuel.js,
+        │                          suivi.js (« Suis-moi », STOP)
         ├── outils/              ✔ carte.js, croix.js, joystick.js, flux.js, tete.js
         └── polices/             ✔ copies locales (la page marche sans Internet)
     serveur_page.py          ✔ sert web/ (port 8080), fichiers revérifiés à chaque chargement

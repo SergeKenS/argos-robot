@@ -332,17 +332,19 @@ function initialiserCamera() {
   piloteTete = new PiloteTete({
     elementCroix: $("service-croix-tete"),
     elementJoystick: $("service-joystick-tete"),
-    permis: () => cameraOuverte && robot.connecte && robot.vivant === true && robot.visible === "service",
+    // Pendant un suivi, la tête appartient au regard (nœud « regard ») : pas à la page.
+    permis: () => cameraOuverte && robot.connecte && robot.vivant === true && robot.visible === "service"
+      && robot.etat.mode !== "SUIVI",
   });
 
   $("btn-camera").addEventListener("click", () => ouvrirCamera(!cameraOuverte));
-  $("btn-service-recentrer").addEventListener("click", () => teteDuRobot().recentrer());
+  $("btn-service-recentrer").addEventListener("click", recentrer);
 
   // Clavier (ui/clavier.js) : I J K L et R, seulement bloc ouvert.
   clavier.enregistrer("service", {
     appuyer(code) {
       if (!cameraOuverte) return false;
-      if (code === "KeyR") { teteDuRobot().recentrer(); return true; }
+      if (code === "KeyR") { recentrer(); return true; }
       return piloteTete.touche(code, true);
     },
     prend: (code) => cameraOuverte && piloteTete.prend(code),
@@ -366,7 +368,11 @@ function majCamera() {
   if (robot.visible !== "service") return;   // l'autre panneau gère la tête
   const enVeille = robot.etat.mode === "VEILLE";
   const regarde = cameraOuverte && robot.connecte && !document.hidden && !enVeille;
-  piloteTete.actif = regarde;
+  const suivi = robot.etat.mode === "SUIVI";
+  piloteTete.actif = regarde && !suivi;
+  if (suivi) relacherTete();
+  $("service-aide-tete").hidden = !suivi;
+  $("btn-service-recentrer").disabled = suivi;
   if (regarde) {
     flux.demarrer();
     teteDuRobot().suivreAngles(afficherAngles);
@@ -380,6 +386,11 @@ function majCamera() {
   } else if (cameraOuverte && enVeille) {
     $("service-message-video").textContent = "ROBOT EN VEILLE · UNE COMMANDE LE RÉVEILLE";
   }
+}
+
+// Recentrer : pas pendant un suivi (la tête suit la personne).
+function recentrer() {
+  if (robot.etat.mode !== "SUIVI") teteDuRobot().recentrer();
 }
 
 function relacherTete() {

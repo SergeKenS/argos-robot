@@ -46,7 +46,7 @@ import yaml
 
 RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 DOSSIER_WEB = os.path.join(RACINE, 'src', 'argos_web', 'web')
-for paquet in ('argos_mission', 'argos_base'):
+for paquet in ('argos_mission', 'argos_base', 'argos_vision'):
     sys.path.insert(0, os.path.join(RACINE, 'src', paquet))
 
 
@@ -304,9 +304,7 @@ def faux_rclpy():
         'nav2_simple_commander.robot_navigator': types.SimpleNamespace(
             BasicNavigator=Navigateur, TaskResult=Resultat),
         'argos_mission.cycle_de_vie': faux_cycle_de_vie(),
-        # Suivi d'une personne : pas encore sur la page (étape 7d), outils inertes.
-        'argos_mission.competences.nav_libre': types.SimpleNamespace(
-            NavLibre=lambda noeud: types.SimpleNamespace()),
+        'argos_mission.competences.nav_libre': types.SimpleNamespace(NavLibre=NavLibreFactice),
     }
 
 
@@ -551,6 +549,95 @@ def lire_grille(chemin_yaml):
                             'orientation': {'x': 0.0, 'y': 0.0, 'z': 0.0, 'w': 1.0}}},
         'data': data,
     }
+
+
+class NavLibreFactice:
+    """competences/nav_libre.py factice : le vrai rôle Suivi s'en sert ; il fait rouler le
+    corps simulé par cmd_vel_nav (sans Nav2 : tout droit vers la personne)."""
+
+    def __init__(self, noeud):
+        """Écoute le regard (seulement retenu pendant un suivi)."""
+        self.pret, self.actif, self.trajet = True, False, False
+        self.cible = self.heure_cible = None
+        self.vitesse = Editeur('cmd_vel_nav')
+        BUS.abonner(noeud, '/argos/regard/cible', self.recevoir_cible)
+
+    def recevoir_cible(self, m):
+        if self.actif:
+            self.cible, self.heure_cible = json.loads(m.data), time.time()
+
+    def demarrer(self):
+        self.actif, self.trajet = True, False
+        self.cible = self.heure_cible = None
+
+    def arreter(self):
+        self.freiner()
+        self.actif = False
+
+    def rouler(self, avance, rotation):
+        self.vitesse.publish(Msg(linear=Msg(x=avance), angular=Msg(z=rotation)))
+
+    def freiner(self):
+        self.trajet = False
+        self.rouler(0.0, 0.0)
+
+    def suivre(self, points):
+        if self.actif and points:
+            self.trajet = True
+            x, y, cap = CORPS.x, CORPS.y, CORPS.t
+            ecart = math.remainder(math.atan2(points[-1][1] - y, points[-1][0] - x) - cap,
+                                   2 * math.pi)
+            self.rouler(0.4, 2.0 * ecart)
+
+    def planifier(self, but, rappel):
+        rappel([(CORPS.x, CORPS.y), but])
+        return True
+
+    def tourner(self, rotation):
+        self.trajet = False
+        self.rouler(0.0, rotation)
+
+    def en_route(self):
+        return self.trajet
+
+    def pose(self):
+        return (CORPS.x, CORPS.y, CORPS.t)
+
+    def points(self):
+        return None
+
+    def heure(self):
+        return time.time()
+
+
+class RegardFactice:
+    """Nœud « regard » factice : pendant un suivi, une personne immobile, 2,5 m devant
+    le robot au départ. Pannes pour les tests : mode = 'panne', 'cherche' ou 'muet'."""
+
+    def __init__(self, etat):
+        """etat() : état publié par le répartiteur."""
+        self.etat, self.mode, self.personne = etat, 'suit', None
+        threading.Thread(target=self.boucle, daemon=True).start()
+
+    def boucle(self):
+        from argos_vision import cible
+        while not ARRET.is_set():
+            time.sleep(0.1)
+            if not (self.etat() or '').startswith('SUIVI'):
+                self.personne = None
+                continue
+            if self.personne is None:
+                self.personne = (CORPS.x + 2.5 * math.cos(CORPS.t),
+                                 CORPS.y + 2.5 * math.sin(CORPS.t))
+            if self.mode == 'muet':
+                continue
+            x, y = self.personne
+            champs = {} if self.mode == 'panne' else {
+                'x': x, 'y': y, 'vx': 0.0, 'vy': 0.0, 'personnes': 1,
+                'age': 0.0 if self.mode == 'suit' else 1.0}
+            if self.mode == 'suit':
+                champs.update(sure=True, distance=math.hypot(x - CORPS.x, y - CORPS.y))
+            BUS.publier(cible.TOPIC, Msg(data=cible.ecrire(time.time(), self.mode, **champs)))
 
 
 def publier_carte(chemin_yaml):
@@ -913,6 +1000,7 @@ def demarrer(port_page=8080, port_rosbridge=9090, port_camera=8081, place=False,
                 serveur_http(port_camera, Camera)]
     factice = Factice(repartiteur, etat, rosbridge, serveurs)
     factice.repartiteur_suspendu = suspendu
+    factice.regard = RegardFactice(lambda: repartiteur.etat_publie)
     return factice
 
 

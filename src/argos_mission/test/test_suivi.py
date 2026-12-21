@@ -127,11 +127,10 @@ class FauxNavLibre:
     """Les outils de nav_libre, sans ROS : chaque appel est noté dans self.appels."""
 
     def __init__(self):
-        """Heure 100 s, page présente, rien vu encore, planificateur prêt."""
+        """Heure 100 s, rien vu encore, planificateur prêt."""
         self.t = 100.0
         self.appels = []
         self.cible = self.heure_cible = None
-        self.heure_presence = self.t
         self.pret = True
         self.route = False
         self.rappel = None
@@ -149,8 +148,8 @@ class FauxNavLibre:
         return self.route
 
     def voir(self, cible):
-        """Le regard publie cible ; la page signale sa présence au même moment."""
-        self.cible, self.heure_cible, self.heure_presence = cible, self.t, self.t
+        """Le regard publie cible."""
+        self.cible, self.heure_cible = cible, self.t
 
     def demarrer(self):
         self.appels.append('demarrer')
@@ -200,12 +199,11 @@ def role(robot):
 
 
 def attendre(robot, role, duree):
-    """Fait passer duree secondes, une décision toutes les DECISION s ; la page reste là."""
+    """Fait passer duree secondes, une décision toutes les DECISION s."""
     nav = robot.nav_libre
     fin = nav.t + duree
     while nav.t < fin - 1e-9:
         nav.t += DECISION
-        nav.heure_presence = nav.t
         role.tic()
 
 
@@ -223,15 +221,15 @@ def test_regard_muet_au_depart_fin(robot, role):
     assert robot.nav_libre.appels[-1] == 'arreter'
 
 
-def test_page_absente_fin(robot, role):
+def test_autonome_sans_page(robot, role):
+    # Le robot est autonome : une fois lancé, le suivi ne dépend pas de la page (décision
+    # du 2026-12-20). Seul le regard compte : la personne est le signe de présence.
     nav = robot.nav_libre
-    nav.heure_presence = None
     for _ in range(40):
         nav.t += DECISION
-        nav.cible, nav.heure_cible = vue(3.0, 0.0, t=nav.t), nav.t
+        nav.voir(vue(3.0, 0.0, t=nav.t))
         role.tic()
-    assert role.etat() is None and 'page' in robot.messages[-1][1]
-    assert 'suivre' not in nav.appels               # sans page, jamais roulé (simulation)
+    assert role.etat() == 'SUIVI' and nav.appels.count('suivre') == 40
 
 
 def test_panne_du_regard_fin(robot, role):

@@ -7,8 +7,7 @@ Un rôle n'importe pas ROS : le répartiteur crée cet objet et le prête au rô
   follow_path                 : contrôleur (MPPI), le même que pour le Service
   cmd_vel_nav                 : rotation sur place (chercher, pivoter), par le lisseur et
                                 l'anti-collision, comme les ordres du contrôleur
-Reçu pendant un suivi seulement : /argos/regard/cible (nœud « regard ») et /argos/presence
-(la page, toutes les secondes : sans elle, le rôle arrête le robot).
+Reçu pendant un suivi seulement : /argos/regard/cible (nœud « regard »).
 
 Rien n'attend : chaque demande part, sa réponse arrive plus tard (rappel), pendant que la
 boucle du répartiteur fait tourner ROS. STOP reste donc immédiat. Chaque arrêt change de
@@ -41,7 +40,6 @@ CARTE_LOCALE = '/local_costmap/local_costmap'
 MARGE = 'inflation_layer.inflation_radius'
 MARGE_SUIVI = 0.5           # m : marge douce de l'essai 3 (0,25 : passe à 6 cm des cartons)
 TOPIC_CIBLE = '/argos/regard/cible'      # argos_vision/cible.py
-TOPIC_PRESENCE = '/argos/presence'
 
 
 class NavLibre:
@@ -66,18 +64,16 @@ class NavLibre:
         self.calcul = False         # un chemin est en cours de calcul
         self.marge_avant = None     # marge de la carte locale avant le suivi
         self.cible, self.heure_cible = None, None
-        self.heure_presence = None
         self.abonnements = []
 
     # --- Début et fin d'un suivi ---------------------------------------------------
     def demarrer(self):
-        """Écoute le regard et la page, démarre le planificateur, élargit la marge."""
+        """Écoute le regard, démarre le planificateur, élargit la marge."""
         self.arreter_roues()
         self.actif, self.pret = True, False
-        self.cible = self.heure_cible = self.heure_presence = None
+        self.cible = self.heure_cible = None
         self.abonnements = [
             self.noeud.create_subscription(String, TOPIC_CIBLE, self.recevoir_cible, 10),
-            self.noeud.create_subscription(String, TOPIC_PRESENCE, self.recevoir_presence, 10),
         ]
         self.numero += 1
         numero = self.numero
@@ -160,7 +156,7 @@ class NavLibre:
             return
         client.call_async(requete).add_done_callback(lambda futur: rappel(futur.result()))
 
-    # --- Ce que voit le regard, ce que dit la page --------------------------------------
+    # --- Ce que voit le regard -----------------------------------------------------------
     def recevoir_cible(self, message):
         try:
             cible = json.loads(message.data)
@@ -171,11 +167,8 @@ class NavLibre:
                 and isinstance(cible.get('t'), (int, float))):
             self.cible, self.heure_cible = cible, time.time()
 
-    def recevoir_presence(self, message):
-        self.heure_presence = time.time()
-
     def heure(self):
-        """Horloge du regard et de la page (time.time, la même sur le robot)."""
+        """Horloge du regard (time.time, la même sur le robot)."""
         return time.time()
 
     # --- Le robot : où il est, ce que voit le LiDAR -------------------------------------

@@ -15,11 +15,12 @@ import { clavier } from "./ui/clavier.js";
 import service from "./panneaux/service.js";
 import cartographie from "./panneaux/cartographie.js";
 import manuel from "./panneaux/manuel.js";
+import suivi from "./panneaux/suivi.js";
 
 // Ajouter un rôle à la page = un fichier dans panneaux/ + une ligne ici + sa section dans index.html.
-const PANNEAUX = [service, cartographie, manuel];
+const PANNEAUX = [service, cartographie, manuel, suivi];
 // Rôles annoncés mais pas encore écrits (onglet grisé).
-const BIENTOT = [{ role: "suivi", titre: "Suivi" }];
+const BIENTOT = [];
 
 // « actualiser » : le robot republie état, points, position et carte pour une page
 // qui arrive (rosbridge ne transmet pas toujours le dernier message gardé).

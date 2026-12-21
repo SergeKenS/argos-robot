@@ -30,6 +30,7 @@
   /* Rôles */
   --service: #4FB8AA;
   --cartographie: #B79CFF; --cartographie-fond: #221A3A;
+  --suivi: #6CB6FF; --suivi-fond: #0E1D2E; --suivi-bord: #2D5A85;
 
   --ok: #3FB950;
   --direct: #E5484D;
@@ -131,6 +132,7 @@ label { cursor: pointer; }
 .etiquette[data-role=service] { background: var(--service); color: var(--fond); }
 .etiquette[data-role=cartographie] { background: var(--cartographie); color: var(--fond); }
 .etiquette[data-role=manuel] { background: var(--orange); color: var(--fond); }
+.etiquette[data-role=suivi] { background: var(--suivi); color: var(--fond); }
 .etiquette[data-echec] { background: var(--danger); color: #FFFFFF; }
 .entete-droite { display: flex; align-items: center; gap: 14px; }
 .entete-droite { position: relative; }
@@ -197,6 +199,7 @@ button.sante[data-pire=panne] { border-color: #7A2A2E; }
 .onglets button[aria-pressed=true][data-role=service] { border-color: var(--service); background: var(--tete-fond); color: var(--tete-texte); }
 .onglets button[aria-pressed=true][data-role=cartographie] { border-color: var(--cartographie); background: var(--cartographie-fond); color: var(--cartographie); }
 .onglets button[aria-pressed=true][data-role=manuel] { border-color: var(--orange); background: var(--orange-fond); color: var(--orange-texte); }
+.onglets button[aria-pressed=true][data-role=suivi] { border-color: var(--suivi); background: var(--suivi-fond); color: var(--suivi); }
 .onglets button[data-bientot] { border-style: dashed; background: transparent; color: var(--eteint); clip-path: none; }
 /* Petit carré : le rôle dans lequel le robot se trouve en ce moment */
 .onglets button[data-actif]::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 10px; vertical-align: 2px; background: currentColor; }
@@ -216,6 +219,23 @@ main { max-width: 1440px; margin: 0 auto; padding: 0 16px 24px; }
 .bloc.tete h2 { color: var(--tete); }
 .bloc.violet { border-left-color: var(--cartographie); }
 .bloc.violet h2 { color: var(--cartographie); }
+.bloc.suivi { border-left-color: var(--suivi); }
+.bloc.suivi h2 { color: var(--suivi); }
+
+/* Panneau Suivi : un grand bouton, un grand STOP, ce que voit le robot */
+.zone-suivi {
+  min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: 24px; text-align: center; border: 1px solid var(--bord-doux); background: var(--suivi-fond);
+}
+.zone-suivi h2 { margin: 0; font-size: 28px; color: var(--suivi); }
+.zone-suivi p { margin: 0; max-width: 460px; color: var(--texte-2); }
+button.suivi { min-height: 72px; min-width: 240px; font-size: 24px; background: var(--suivi-fond); border-color: var(--suivi); color: var(--suivi); }
+.zone-suivi button.stop { min-width: 260px; min-height: 84px; font-size: 32px; }
+.vue-suivi { display: flex; gap: 32px; font-family: var(--mono); }
+.vue-suivi > div { display: flex; flex-direction: column; align-items: center; }
+.vue-suivi .nom { font-size: 12px; color: var(--discret); letter-spacing: 1px; }
+.vue-suivi .grand { font-size: 30px; color: var(--texte); }
+.vue-suivi[data-mode=cherche] .grand, .vue-suivi[data-mode=panne] .grand { color: var(--discret); }
 .bloc.alerte { background: #2A2110; border-left-color: var(--orange); color: #F2D9A6; }
 .ligne { display: flex; justify-content: space-between; gap: 12px; color: var(--discret); }
 .bloc h3 { margin: 4px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--discret); }
@@ -527,6 +547,7 @@ body.tiroir-ouvert .tiroir { transform: none; }
 .tiroir-roles button[aria-pressed=true] { border-color: var(--orange); background: var(--orange-fond); color: var(--orange-texte); }
 .tiroir-roles button[aria-pressed=true][data-role=service] { border-color: var(--service); background: var(--tete-fond); color: var(--tete-texte); }
 .tiroir-roles button[aria-pressed=true][data-role=cartographie] { border-color: var(--cartographie); background: var(--cartographie-fond); color: var(--cartographie); }
+.tiroir-roles button[aria-pressed=true][data-role=suivi] { border-color: var(--suivi); background: var(--suivi-fond); color: var(--suivi); }
 .tiroir-roles button[data-bientot] { border-style: dashed; background: transparent; color: var(--eteint); clip-path: none; }
 .tiroir-roles button[data-actif]::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 10px; vertical-align: 2px; background: currentColor; }
 #tiroir-liaison { color: var(--danger-texte); }

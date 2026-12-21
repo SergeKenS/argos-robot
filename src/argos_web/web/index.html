@@ -149,6 +149,8 @@
                     aria-label="Recentrer la tête (touche R)">Recentrer<span class="touche seulement-souris">[ R ]</span></button>
           </div>
         </div>
+        <p class="aide" id="service-aide-tete" hidden>Suivi en cours : la tête suit la personne,
+          elle ne se commande plus d'ici.</p>
         <p class="aide seulement-souris">Maintenir appuyé, ou touches I J K L.</p>
         <p class="aide seulement-tactile">Glissez le doigt dans le cercle pour tourner la tête.</p>
       </div>
@@ -227,6 +229,34 @@
         <button id="btn-enregistrer-completee" type="button" class="principal" hidden>Enregistrer</button>
         <button id="btn-abandonner" type="button" class="contour-danger">Abandonner</button>
       </div>
+    </section>
+  </aside>
+</section>
+
+<!-- ===== Panneau SUIVI : le robot suit la personne devant lui ============== -->
+<section class="panneau" data-panneau="suivi" hidden>
+  <div class="principal">
+    <div class="zone-suivi">
+      <h2 id="suivi-titre">Suivre une personne</h2>
+      <p id="suivi-texte"></p>
+      <div class="vue-suivi" id="suivi-vue" hidden>
+        <div><span class="nom">DISTANCE</span><span class="grand" id="suivi-distance">--</span></div>
+        <div><span class="nom">PERSONNES VUES</span><span class="grand" id="suivi-personnes">--</span></div>
+      </div>
+      <button id="btn-suis-moi" class="suivi commande" type="button">Suis-moi</button>
+      <button id="btn-suivi-stop" class="stop commande" type="button" hidden
+              aria-label="Arrêt immédiat (barre d'espace)">STOP</button>
+      <span class="hud-texte seulement-souris" id="suivi-touche-stop" hidden>[ ESPACE ] = STOP</span>
+    </div>
+  </div>
+
+  <aside class="colonne">
+    <section class="bloc suivi">
+      <h2>Sécurité</h2>
+      <p class="aide">Le robot ne roule que vers vous : il s'arrête quand vous vous arrêtez,
+        s'il doute que ce soit vous, ou s'il vous perd de vue. Il n'a pas besoin de cette page
+        pour suivre ; STOP l'arrête à tout moment. La tête suit la personne : elle ne se
+        commande plus depuis la page pendant le suivi.</p>
     </section>
   </aside>
 </section>

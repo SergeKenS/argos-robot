@@ -86,7 +86,9 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - `regard` publie à chaque image, même sans personne ; silence de 0,5 s = arrêt ;
 - le corps ne pivote pour aider la tête qu'à l'arrêt ; en route, Nav2 conduit seul ;
 - essai 3 à refaire avec le vrai champ de vision : 66° de chaque côté, et non 87° ;
-- page ou Wi-Fi perdus : arrêt, au moins pendant les essais ;
+- ~~page ou Wi-Fi perdus : arrêt~~ : retiré le 2026-12-20 (décision de l'utilisateur). La page
+  n'est que l'interface, le robot est autonome une fois le rôle donné ; la personne est le
+  signe de présence (il ne roule que vers elle et s'arrête quand il la perd) ;
 - après un suivi, demander un placement avant un trajet du Service ;
 - pas d'appel à Nav2 qui attend (BasicNavigator) dans le rôle : STOP doit rester immédiat ;
 - le rôle démarre le planificateur du suivi en entrant et l'arrête en sortant (sinon il
@@ -148,14 +150,24 @@ regard (personne virtuelle, champ de 66° de chaque côté, 5 m au plus).
 | `cachee` : cachée 3 s en marchant | va où elle a disparu (2 chemins du planificateur), la cherche, la reprend : 1,45 m |
 | `perdue` : cachée pour de bon | va, cherche 14 s, « personne perdue de vue », robot arrêté |
 | `muet` : le regard se tait | freiné et arrêté en 1,0 s ; suivi fini 3 s après |
-| `sans_page` : page jamais signalée | ne roule pas ; suivi fini à 5 s |
 
 - Corrigé grâce à l'essai : le planificateur du suivi n'était jamais activé (un freinage
-  rendait « périmée » la réponse qui l'activait) ; sans page, le robot roulait pendant les
-  5 s d'attente. Les deux ont leur test.
+  rendait « périmée » la réponse qui l'activait). Il a son test.
 - Après un suivi, pas de placement exigé : AMCL suit le mouvement si le robot était placé ;
   le journal rappelle de vérifier la position avant un trajet du Service.
 - Pas simulé : la vraie reconnaissance (toujours juste ici), la personne vue par le LiDAR.
+
+**7d, page web (2026-12-20) : réussi.** Onglet « Suivi » (`panneaux/suivi.js`) :
+bouton « Suis-moi », grand STOP (Espace aussi), ce que voit le robot (distance, personnes),
+au plus 2 messages du regard par seconde et seulement panneau affiché.
+- La page n'est que l'interface : page fermée ou écran éteint, le suivi continue. Un premier
+  essai exigeait un signe de présence de la page ; retiré (voir « À respecter »).
+- Pendant un suivi, la tête ne se commande plus depuis Service (le regard la tient).
+- Tests (`test_page.py`, vrai rôle Suivi, regard factice) : Suis-moi puis STOP, suivi qui
+  continue page cachée puis s'arrête seul (regard muet), regard en panne, tête refusée depuis
+  Service.
+- En simulation, vraie page et vrai rosbridge (`banc/faux_regard.py page`) : STOP en roulant
+  à 0,41 m/s, robot arrêté 0,4 s après. Aucune erreur dans la page.
 
 ### Coordination tête + corps (étapes 6 à 8)
 
@@ -319,7 +331,7 @@ Relancer :
   `ros2 launch gazebo.launch.py cas:=porte`, puis `python3 banc.py porte --gazebo`
 - le vrai rôle Suivi (7c), PC Ubuntu, `export ROS_DOMAIN_ID=42` : simulation d'Argos lancée
   (`argos.launch.py`), puis `python3 banc/faux_regard.py marche` (ou `cachee`, `perdue`,
-  `muet`, `sans_page`)
+  `muet` ; `page` : « Suis-moi » et STOP depuis la vraie page)
 
 ## Étape 4 : enregistrer de vraies personnes
 

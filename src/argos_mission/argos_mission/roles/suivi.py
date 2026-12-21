@@ -6,12 +6,12 @@ robot, la garde au centre de l'image avec la tête et publie où elle est
 (/argos/regard/cible). Ce rôle décide où aller (competences/suivre.py) toutes les 0,2 s, et
 Nav2 sans carte conduit (competences/nav_libre.py, prêté par le répartiteur).
 
-Le suivi s'arrête seul, robot freiné, si :
+Le robot est autonome : une fois lancé, le suivi ne dépend pas de la page. La personne est
+le signe de présence : le robot ne roule que vers elle, s'arrête quand elle s'arrête ou au
+moindre doute. Le suivi s'arrête seul, robot freiné, si :
+  - la personne est perdue de vue (recherche finie) ;
   - le regard se tait (DEMARRAGE s au départ, MUET s ensuite ; dès SILENCE s : freiné) ;
-  - le regard est en panne (ncnn ou modèle absent) ;
-  - la page ne dit pas, ou plus, qu'elle est ouverte (/argos/presence) : personne ne
-    peut appuyer sur STOP (avant son premier signe, le robot ne roule pas) ;
-  - la personne est perdue de vue (recherche finie).
+  - le regard est en panne (ncnn ou modèle absent).
 Après un suivi, le robot a bougé : AMCL suit le mouvement si le robot était placé, mais
 vérifier sa position sur la carte avant un trajet du Service.
 """
@@ -21,7 +21,6 @@ from argos_mission.roles import Role
 
 DECISION = 0.2          # s entre deux décisions (comme l'essai 3)
 MUET = 3.0              # s sans message du regard : fin du suivi
-PRESENCE = 2.0          # s sans signe de la page : fin du suivi
 REPLANIFIER = 1.0       # s au moins entre deux chemins demandés au planificateur
 ROTATION = 0.5          # rad/s pour chercher et pivoter (essai 3)
 
@@ -68,10 +67,8 @@ class Suivi(Role):
             return
         cible, pose = nav.cible, nav.pose()
         if (cible is None or cible['mode'] == CHARGEMENT or pose is None
-                or t - nav.heure_cible > SILENCE or nav.heure_presence is None):
-            # Regard pas prêt ou en retard, odométrie absente, ou page pas encore signalée
-            # (sans elle, personne ne peut appuyer sur STOP) : on ne roule pas.
-            self.agir('freiner')
+                or t - nav.heure_cible > SILENCE):
+            self.agir('freiner')    # regard pas prêt ou en retard, odométrie absente
             return
         action = self.decision.decider(t, cible, pose, nav.points(), nav.en_route())
         if action is not None:
@@ -80,11 +77,6 @@ class Suivi(Role):
     def surveiller(self, t):
         """(niveau, texte) si le suivi doit finir, sinon None."""
         nav = self.robot.nav_libre
-        if nav.heure_presence is None:
-            if t - self.debut > DEMARRAGE:
-                return 'erreur', 'Suivi arrêté : la page ne signale pas sa présence.'
-        elif t - nav.heure_presence > PRESENCE:
-            return 'erreur', 'Suivi arrêté : la page ne répond plus (STOP impossible).'
         if nav.cible is None:
             if t - self.debut > DEMARRAGE:
                 return 'erreur', 'Suivi arrêté : le regard ne répond pas (nœud lancé ?).'

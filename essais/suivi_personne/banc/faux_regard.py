@@ -2,7 +2,7 @@
 
 Tout Argos tourne en simulation (sim.sh start : Gazebo, Nav2, répartiteur), SANS placement.
 Ce script joue :
-  - la page : commande « suivre », signe de présence (/argos/presence), STOP (« repos ») ;
+  - la page : commande « suivre », STOP (« repos ») ;
   - le regard : une personne virtuelle marche devant le robot ; il publie où elle est
     (/argos/regard/cible, format d'argos_vision/cible.py) tant que l'état est SUIVI.
 La personne n'existe pas dans Gazebo (le LiDAR ne la voit pas) : son chemin est choisi
@@ -13,7 +13,7 @@ Cas :
   cachee     elle disparaît 3 s en marchant, puis réapparaît ; puis STOP
   perdue     elle disparaît pour de bon : le suivi doit finir seul, robot arrêté
   muet       le regard se tait en pleine marche : robot freiné, puis fin du suivi
-  sans_page  la page ne signale jamais sa présence : fin du suivi, le robot n'a pas roulé
+  page       la vraie page (http://<PC>:8080/#suivi) fait « Suis-moi » et STOP
 
   ROS_DOMAIN_ID=42 python3 faux_regard.py marche
 """
@@ -59,10 +59,9 @@ class FauxRegard(Node):
         self.chemins = 0
         self.create_subscription(Chemin, '/suivi/plan', self.compter_chemin, 10)
         self.pub_commande = self.create_publisher(String, '/argos/commande', 10)
-        self.pub_presence = self.create_publisher(String, '/argos/presence', 10)
         self.pub_cible = self.create_publisher(String, cible.TOPIC, 10)
         self.pub_roues = self.create_publisher(Twist, 'cmd_vel', 10)    # mise en place
-        self.chemin, self.page, self.muet = None, cas != 'sans_page', False
+        self.chemin, self.muet = None, False
         self.cachee = None              # (début, fin) : elle n'est pas vue
         self.debut = self.vue_t = None
         self.mesures = []               # (t, distance robot-personne, v, w, état)
@@ -176,8 +175,6 @@ class FauxRegard(Node):
             if maintenant < prochain:
                 continue
             prochain = maintenant + 1 / CADENCE
-            if self.page:
-                self.pub_presence.publish(String(data='ouverte'))
             if t0 is not None:
                 t = maintenant - t0
                 self.publier(t)
@@ -208,6 +205,8 @@ class FauxRegard(Node):
         self.cap_depart = self.pose[2]
         if self.cas == 'cachee':
             self.cachee = (4.5, 7.5)
+        if self.cas == 'page':
+            return self.avec_la_page()
         self.commande('suivre')
         t0 = time.time()
         if self.cas == 'muet':
@@ -220,15 +219,25 @@ class FauxRegard(Node):
             self.cachee = (4.5, 1e9)
             self.attendre(30.0, t0)
             return self.bilan(None)
-        if self.cas == 'sans_page':
-            self.attendre(10.0, t0)
-            return self.bilan(None)
         self.attendre(duree + 3.0, t0)
         print('STOP.')
         stop = time.time() - t0
         self.commande('repos')
         self.attendre(4.0, t0)
         return self.bilan(stop)
+
+    def avec_la_page(self):
+        """La vraie page envoie « Suis-moi » et STOP ; ici, le regard seul."""
+        print('En attente de « Suis-moi » sur la page...', flush=True)
+        fin = time.time() + 90.0
+        while not (self.etat or '').startswith('SUIVI') and time.time() < fin:
+            self.attendre(0.1)
+        t0 = time.time()
+        while (self.etat or '').startswith('SUIVI') and time.time() < t0 + 90.0:
+            self.attendre(0.2, t0)
+        fin = time.time() - t0                      # STOP, ou fin du suivi par le robot
+        self.attendre(4.0, t0)
+        return self.bilan(fin)
 
     def bilan(self, arret):
         m = self.mesures

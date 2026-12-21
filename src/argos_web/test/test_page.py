@@ -70,6 +70,7 @@ def remettre_en_etat(factice):
     factice.corps.amcl_repond = True
     factice.corps.nav_active = True
     factice.repartiteur_suspendu.clear()
+    factice.regard.mode = 'suit'
     factice.bus.publier('/argos/commande', rf.Msg(data='repos'))
 
 
@@ -570,6 +571,84 @@ def test_page_cachee_coupe_les_flux_sans_doublon(page, factice):
     attendre_robot(page)                                  # santé revenue, actualisation faite
     menu_veille(page)
     attendre_toast(page, 'Veille', 'ok')
+
+
+# =============================================================================
+# Suivi d'une personne (étape 7d) : regard factice, personne immobile 2,5 m devant
+# =============================================================================
+
+def cacher_page(page, oui):
+    """Comme un écran éteint ou un onglet en arrière-plan."""
+    page.evaluate("""(oui) => {
+      Object.defineProperty(document, 'hidden', { value: oui, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }""", oui)
+
+
+def attendre_etat(factice, etat, delai=5.0):
+    fin = time.monotonic() + delai
+    while factice.repartiteur.etat_publie != etat and time.monotonic() < fin:
+        time.sleep(0.1)
+    assert factice.repartiteur.etat_publie == etat
+
+
+def lancer_suivi(page):
+    montrer(page, 'Suivi')
+    page.click('#btn-suis-moi')
+    attendre_toast(page, 'Suis-moi', 'ok')
+    expect(page.locator('#etiquette-etat')).to_have_text('SUIVI')
+
+
+def test_suivi_suis_moi_puis_stop(page, factice):
+    vitesses = factice.bus.espionner('/cmd_vel_nav')
+    lancer_suivi(page)
+    expect(page.locator('#suivi-titre')).to_have_text('Il vous suit', timeout=5000)
+    expect(page.locator('#suivi-distance')).to_contain_text(' m')
+    time.sleep(1.5)
+    assert any(v['linear']['x'] > 0 for v in vitesses), 'le robot n\'a pas roulé'
+    page.keyboard.press('Space')                      # STOP
+    attendre_toast(page, 'Repos', 'ok')
+    expect(page.locator('#etiquette-etat')).to_have_text('REPOS')
+    time.sleep(0.5)
+    assert vitesses[-1]['linear']['x'] == 0 and vitesses[-1]['angular']['z'] == 0
+    assert factice.corps.v == 0
+    expect(page.locator('#btn-suis-moi')).to_be_visible()
+
+
+def test_suivi_continue_page_cachee_puis_s_arrete_seul(page, factice):
+    # Le robot est autonome : écran éteint, il suit toujours ; il s'arrête de lui-même
+    # quand il ne peut plus voir la personne (ici, regard muet).
+    lancer_suivi(page)
+    cacher_page(page, True)                           # écran éteint
+    time.sleep(4.0)
+    assert factice.repartiteur.etat_publie == 'SUIVI'
+    factice.regard.mode = 'muet'
+    attendre_etat(factice, 'REPOS', delai=5.0)
+    time.sleep(0.3)
+    assert factice.corps.v == 0
+    cacher_page(page, False)
+    expect(page.locator('#journal')).to_contain_text('le regard ne répond plus')
+
+
+def test_suivi_regard_en_panne(page, factice):
+    lancer_suivi(page)
+    factice.regard.mode = 'panne'
+    attendre_etat(factice, 'REPOS')
+    expect(page.locator('#journal')).to_contain_text('regard en panne')
+
+
+def test_suivi_tete_pas_commandee_depuis_service(page, factice):
+    lancer_suivi(page)
+    montrer(page, 'Service')
+    page.click('#btn-camera')
+    expect(page.locator('#service-aide-tete')).to_be_visible()
+    expect(page.locator('#btn-service-recentrer')).to_be_disabled()
+    depart = list(factice.esp32.position)
+    tenir(page, 'l')
+    assert factice.esp32.position[0] == pytest.approx(depart[0], abs=1), 'la tête a tourné'
+    assert factice.repartiteur.etat_publie == 'SUIVI'
+    factice.bus.publier('/argos/commande', rf.Msg(data='repos'))
+    expect(page.locator('#service-aide-tete')).to_be_hidden()
 
 
 def test_obstacles_de_nav2_seulement_carte_a_l_ecran(page, factice):

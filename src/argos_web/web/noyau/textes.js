@@ -19,6 +19,7 @@ export function commandeEnClair(texte) {
     case "manuel": return args[0] === "lidar" ? "Conduite avec LiDAR"
       : args[0] === "libre" ? "Conduite libre" : "Prendre les commandes";
     case "aligner": return "Aligner le corps sur la tête";
+    case "suivre": return "Suis-moi";
     case "ajouter": return `Enregistrer le point ${nom}`;
     case "supprimer": return `Supprimer le point ${nom}`;
     case "definir_patrouille": return "Modifier la patrouille";
@@ -47,6 +48,7 @@ export function succesEnClair(texte) {
     case "reveiller": return "Le robot est réveillé.";
     case "manuel": return args[0] === "lidar" ? "Avec LiDAR : le robot ralentit devant les murs."
       : args[0] === "libre" ? "Conduite libre : rien ne retient le robot." : "Le robot obéit maintenant à la page.";
+    case "suivre": return "Le robot cherche la personne devant lui.";
     case "cartographier": return "Promenez le robot pour dessiner la carte.";
     case "completer": return "Promenez le robot dans les zones à ajouter.";
     default: return "Fait.";
@@ -68,6 +70,7 @@ export function etatEnClair(mode, cible) {
     case "MANUEL": return cible === "lidar"
       ? "Commandes prises, avec LiDAR : le robot ralentit puis s'arrête devant un mur."
       : "Commandes prises : le robot obéit à la page.";
+    case "SUIVI": return "Suivi : le robot suit la personne devant lui.";
     default: return `État : ${[mode, cible].filter(Boolean).join(" ")}`;
   }
 }
