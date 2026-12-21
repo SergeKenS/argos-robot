@@ -1,0 +1,185 @@
+<?xml version="1.0"?>
+<!--
+  Jumeau d'Argos pour Gazebo Harmonic : mêmes mesures que le vrai robot.
+    roues      : argos_base/config/base.yaml (entraxe 0,122 m, diamètre 0,067 m,
+                 0,7 m/s par roue, accélération 0,4 m/s², freinage 1,0 m/s²)
+    contour    : argos_mission/config/nav2_robot.yaml (19 cm devant l'axe des roues,
+                 8 cm derrière, 14,5 cm de large)
+    LiDAR      : robot.launch.py (2,3 cm derrière l'axe, 16 cm de haut, tourné d'un
+                 demi-tour) ; RPLIDAR C1 : 10 tours/s, 500 points par tour, 0,05 à 12 m
+  Repères comme sur le vrai robot : odom -> base_link (milieu de l'axe des roues), laser.
+  Pas d'IMU : le vrai robot n'en a pas. Caméra : fixe, pour regarder ; la vue de la
+  personne par le regard est encore calculée par argos_simulation/essai.py (vérité de
+  Gazebo), pas tirée de l'image.
+-->
+<sdf version="1.9">
+  <model name="argos">
+    <!-- base_link au milieu de l'axe des roues, à hauteur du centre des roues -->
+    <link name="base_link">
+      <inertial>
+        <pose>0.05 0 0.03 0 0 0</pose>
+        <mass>1.6</mass>
+        <inertia><ixx>0.004</ixx><iyy>0.010</iyy><izz>0.012</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <!-- Châssis : de -0,08 à 0,19 m en x, 14,5 cm de large -->
+      <collision name="chassis">
+        <pose>0.055 0 0.035 0 0 0</pose>
+        <geometry><box><size>0.27 0.145 0.09</size></box></geometry>
+      </collision>
+      <visual name="chassis">
+        <pose>0.055 0 0.035 0 0 0</pose>
+        <geometry><box><size>0.27 0.145 0.09</size></box></geometry>
+        <material><diffuse>0.15 0.15 0.15 1</diffuse><ambient>0.15 0.15 0.15 1</ambient></material>
+      </visual>
+      <!-- Mât et tête (apparence). Le mât commence
+           au-dessus du plan du LiDAR (0,16 m) : le LiDAR simulé voit les « visual » du robot,
+           un mât à sa hauteur lui cachait 11° vers l'avant (Nav2 se croyait bloqué). -->
+      <visual name="mat">
+        <pose>0.10 0 0.245 0 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>0.11</length></cylinder></geometry>
+      </visual>
+      <visual name="tete">
+        <pose>0.10 0 0.32 0 0 0</pose>
+        <geometry><box><size>0.05 0.09 0.05</size></box></geometry>
+        <material><diffuse>0.9 0.5 0.1 1</diffuse><ambient>0.9 0.5 0.1 1</ambient></material>
+      </visual>
+      <!-- Caméra de la tête : même champ que la vraie (1280 x 720, focale 1178 px : 57°
+           de large), en 640 x 360 à 10 images/s pour ménager la carte graphique. Fixe,
+           tournée vers l'avant et levée de 10° : la tête ne tourne pas dans le jumeau.
+           Image sur ROS : /camera/image (config/pont_gazebo.yaml). -->
+      <sensor name="camera_tete" type="camera">
+        <pose>0.13 0 0.32 0 -0.17 0</pose>
+        <always_on>true</always_on>
+        <update_rate>10</update_rate>
+        <topic>/camera/image</topic>
+        <gz_frame_id>camera</gz_frame_id>
+        <camera>
+          <horizontal_fov>0.995</horizontal_fov>
+          <image><width>640</width><height>360</height><format>R8G8B8</format></image>
+          <clip><near>0.05</near><far>30</far></clip>
+        </camera>
+      </sensor>
+      <!-- Deux roulettes folles : sphères sans frottement -->
+      <collision name="roulette_avant">
+        <pose>0.15 0 -0.0168 0 0 0</pose>
+        <geometry><sphere><radius>0.0165</radius></sphere></geometry>
+        <surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface>
+      </collision>
+      <collision name="roulette_arriere">
+        <pose>-0.06 0 -0.0168 0 0 0</pose>
+        <geometry><sphere><radius>0.0165</radius></sphere></geometry>
+        <surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface>
+      </collision>
+      <!-- LiDAR : même place que la transformation base_link -> laser de robot.launch.py -->
+      <visual name="lidar">
+        <pose>-0.023 0 0.14 0 0 0</pose>
+        <geometry><cylinder><radius>0.028</radius><length>0.03</length></cylinder></geometry>
+        <material><diffuse>0.3 0.3 0.8 1</diffuse><ambient>0.3 0.3 0.8 1</ambient></material>
+      </visual>
+      <sensor name="lidar_c1" type="gpu_lidar">
+        <pose>-0.023 0 0.16 0 0 3.14159</pose>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <update_rate>10</update_rate>
+        <topic>/scan</topic>
+        <gz_frame_id>laser</gz_frame_id>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>500</samples>
+              <resolution>1</resolution>
+              <min_angle>-3.14159</min_angle>
+              <max_angle>3.12903</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.05</min>
+            <max>12.0</max>
+            <resolution>0.01</resolution>
+          </range>
+          <!-- Précision annoncée du C1 : environ 3 cm -->
+          <noise><type>gaussian</type><mean>0</mean><stddev>0.015</stddev></noise>
+        </ray>
+      </sensor>
+    </link>
+
+    <!-- Roues : 0,067 m de diamètre, 0,122 m entre elles -->
+    <link name="roue_gauche">
+      <pose>0 0.061 0 -1.5708 0 0</pose>
+      <inertial>
+        <mass>0.08</mass>
+        <inertia><ixx>3e-5</ixx><iyy>3e-5</iyy><izz>5e-5</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <collision name="c">
+        <geometry><cylinder><radius>0.0335</radius><length>0.025</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+      </collision>
+      <visual name="v">
+        <geometry><cylinder><radius>0.0335</radius><length>0.025</length></cylinder></geometry>
+        <material><diffuse>0.05 0.05 0.05 1</diffuse><ambient>0.05 0.05 0.05 1</ambient></material>
+      </visual>
+    </link>
+    <link name="roue_droite">
+      <pose>0 -0.061 0 -1.5708 0 0</pose>
+      <inertial>
+        <mass>0.08</mass>
+        <inertia><ixx>3e-5</ixx><iyy>3e-5</iyy><izz>5e-5</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+      </inertial>
+      <collision name="c">
+        <geometry><cylinder><radius>0.0335</radius><length>0.025</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+      </collision>
+      <visual name="v">
+        <geometry><cylinder><radius>0.0335</radius><length>0.025</length></cylinder></geometry>
+        <material><diffuse>0.05 0.05 0.05 1</diffuse><ambient>0.05 0.05 0.05 1</ambient></material>
+      </visual>
+    </link>
+    <joint name="joint_gauche" type="revolute">
+      <parent>base_link</parent>
+      <child>roue_gauche</child>
+      <axis><xyz>0 0 1</xyz></axis>
+    </joint>
+    <joint name="joint_droite" type="revolute">
+      <parent>base_link</parent>
+      <child>roue_droite</child>
+      <axis><xyz>0 0 1</xyz></axis>
+    </joint>
+
+    <!-- Comme pont_moteurs : cmd_vel -> roues ; odométrie des roues à 20 Hz, odom -> base_link.
+         Rotation : 2 x 0,7 / 0,122 = 11,5 rad/s au plus pour les roues ; Nav2 limite à 0,5. -->
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>joint_gauche</left_joint>
+      <right_joint>joint_droite</right_joint>
+      <wheel_separation>0.122</wheel_separation>
+      <wheel_radius>0.0335</wheel_radius>
+      <max_linear_velocity>0.70</max_linear_velocity>
+      <min_linear_velocity>-0.70</min_linear_velocity>
+      <max_linear_acceleration>0.4</max_linear_acceleration>
+      <min_linear_acceleration>-1.0</min_linear_acceleration>
+      <max_angular_velocity>11.0</max_angular_velocity>
+      <min_angular_velocity>-11.0</min_angular_velocity>
+      <max_angular_acceleration>3.0</max_angular_acceleration>
+      <min_angular_acceleration>-6.0</min_angular_acceleration>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_publish_frequency>20</odom_publish_frequency>
+    </plugin>
+    <!-- Vérité de Gazebo (où est vraiment le robot), pour les mesures seulement : le robot
+         ne s'en sert jamais. -->
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>monde</odom_frame>
+      <robot_base_frame>argos</robot_base_frame>
+      <odom_topic>/argos/verite</odom_topic>
+      <tf_topic>/argos/verite_tf</tf_topic>
+      <odom_publish_frequency>20</odom_publish_frequency>
+      <dimensions>2</dimensions>
+    </plugin>
+  </model>
+</sdf>

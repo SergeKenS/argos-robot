@@ -106,6 +106,13 @@ def test_personne_demandee_absente_puis_oubliee():
     assert analyse.demande is None
 
 
+def test_ressemblances_publiees_apres_apprentissage():
+    # Pour les mesures : ressemblance à l'album de la bonne ; seule, l'album des autres est vide.
+    _, messages = analyser([(580, 100, 120, 500, 0.9)], n=25)
+    m = messages[-1]
+    assert isinstance(m['bonne'], float) and 'autre' not in m
+
+
 def test_la_plus_proche_est_suivie_au_centre():
     # Une personne au milieu de l'image ; le mur du faux LiDAR est à 2 m tout autour.
     analyse, messages = analyser([(580, 100, 120, 500, 0.9)], n=5)

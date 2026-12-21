@@ -243,6 +243,19 @@ Corrigé : pendant le choix, la tête se lève vers le haut du corps de la perso
 suivi (`visee.levee_vers`) : la personne est apprise et reconnue avec le même cadrage. Un
 corps entier est impossible de près : 34° de champ en hauteur, il faudrait environ 3 m.
 
+**8d (2026-12-21).** Même défaut : une fois perdue, la personne n'est jamais reprise (preuve
+au mieux -0,06 en cherchant, +0,24 en suivant). Une détection douteuse (preuve -0,12, à
+0,7 m) est devenue la « dernière position connue », à 1 m de la vraie. Hypothèse : l'album
+des autres contient des images de la bonne personne. À mesurer avant de corriger : le regard
+publie aussi les deux ressemblances (`bonne`, `autre`) ; `mesurer_suivi.py` donne leurs
+médianes en suivant et en cherchant.
+
+**Jumeau en simulation (paquet `argos_simulation`).** Argos (mêmes dimensions, LiDAR, caméra
+de la tête, vrais réglages Nav2) dans une maison Gazebo, avec un mannequin déplacé le long
+de 4 parcours ; regard simulé (identité parfaite). Avec notre déplacement : 77 à 100 % du
+temps entre 1 et 2,5 m, aucun contact. `follow_point` de Nav2 essayé puis abandonné
+(12 à 66 %, le robot s'arrête une fois le but atteint).
+
 ### Coordination tête + corps (étapes 6 à 8)
 
 Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les

@@ -1,7 +1,8 @@
 """Vérification avant de pousser : tous les tests qui tournent sans robot.
 
   1. Code du robot, sans ROS (pytest) : répartiteur, rôles, protocole des
-     commandes, nœuds de argos_base (tourelle avec faux ESP32...), vision (argos_vision).
+     commandes, nœuds de argos_base (tourelle avec faux ESP32...), vision (argos_vision),
+     banc de simulation (argos_simulation : parcours, vue, bilan).
   2. Style du code Python (flake8, mêmes règles que colcon test).
   3. Page web dans un vrai navigateur contre le robot factice (Playwright) :
      chaque bouton, la tête, les pannes, la reconnexion.
@@ -26,10 +27,13 @@ ETAPES = [
      [sys.executable, '-m', 'pytest', '-q', 'src/argos_mission/test', *SANS_AMENT]),
     ('Code du robot (argos_base)', [sys.executable, '-m', 'pytest', '-q', 'src/argos_base/test']),
     ('Vision (argos_vision)', [sys.executable, '-m', 'pytest', '-q', 'src/argos_vision/test']),
+    ('Banc de simulation (argos_simulation)',
+     [sys.executable, '-m', 'pytest', '-q', 'src/argos_simulation/test']),
     ('Style Python (flake8)',
      # Paquets entiers (lancements, tests, page compris) : comme colcon test sur le Pi.
      [sys.executable, '-m', 'flake8', '--max-line-length', '99', '--exclude', '__pycache__',
-      'src/argos_mission', 'src/argos_base', 'src/argos_vision', 'src/argos_web', 'outils']),
+      'src/argos_mission', 'src/argos_base', 'src/argos_vision', 'src/argos_web',
+      'src/argos_simulation', 'outils']),
     # Processus à part : le robot factice remplace rclpy pour tout le processus.
     ('Page web + robot factice',
      [sys.executable, '-m', 'pytest', '-q', 'src/argos_web/test/test_page.py']),

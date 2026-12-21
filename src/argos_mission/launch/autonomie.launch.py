@@ -16,7 +16,8 @@ comportement :
 
 Arguments : carte, dossier_cartes, simulation (true : horloge de Gazebo et
 réglages de la simulation seuls ; false : plus nav2_robot.yaml et slam_robot.yaml),
-lidar_x, lidar_cap (place du LiDAR sur le robot, pour le répartiteur).
+reglages_argos (true : nav2_robot.yaml et slam_robot.yaml même en simulation, pour le
+jumeau d'Argos), lidar_x, lidar_cap (place du LiDAR sur le robot, pour le répartiteur).
 Pas d'inclusion de nav2_bringup : ce paquet tire Gazebo et RViz (722 paquets) sur le Pi.
 """
 import os
@@ -69,6 +70,8 @@ def lancer(context):
         return LaunchConfiguration(nom).perform(context)
 
     simulation = valeur('simulation') == 'true'
+    # Réglages du vrai robot : sur le robot, et pour son jumeau en simulation.
+    argos = not simulation or valeur('reglages_argos') == 'true'
     dossier_argos = get_package_share_directory('argos_mission')
     config = os.path.join(dossier_argos, 'config')
     fichier_carte = os.path.join(valeur('dossier_cartes'), valeur('carte') + '.yaml')
@@ -76,7 +79,7 @@ def lancer(context):
     # Réglages de la simulation, puis ceux du vrai robot par-dessus. Sans
     # substitution « $(...) » : nav2_params.yaml en cite une dans un commentaire
     # (paquet nav2_route, absent du Pi), qui ferait échouer le lancement.
-    noms = ['nav2_params.yaml'] if simulation else ['nav2_params.yaml', 'nav2_robot.yaml']
+    noms = ['nav2_params.yaml', 'nav2_robot.yaml'] if argos else ['nav2_params.yaml']
     params = [ParameterFile(os.path.join(config, nom), allow_substs=False) for nom in noms]
     horloge = {'use_sim_time': simulation}           # horloge de Gazebo en simulation
     params.append(horloge)
@@ -105,7 +108,7 @@ def lancer(context):
     # SLAM Toolbox (cartographie) : lancé « à l'arrêt » (autostart false). Le
     # répartiteur le démarre seulement quand on crée une carte (cycle_de_vie.py).
     arguments_slam = {'autostart': 'false', 'use_sim_time': str(simulation).lower()}
-    if not simulation:
+    if argos:
         arguments_slam['slam_params_file'] = os.path.join(config, 'slam_robot.yaml')
     slam = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -163,6 +166,8 @@ def generate_launch_description():
                               description='Dossier des cartes et des fichiers de points'),
         DeclareLaunchArgument('simulation', default_value='false',
                               description='true : Gazebo (horloge simulée, sans nav2_robot.yaml)'),
+        DeclareLaunchArgument('reglages_argos', default_value='false',
+                              description='true : réglages du vrai robot en simulation'),
         DeclareLaunchArgument('lidar_x', default_value='0.0',
                               description='Place du LiDAR devant l\'axe des roues (m)'),
         DeclareLaunchArgument('lidar_cap', default_value='0.0',

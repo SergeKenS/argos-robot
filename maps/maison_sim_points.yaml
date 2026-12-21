@@ -1,0 +1,5 @@
+# Points nommés de la carte « maison_sim » (maison simulée, argos.launch.py monde:=maison).
+# « base » : là où le jumeau d'Argos apparaît dans Gazebo.
+
+points:
+  base:  {x: 3.5, y: 0.0, theta: 3.14159}

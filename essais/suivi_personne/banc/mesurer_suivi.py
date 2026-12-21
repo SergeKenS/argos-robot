@@ -9,7 +9,8 @@ dans ~/argos_essais/suivi (hors du dépôt).
 Mesuré :
   - la personne : distance (vue par le robot), part des images où elle est suivie et sûre ;
   - la reconnaissance : pendant une recherche, part des images où quelqu'un est vu sans être
-    reconnu, et sa meilleure preuve (positive = reconnue ; seuil de reprise, bonne_personne) ;
+    reconnu, et sa meilleure preuve (positive = reconnue ; seuil de reprise, bonne_personne),
+    avec ses ressemblances à l'album de la bonne et à celui des autres ;
   - la tête : écart au centre de l'image, temps en butée ;
   - le corps : vitesses, accélération (98 %), va-et-vient de la vitesse (une personne qui
     marche puis s'arrête en donne un ; plus = le robot hésite), inversions de rotation ;
@@ -59,7 +60,7 @@ class Ecoute:
 
     def __init__(self, noeud):
         self.etats, self.cibles, self.tete, self.odom, self.ordres = [], [], [], [], []
-        self.chemins, self.journal = [], []
+        self.chemins, self.journal, self.poses = [], [], []
         dernier = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         noeud.create_subscription(String, '/argos/etat', self.recevoir_etat, dernier)
@@ -94,7 +95,9 @@ class Ecoute:
         self.tete.append((time.time(), m.x))
 
     def recevoir_odom(self, m):
+        p, q = m.pose.pose.position, m.pose.pose.orientation
         self.odom.append((time.time(), m.twist.twist.linear.x, m.twist.twist.angular.z))
+        self.poses.append((time.time(), p.x, p.y, 2 * math.atan2(q.z, q.w)))
 
     def etat(self):
         return self.etats[-1][1] if self.etats else None
@@ -193,6 +196,13 @@ def bilan(e, debut, fin, cpu):
     suivies_preuve = [c['preuve'] for c in suivies if isinstance(c.get('preuve'), (int, float))]
     if suivies_preuve:
         r['suit_preuve_mediane'] = round(float(np.median(suivies_preuve)), 3)
+    # Ressemblances à l'album de la bonne et à celui des autres, séparément : une recherche
+    # où « autre » rattrape « bonne » montre un album des autres qui contient la bonne.
+    for etat, lot in (('suit', suivies), ('cherche', vus)):
+        for nom in ('bonne', 'autre'):
+            notes = [c[nom] for c in lot if isinstance(c.get(nom), (int, float))]
+            if notes:
+                r[f'{etat}_{nom}_mediane'] = round(float(np.median(notes)), 3)
     if pertes:
         r['perte_max_s'] = round(max(pertes), 1)
     silences = np.diff([t for t, _ in entre(e.cibles, debut, fin)])
@@ -251,11 +261,14 @@ def ecrire_journal(e, debut, fin, cas, resultat):
     # Roues et tête, au même temps (s depuis le choix) : pour revoir un essai.
     with open(base + '_corps.csv', 'w', newline='') as f:
         sortie = csv.writer(f)
-        sortie.writerow(['recue', 'quoi', 'v', 'w_ou_angle'])
+        sortie.writerow(['recue', 'quoi', 'v_ou_x', 'w_ou_angle_ou_y', 'cap'])
         for t, v, w in entre(e.odom, debut - 2.0, fin + APRES):
             sortie.writerow([round(t - debut, 3), 'roues', round(v, 3), round(w, 3)])
         for t, a in entre(e.tete, debut - 2.0, fin + APRES):
             sortie.writerow([round(t - debut, 3), 'tete', '', round(a, 1)])
+        for t, x, y, cap in entre(e.poses, debut - 2.0, fin + APRES)[::5]:     # 4 par s
+            sortie.writerow([round(t - debut, 3), 'pose', round(x, 3), round(y, 3),
+                             round(cap, 3)])
     return base
 
 

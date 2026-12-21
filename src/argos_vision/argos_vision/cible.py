@@ -29,6 +29,8 @@ Champs (absents quand ils n'ont pas de valeur) :
   proposee   en « choix » : numéro de la plus proche (proposée par défaut)
   preuve     en « suit » et « cherche » : la plus forte preuve, parmi les personnes vues,
              d'être la bonne (positive : reconnue) ; pour les mesures (mesurer_suivi.py)
+  bonne      avec « preuve » : ressemblance de cette personne à l'album de la bonne
+  autre      et à l'album des autres (absent tant qu'il est vide) ; pour les mesures
 
 Désigner (/argos/regard/designer, String, envoyé par le rôle Suivi) : un numéro de piste,
 ou RECOMMENCER pour revenir au choix (« changer de personne »).
@@ -41,7 +43,7 @@ RECOMMENCER = 'choix'
 CHARGEMENT, PANNE, CHOIX, CHERCHE, SUIT = 'chargement', 'panne', 'choix', 'cherche', 'suit'
 MODES = (CHARGEMENT, PANNE, CHOIX, CHERCHE, SUIT)
 CHAMPS = ('sure', 'x', 'y', 'vx', 'vy', 'age', 'distance', 'ecart', 'personnes', 'pistes',
-          'proposee', 'preuve')
+          'proposee', 'preuve', 'bonne', 'autre')
 SILENCE = 0.5           # s sans message : le regard ne répond plus
 DEMARRAGE = 5.0         # s au plus avant le premier message, à l'activation
 

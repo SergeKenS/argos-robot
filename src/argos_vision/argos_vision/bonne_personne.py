@@ -87,6 +87,7 @@ class Piste:
         self.preuve, self.poids = 0.0, 0.0      # moyenne glissante des preuves
         self.examinee = 0.0                     # s passées à la regarder pour la reconnaître
         self.doute = t                          # depuis quand il faut prouver (None : sûr)
+        self.notes = (None, None)               # dernières ressemblances : (bonne, autres)
 
     def douter(self, t):
         if self.doute is None:
@@ -189,6 +190,7 @@ class BonnePersonne:
         """Positif : ressemble à la bonne personne, et plus qu'aux autres."""
         bonne, comparables = self.bonne.ressemblance(e, d) or (0.0, False)
         autre = self.autres.ressemblance(e, d)
+        piste.notes = (bonne, None if autre is None else autre[0])     # pour les mesures
         sur = piste is self.choisie and piste.doute is None
         # Jamais vue à cette distance : on ne reproche pas à la bonne personne de changer.
         preuve = bonne - (self.garder if sur else self.reprendre)
