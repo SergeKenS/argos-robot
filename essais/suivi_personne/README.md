@@ -250,6 +250,29 @@ des autres contient des images de la bonne personne. À mesurer avant de corrige
 publie aussi les deux ressemblances (`bonne`, `autre`) ; `mesurer_suivi.py` donne leurs
 médianes en suivant et en cherchant.
 
+**8e (2026-12-21), croisements et rotations.** Suivi de 262 s, il suit dans les virages et
+retrouve la personne après un tour complet, mais tard : dans la plupart des recherches,
+quelqu'un est vu dès la première image, puis 2 à 15 s passent avant la reprise.
+Ressemblances (médianes) : en suivant, 0,78 à l'album « toi » et 0,64 aux autres ; en
+cherchant, environ 0,67 aux deux, sous le seuil de reprise (0,69). L'album des autres
+n'est donc pas contaminé : c'est la ressemblance à la bonne qui chute (angle de vue,
+flou de la rotation, pénombre). Lors d'un essai précédent, il a suivi une autre personne
+passée devant ; une image qui ressemblait plus aux autres (0,85) qu'à la bonne (0,70)
+avait été effacée par la moyenne.
+
+Étude (agent, sources : OCLReID de Ye et al. RA-L 2024, Koide et al. RAS 2020, TPT-Bench)
+et ordre retenu :
+1. caméra : elle ralentissait dans la pénombre (pose longue, flou en tournant) ; réglage
+   `cadence_fixe` du nœud « camera » (à vérifier sur le robot) ;
+2. veto : une seule image qui ressemble nettement plus aux autres fait lâcher la personne
+   suivie. Sur les scènes enregistrées (`identite/juger.py`) : 0,6 s sur une mauvaise
+   personne au lieu de 2,9 s, suivi inchangé. Essayé puis retiré : douter quand la
+   distance saute plus vite qu'une personne ne marche (1,2 s au lieu de 0,6 s) ;
+3. à venir : classeur « toi contre les autres » appris en marche (OCLReID, Apache-2.0),
+   reprise après 5 images de suite, tour complet de la personne au départ. Il faut
+   d'abord enregistrer des recherches avec rotation, en pénombre : aucune scène actuelle
+   ne les contient.
+
 **Jumeau en simulation (paquet `argos_simulation`).** Argos (mêmes dimensions, LiDAR, caméra
 de la tête, vrais réglages Nav2) dans une maison Gazebo, avec un mannequin déplacé le long
 de 4 parcours ; regard simulé (identité parfaite). Avec notre déplacement : 77 à 100 % du

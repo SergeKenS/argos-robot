@@ -15,7 +15,8 @@ la lit directement sur http://<adresse du robot>:<port>/flux.
 Usage :
   ros2 run argos_base camera
   (paramètres : peripherique, largeur, hauteur, images_par_seconde, port,
-   frequence_secteur ; valeurs par défaut ci-dessous, mesurées sur le robot)
+   frequence_secteur, cadence_fixe ; valeurs par défaut ci-dessous, mesurées sur
+   le robot)
 """
 import fcntl
 import os
@@ -43,19 +44,30 @@ VIDIOC_S_CTRL = 0xC008561C
 CID_FREQUENCE_SECTEUR = 0x00980918
 VALEURS_SECTEUR = {50: 1, 60: 2}
 
+# Dans la pénombre, la caméra ralentit d'elle-même pour allonger son temps de pose
+# (V4L2_CID_EXPOSURE_AUTO_PRIORITY, « exposure_dynamic_framerate » pour v4l2-ctl,
+# trouvé à 1 sur le robot) : l'image devient floue dès que le robot tourne, et la
+# reconnaissance de la personne s'effondre. À 0, la cadence est tenue : pose courte.
+CID_CADENCE_VARIABLE = 0x009A0903
 
-def regler_frequence_secteur(peripherique, hertz):
-    """Règle le filtre anti-scintillement (50 ou 60 Hz) ; False si impossible."""
+
+def regler_controle(peripherique, controle, valeur):
+    """Règle un contrôle V4L2 de la caméra ; False si impossible."""
     try:
         descripteur = os.open(peripherique, os.O_RDWR)
         try:
-            fcntl.ioctl(descripteur, VIDIOC_S_CTRL,
-                        struct.pack('Ii', CID_FREQUENCE_SECTEUR, VALEURS_SECTEUR[hertz]))
+            fcntl.ioctl(descripteur, VIDIOC_S_CTRL, struct.pack('Ii', controle, valeur))
         finally:
             os.close(descripteur)
         return True
-    except (OSError, KeyError):
+    except OSError:
         return False
+
+
+def regler_frequence_secteur(peripherique, hertz):
+    """Règle le filtre anti-scintillement (50 ou 60 Hz) ; False si impossible."""
+    return hertz in VALEURS_SECTEUR and regler_controle(
+        peripherique, CID_FREQUENCE_SECTEUR, VALEURS_SECTEUR[hertz])
 
 
 def nom_format(capture):
@@ -72,11 +84,12 @@ class FluxCamera:
     """
 
     def __init__(self, peripherique, largeur, hauteur, images_par_seconde, port,
-                 frequence_secteur=60, journal=print, ouvrir=None):
+                 frequence_secteur=60, cadence_fixe=True, journal=print, ouvrir=None):
         self.peripherique = peripherique
         self.taille = (largeur, hauteur)
         self.intervalle = 1 / images_par_seconde
         self.frequence_secteur = frequence_secteur
+        self.cadence_fixe = cadence_fixe
         self.journal = journal
         self.ouvrir = ouvrir or self._ouvrir_camera
         self.condition = threading.Condition()   # protège tout ce qui suit
@@ -128,6 +141,9 @@ class FluxCamera:
             return None
         if not regler_frequence_secteur(self.peripherique, self.frequence_secteur):
             self.journal('Caméra : filtre anti-scintillement non réglé', 'avertissement')
+        if not regler_controle(self.peripherique, CID_CADENCE_VARIABLE,
+                               0 if self.cadence_fixe else 1):
+            self.journal('Caméra : cadence (pose dans la pénombre) non réglée', 'avertissement')
         self.journal(f'Caméra ouverte : {taille[0]} x {taille[1]}, JPEG, '
                      f'{1 / self.intervalle:.0f} images/s envoyées.')
         return capture
@@ -246,6 +262,7 @@ class Camera(Node):
                 images_par_seconde=p('images_par_seconde', 15).value,
                 port=port,
                 frequence_secteur=p('frequence_secteur', 60).value,
+                cadence_fixe=p('cadence_fixe', True).value,
                 journal=self.journal)
         except OSError as erreur:
             self.journal(f'Port {port} indisponible ({erreur.strerror}) : un autre '

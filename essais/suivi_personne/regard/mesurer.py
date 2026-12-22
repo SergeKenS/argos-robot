@@ -15,6 +15,7 @@ import csv
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import threading
@@ -162,7 +163,8 @@ def main():
         calcul = None if calcul is None or fin is None else fin - calcul
         bilan(m, debut, time.time() - debut, calcul)
         os.makedirs(JOURNAUX, exist_ok=True)
-        nom = f'{time.strftime("%Y%m%d_%H%M%S")}_{o.cas.replace(" ", "_")}_noeud.csv'
+        cas = re.sub(r'[^\w-]+', '_', o.cas)          # « / » ou espace : pas dans un nom
+        nom = f'{time.strftime("%Y%m%d_%H%M%S")}_{cas}_noeud.csv'
         with open(os.path.join(JOURNAUX, nom), 'w', newline='') as f:
             lignes = [{'recue': r - debut, **c} for r, c in m.cibles]
             sortie = csv.DictWriter(f, list(dict.fromkeys(k for q in lignes for k in q)))

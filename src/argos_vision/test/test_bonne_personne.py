@@ -47,3 +47,13 @@ def test_garde_marie_quand_paul_prend_sa_place():
     # Paul seul : personne n'est suivi, plutôt que le mauvais.
     choix = suivre(lambda t: [('paul', 500)], 2.0, debut=7.0)
     assert set(choix) == {None}
+
+
+def test_veto_lache_tout_de_suite_si_une_autre_prend_le_cadre():
+    global BONNE
+    BONNE = BonnePersonne(*REGLAGES_OSNET)
+    suivre(lambda t: [('marie', 200), ('paul', 900)], 4.0)
+    # Paul se glisse à la place de marie, dans le même cadre : dès la première image,
+    # elle ressemble plus aux autres qu'à marie ; sans veto, la moyenne la garderait.
+    choix = suivre(lambda t: [('paul', 200)], 0.2, debut=4.0)
+    assert choix[0] is None

@@ -29,6 +29,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import threading
@@ -248,7 +249,8 @@ def bilan(e, debut, fin, cpu):
 def ecrire_journal(e, debut, fin, cas, resultat):
     """Chiffres seulement (aucune image), hors du dépôt."""
     os.makedirs(JOURNAUX, exist_ok=True)
-    base = os.path.join(JOURNAUX, f'{time.strftime("%Y%m%d_%H%M%S")}_{cas.replace(" ", "_")}')
+    nom = re.sub(r'[^\w-]+', '_', cas)                # « / » ou espace : pas dans un nom
+    base = os.path.join(JOURNAUX, f'{time.strftime("%Y%m%d_%H%M%S")}_{nom}')
     with open(base + '_bilan.json', 'w') as f:
         json.dump({'cas': cas, **resultat}, f, ensure_ascii=False, indent=1)
     with open(base + '_regard.csv', 'w', newline='') as f:

@@ -13,7 +13,12 @@ Principe :
 - on n'apprend que sans contact et sans doute, et avec 1 s de retard (quarantaine) : si une
   autre personne prend la place de la bonne dans le même cadre, on s'en aperçoit avant de
   l'avoir apprise. Cette erreur-là ne se rattraperait pas ;
-- dans le doute, personne : mieux vaut s'arrêter que suivre quelqu'un d'autre.
+- dans le doute, personne : mieux vaut s'arrêter que suivre quelqu'un d'autre ;
+- une seule image qui ressemble nettement plus aux autres qu'à la bonne suffit pour lâcher
+  la personne suivie (veto, repris d'OCLReID, Ye et al., RA-L 2024) : une moyenne
+  l'effacerait. Sur les scènes enregistrées (identite/juger.py), 0,6 s passées sur une
+  mauvaise personne au lieu de 2,9 s. Essayé puis retiré : douter quand la distance saute
+  plus vite qu'une personne ne marche (plus d'erreurs sur ces scènes).
 """
 import itertools
 
@@ -31,6 +36,7 @@ OUBLI = 0.5             # s sans être vue : la piste est fermée
 ACCROCHE = 0.3          # recouvrement minimal entre deux images pour la même piste
 EXAMEN = 2.5            # s : au-delà, une personne non reconnue n'est plus examinée
 CONTACT = 0.05          # recouvrement à partir duquel deux personnes se mélangent
+VETO = 0.05             # la piste suivie ressemble plus aux autres qu'à la bonne de tant
 
 
 def recouvrement(a, b):
@@ -143,7 +149,12 @@ class BonnePersonne:
             for p, v, s in zip(piste_de, vus, seul):
                 if not s:
                     p.douter(t)
-                p.ajouter(dt, self.juger(p, *v[1:]))
+                preuve = self.juger(p, *v[1:])
+                p.ajouter(dt, preuve)
+                if p is self.choisie and self.contredite(p):
+                    # Veto : cette image compte entière. Sans doute ni sursis : si elle était
+                    # sûre, la piste est lâchée tout de suite (decider) et devra être reprise.
+                    p.preuve = min(p.preuve, preuve)
             self.decider(t)
             for p, v, s in zip(piste_de, vus, seul):
                 self.etudier(t, p, v, s)
@@ -198,12 +209,20 @@ class BonnePersonne:
             preuve = max(preuve, 0.0)
         return preuve if autre is None else min(preuve, bonne - autre[0] - self.marge)
 
+    @staticmethod
+    def contredite(piste):
+        """Vrai si la dernière image ressemble nettement plus aux autres qu'à la bonne."""
+        bonne, autre = piste.notes
+        return autre is not None and autre > bonne + VETO
+
     def decider(self, t):
         c = self.choisie
         if c is not None and c.poids >= self.images_sures:
             if c.doute is not None and c.preuve > 0 and t - c.doute > MEMOIRE / 2:
                 c.doute = None                              # prouvé : c'est toujours elle
-            if c.preuve < 0 and (c.doute is None or t - c.doute > SURSIS):
+            # Le sursis protège d'images mélangées ; pas d'une image qui dit « une autre ».
+            if c.preuve < 0 and (c.doute is None or t - c.doute > SURSIS
+                                 or self.contredite(c)):
                 self.choisie = None
         if self.choisie is not None and self.choisie not in self.pistes:
             self.choisie = None

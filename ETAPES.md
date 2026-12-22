@@ -144,7 +144,9 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    personne s'approche, 0,7 m/s pendant le suivi (0,5 ailleurs). 8b : distance gardée 1,5 m,
    tête jusqu'à 45°, preuve de reconnaissance mesurée. 8c : pendant le choix, la tête cadre
    le haut du corps comme pendant le suivi. 8d : la personne perdue n'est jamais reprise ;
-   le regard publie les ressemblances `bonne` et `autre` pour en trouver la cause. Jumeau
+   le regard publie les ressemblances `bonne` et `autre` pour en trouver la cause. 8e :
+   reprise lente après un tour (ressemblance qui chute, pénombre) ; veto sur une image
+   contredite, caméra à cadence fixe (à essayer sur Argos). Jumeau
    en simulation (paquet `argos_simulation`, `argos.launch.py robot:=argos monde:=maison
    carte:=maison_sim`, puis `ros2 run argos_simulation essai <parcours>`). En cours : étape 8
    (`essais/suivi_personne/README.md`).
