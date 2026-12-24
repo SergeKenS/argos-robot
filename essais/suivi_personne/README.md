@@ -273,6 +273,14 @@ et ordre retenu :
    d'abord enregistrer des recherches avec rotation, en pénombre : aucune scène actuelle
    ne les contient.
 
+**Validé (2026-12-22, campus de l'UQAM).** Lieu dégagé, éclairage uniforme, des gens autour :
+le suivi a très bien fonctionné ; quand il me perdait de vue, il ne suivait personne
+d'autre jusqu'à me retrouver. Cartographie et Service aussi, fiables. Caméra à cadence
+fixe : même luminosité qu'avant en lumière normale (86 contre 80 sur 255), 15 images/s.
+Décision : le suivi est validé tel quel ; on n'y revient que si le terrain montre une
+limite. Piste connue, prête si besoin : la reprise lente dans la pénombre (point 3
+ci-dessus, commencer par enregistrer des recherches avec rotation).
+
 **Jumeau en simulation (paquet `argos_simulation`).** Argos (mêmes dimensions, LiDAR, caméra
 de la tête, vrais réglages Nav2) dans une maison Gazebo, avec un mannequin déplacé le long
 de 4 parcours ; regard simulé (identité parfaite). Avec notre déplacement : 77 à 100 % du

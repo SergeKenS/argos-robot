@@ -146,10 +146,13 @@ boucle d'un microcontrôleur, et ne pas inonder la carte d'ordres.
    le haut du corps comme pendant le suivi. 8d : la personne perdue n'est jamais reprise ;
    le regard publie les ressemblances `bonne` et `autre` pour en trouver la cause. 8e :
    reprise lente après un tour (ressemblance qui chute, pénombre) ; veto sur une image
-   contredite, caméra à cadence fixe (à essayer sur Argos). Jumeau
+   contredite, caméra à cadence fixe. **Suivi validé (2026-12-22, campus)** : lieu dégagé et
+   bien éclairé, des gens autour ; il n'a suivi personne d'autre, même après m'avoir perdu
+   de vue, et m'a retrouvé ; cartographie et Service aussi. On n'y revient que si le
+   terrain montre une limite (piste connue : reprise lente dans la pénombre). Jumeau
    en simulation (paquet `argos_simulation`, `argos.launch.py robot:=argos monde:=maison
-   carte:=maison_sim`, puis `ros2 run argos_simulation essai <parcours>`). En cours : étape 8
-   (`essais/suivi_personne/README.md`).
+   carte:=maison_sim`, puis `ros2 run argos_simulation essai <parcours>`). Détails :
+   `essais/suivi_personne/README.md`.
    Corrigé au passage : l'angle de la tête arrivait
    4 fois par seconde au lieu de 20 (`liaison_tourelle.py`).
 3. Image à la demande sur la page (une photo, pas forcément un flux).
