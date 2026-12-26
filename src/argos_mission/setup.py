@@ -10,10 +10,10 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        # Points nommés (lus par aller_a.py) et paramètres Nav2 (lus par argos.launch.py ;
-        # robot.launch.py y ajoute nav2_robot.yaml et slam_robot.yaml, réglages du vrai robot)
+        # Paramètres Nav2, SLAM et garde du mode Manuel (lus par autonomie.launch.py ;
+        # nav2_robot.yaml et slam_robot.yaml : réglages du vrai robot et de son jumeau)
         ('share/' + package_name + '/config',
-            ['config/points.yaml', 'config/nav2_params.yaml', 'config/nav2_robot.yaml',
+            ['config/nav2_params.yaml', 'config/nav2_robot.yaml',
              'config/nav2_suivi.yaml', 'config/slam_robot.yaml',
              'config/garde_manuel.yaml']),
         ('share/' + package_name + '/launch',
@@ -36,8 +36,6 @@ setup(
     entry_points={
         'console_scripts': [
             # nom de la commande = module:fonction à appeler
-            # aller_a : OBSOLÈTE, à retirer au nettoyage (voir aller_a.py)
-            'aller_a = argos_mission.aller_a:main',
             'repartiteur = argos_mission.repartiteur:main',
         ],
     },

@@ -3,19 +3,22 @@
 Pour simuler une balle qui bouge, on déplace le point de l'image où la balle
 doit être amenée : la tourelle doit faire exactement le même travail.
 
-Usage : python banc.py fluide|essai3 [essais...]   (essais : repos sauts sinus cercle)
+Usage : python banc.py fluide|pred [essais...]   (essais : repos sauts sinus cercle)
 """
 import math
+import os
 import sys
 import time
 
 import numpy as np
 
-sys.path.insert(0, r'c:\Users\kenfa\Documents\Projets\Robot+Lidar\essais\tourelle')
+# suivi_fluide.py est dans le dossier parent (essais/tourelle/)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import suivi_fluide as sf
-import suivi_rouge as e3
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'fluide'
+if MODE not in ('fluide', 'pred'):
+    sys.exit(f'Mode inconnu : {MODE} (fluide ou pred)')
 ESSAIS = sys.argv[2:] or ['repos', 'sauts', 'sinus', 'cercle']
 # Part du retard due à la caméra : l'image montre la scène d'il y a 0,06 s
 RETARD_CAMERA = 0.06
@@ -38,33 +41,6 @@ class LoiFluide:
         if objet is not None:
             self.cible = self.suivi.voir(heure, objet, tourelle, centre)
         tourelle.viser(*self.cible)
-
-
-class LoiEssai3:
-    """La loi de suivi_rouge.py, recopiée : regarder puis bouger."""
-
-    def __init__(self):
-        self.bas, self.haut = e3.CENTRE_BAS, e3.CENTRE_HAUT
-        self.envoye = None
-        self.prochaine = 0
-
-    def pas(self, heure, image, centre):
-        maintenant = time.time()
-        # Même détection que le nouveau suivi (celle de l'essai 3 se trompe
-        # d'objet dans cette lumière), arrondie au pixel comme à l'époque
-        objet = sf.trouver_objet(image)
-        if objet is not None:
-            ecart_x, ecart_y = int(objet[0]) - int(centre[0]), int(objet[1]) - int(centre[1])
-            if maintenant >= self.prochaine and max(abs(ecart_x), abs(ecart_y)) > e3.ZONE_MORTE:
-                if abs(ecart_x) > e3.ZONE_MORTE:
-                    self.bas = e3.limiter(self.bas - ecart_x / e3.PIXELS_PAR_DEGRE_BAS, e3.CENTRE_BAS)
-                if abs(ecart_y) > e3.ZONE_MORTE:
-                    self.haut = e3.limiter(self.haut - ecart_y / e3.PIXELS_PAR_DEGRE_HAUT, e3.CENTRE_HAUT)
-                self.prochaine = maintenant + e3.ATTENTE
-        commande = (round(self.bas), round(self.haut))
-        if commande != self.envoye:
-            tourelle.serie.write(f'{commande[0]},{commande[1]}\n'.encode())
-            self.envoye = commande
 
 
 class LoiPredictive:
@@ -129,8 +105,6 @@ elif MODE == 'pred':
     loi = LoiPredictive(float(options.get('ALPHA', 0.6)), float(options.get('BETA', 0.15)),
                         float(options.get('AVANCE', 0.12)), float(options.get('SAUT', 2.0)),
                         float(options.get('ZONE', 0.0)))
-else:
-    loi = LoiEssai3()
 print('Options :', options)
 
 

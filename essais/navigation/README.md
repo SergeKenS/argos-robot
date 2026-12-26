@@ -10,9 +10,6 @@ retour à la base, patrouille), par le répartiteur et la page.
 Puis placer le robot depuis la page (onglet Service) dans les 5 min.
 
 Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup.bash`) :
-- `regard.py` : LiDAR superposé à la carte (image `/tmp/regard.png`) ; part des
-  points sur les murs de la carte = position juste ou non ; obstacles absents de la carte.
-- `carte_libre.py [marge]` : directions dégagées autour du robot sur la carte.
 - `mission.py "commande" ...` : envoie des commandes au répartiteur (comme la page)
   et suit la mission seconde par seconde (chaque étage des ordres de vitesse,
   obstacle devant, gardien anti-collision).
@@ -23,7 +20,7 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 
 | Essai | Résultat |
 |---|---|
-| Position (LiDAR sur la carte) | 77 % des points à moins de 10 cm d'un mur |
+| Position (LiDAR sur la carte, script retiré depuis, voir l'historique git au commit a521872) | 77 % des points à moins de 10 cm d'un mur |
 | Aller à `couloir` (2,8 m) | 2,89 m en 9 s, 0,5 m/s, arrivé |
 | Retour à la base (demi-tour) | 2,91 m en 12 s, arrivé |
 | Patrouille couloir et base, 55 s | environ 6 trajets, arrêtée par « veille » |

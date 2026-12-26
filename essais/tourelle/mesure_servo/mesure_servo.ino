@@ -1,7 +1,7 @@
 // mesure_servo.ino
 // Mesure : combien de temps dure servo.write() sur l'ESP32 ?
 // But : vérifier d'où vient la limite d'environ 25 ordres par seconde de
-// suivi_camera.ino. Hypothèse (lue dans le pilote PWM de l'ESP32) : write()
+// suivi_camera.ino (essai 3, retiré : commit a521872). Hypothèse (lue dans le pilote PWM de l'ESP32) : write()
 // attend que la consigne précédente soit prise en compte par le signal 50 Hz.
 //
 // Aucun échange série pendant la mesure : si write() est lent ici, le port
@@ -10,7 +10,7 @@
 // Résultats sur le port série (115200 bauds). Envoyer un caractère pour
 // refaire la mesure.
 //
-// Branchement : le même que balayage.ino
+// Branchement : le même que balayage.ino (essai 1, retiré : commit a521872)
 //   fils bruns                              -> GND
 //   fils rouges                             -> VIN (5 V venant de l'USB)
 //   orange du servo du bas  (gauche/droite) -> D18

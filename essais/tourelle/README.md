@@ -39,23 +39,14 @@ Dans l'IDE : carte « ESP32 Dev Module », port COM3, série à 115200 bauds.
 
 ## Fichiers
 
-Les essais 1 à 3 (`balayage/`, `suivi_simule/`, `suivi_camera/`, `suivi_rouge.py`)
-sont marqués OBSOLÈTE : l'essai 4 les remplace (validé le 2026-11-13), ils peuvent
-être supprimés au nettoyage. `suivi_camera` et `suivi_rouge.py` servent encore de
-point de comparaison à `banc_mesure/banc.py essai3`.
+Les essais 1 à 3 ont été retirés du dépôt une fois l'essai 4 validé (2026-11-13) ;
+leur code reste dans l'historique git (commit a521872). Ce qu'ils ont appris :
+- essai 1, balayage lent de chaque servo : branchement et centres de la monture ;
+- essai 2, suivi d'un objet virtuel : réactivité réglée par un gain ;
+- essai 3, objet rouge suivi par la caméra (PC) et l'ESP32 par l'USB, méthode
+  « regarder puis bouger » (tout l'écart corrigé d'un coup, puis 0,3 s d'attente) :
+  saccadé, plafonné à environ 25 ordres par seconde (problème 2).
 
-- `balayage/` : essai 1, balayage lent de chaque servo (branchement, centres)
-- `suivi_simule/` : essai 2, suivi d'un objet virtuel, réactivité réglée par `GAIN`
-- `suivi_camera/` : essai 3, côté ESP32 : reçoit "bas,haut" par l'USB (115200
-  bauds) et applique les angles, dans les limites de la monture
-- `suivi_rouge.py` : essai 3, côté PC : garde un objet rouge au centre de
-  l'image et envoie les angles à l'ESP32. Lancer : `python suivi_rouge.py`,
-  quitter avec q. Affiche chaque seconde un bilan dans le terminal.
-  Méthode « regarder puis bouger » : corrige tout l'écart d'un coup, puis
-  attend 0,3 s que l'image montre le résultat.
-  Objet perdu 1,5 s : balayage gauche-droite à deux hauteurs, retour au centre,
-  pause de 5 s, et on recommence tant qu'il n'est pas retrouvé.
-  Ignore les taches rouges fines (fil de servo) : elles remplissent mal leur cercle.
 - `mesure_servo/` : mesure la durée de `servo.write()` (cause de la limite de
   25 ordres par seconde, voir problème 2)
 - `suivi_fluide/` : essai 4, côté ESP32 : signal des servos par MCPWM au lieu
@@ -76,7 +67,7 @@ point de comparaison à `banc_mesure/banc.py essai3`.
 - `flux_video.py` : image annotée en direct dans un navigateur (MJPEG, port 8081),
   `http://argos-pi.local:8081`. Provisoire : sur le robot, l'image passera par ROS 2.
 - `banc_mesure/` : outils de mesure (balle immobile, consigne déplacée dans
-  l'image) : `banc.py fluide` ou `banc.py essai3`, `jeu2.py` (jeu des servos),
+  l'image) : `banc.py fluide` ou `banc.py pred`, `jeu2.py` (jeu des servos),
   `retard.py` (retard de l'image), `flasher.ps1` (compiler et téléverser).
 
 ## Mesures (2026-11-12, essai 4)

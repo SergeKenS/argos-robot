@@ -3,7 +3,7 @@
 // d'attente. Le PC envoie la cible ; l'ESP32 y amène la tourelle en douceur,
 // 50 fois par seconde.
 //
-// Ce qui change par rapport à suivi_camera.ino (essai 3) :
+// Ce qui change par rapport à suivi_camera.ino (essai 3, retiré : commit a521872) :
 //   1. Signal des servos produit par le MCPWM (circuit de l'ESP32 prévu pour
 //      les moteurs) au lieu de la bibliothèque ESP32Servo. Mesuré avec
 //      mesure_servo.ino : ESP32Servo bloque jusqu'à 40 ms par ordre, d'où la
@@ -29,7 +29,7 @@
 // Envoyé : "P,temps_ms,bas,haut" à chaque changement de position.
 // Test sans Python : moniteur série à 115200 bauds, taper "120,40" puis Entrée.
 //
-// Branchement : le même que balayage.ino
+// Branchement : le même que balayage.ino (essai 1, retiré : commit a521872)
 //   fils bruns                              -> GND
 //   fils rouges                             -> VIN (5 V venant de l'USB)
 //   orange du servo du bas  (gauche/droite) -> D18

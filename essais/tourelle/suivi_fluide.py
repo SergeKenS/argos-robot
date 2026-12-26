@@ -3,7 +3,7 @@
 Le PC voit l'objet et envoie la cible à l'ESP32 (suivi_fluide/suivi_fluide.ino),
 qui y amène la tourelle en douceur.
 
-Différence avec suivi_rouge.py (essai 3, « regarder puis bouger ») : on ne
+Différence avec suivi_rouge.py (essai 3, retiré : commit a521872, « regarder puis bouger ») : on ne
 s'arrête plus 0,3 s après chaque correction. L'image arrive en retard, mais ce
 retard est connu (RETARD) et l'ESP32 annonce sa position : pour chaque image,
 on retrouve où visait la tourelle quand l'image a été prise.

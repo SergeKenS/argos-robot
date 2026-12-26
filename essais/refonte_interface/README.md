@@ -82,7 +82,7 @@ La recette du matin le tranche en une minute : elle vérifie chaque maillon
 
 ## 2. Plan
 
-Voir [PLAN.md](PLAN.md) (relu par un agent de contrôle avant le code).
+Le plan détaillé, entièrement réalisé, reste dans l'historique git (commit a521872).
 
 ## 3. Résultats (sans robot, 2026-12-03)
 
