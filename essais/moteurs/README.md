@@ -7,7 +7,7 @@ Raspberry Pi, et lire les encodeurs, avant d'écrire le nœud ROS 2.
 
 - Châssis Yahboom 2 roues motrices, moteurs 520 à encodeur (12 V, réduction 1:40,
   300 tr/min), roues de 67 mm (mesuré ; la facture dit 65), 2 roulettes folles.
-- Carte moteurs **Yahboom YB-ESF01 V2.0** (retenue le 2026-11-13, voir `ETAPES.md`) :
+- Carte moteurs **Yahboom YB-ESF01 V2.0** (retenue le 2026-11-13, voir `JOURNAL.md`, « Décision moteurs ») :
   - STM32F103 avec le programme de Yahboom
   - 4 pilotes de moteur AT8236 (Motor 1 à 4) ; par moteur : M+, M-, GND, 3V3, HA, HB
   - liaison avec le Pi : USB-C (puce CH340), ou port série (TX2/RX2) ou I2C
@@ -29,8 +29,8 @@ Raspberry Pi, et lire les encodeurs, avant d'écrire le nœud ROS 2.
   Motor 1 et Motor 2 libres.
 - **Motor 3 = roue droite, Motor 4 = roue gauche** (montés en miroir). Vérifié en
   faisant tourner les moteurs : pour **avancer**, `$spd:0,0,+v,-v#`. Le compteur de
-  la roue gauche est donc aussi à inverser. L'avant du robot est celui choisi par
-  l'utilisateur le 2026-11-13 : le garder pour le LiDAR et la caméra.
+  la roue gauche est donc aussi à inverser. L'avant du robot a été choisi le
+  2026-11-13 : le garder pour le LiDAR et la caméra.
 - Alimentation : bornier « DC5V-12V », batterie par épissure commune avec le
   convertisseur du Pi (essai sur table seulement, voir `essais/alimentation/`).
 - USB-C de la carte sur le Pi : `/dev/ttyUSB1` (CH340, identifiant `1a86:7522` ;
@@ -69,9 +69,10 @@ Configuration lue à la livraison : `Motor_type:1` (520), `Dead_Zone:1600`,
 5. ✔ Nœud ROS 2 `pont_moteurs` (paquet `src/argos_base`), essayé roues en l'air,
    entraxe mesuré (0,119 m)
 6. ✔ Point dur des moteurs neufs réglé par un rodage (problème 5)
-7. Au sol : 1 m mesuré au mètre contre l'odométrie (5 % attendu), tour complet
-   sur place, distance d'arrêt avec le poids du robot. Demande le Pi, la batterie
-   et le convertisseur fixés sur le châssis.
+7. ✔ Au sol, robot monté (2026-12-01, `essais/lidar/README.md`) : distance des
+   encodeurs confirmée par le LiDAR (0,380 m pour l'un comme pour l'autre), 3 tours sur place
+   arrêtés pile sur un repère. Distance d'arrêt avec le poids du robot : STOP en
+   0,40 s, 6 cm (`essais/navigation/README.md`, rôle Manuel).
 
 ## Sources
 
@@ -144,7 +145,7 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      la doc officielle Yahboom n'est lisible que dans un navigateur.
    - Solution : explorer la carte elle-même, en commençant par des commandes qui ne
      font rien tourner (lecture, rapports), puis des vitesses nulles.
-2. **La carte était réglée pour des moteurs 1:30, les nôtres sont en 1:40.**
+2. **La carte était réglée pour des moteurs 1:30, ceux du robot sont en 1:40.**
    - Symptôme : un tour de roue donne environ 1 760 impulsions, pas 1 320.
    - Conséquence évitée : la carte aurait calculé des vitesses et des distances
      fausses d'un tiers (33 %).
@@ -171,8 +172,8 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      compteur n'arrive pendant 1 s (couvre aussi un redémarrage de la carte).
      Test automatique ajouté.
 5. **Point dur une fois par tour de roue : moteurs neufs raides, réglé par un rodage.**
-   - **Symptôme** (2026-11-13, essai de 5 m roues en l'air) : l'utilisateur voit la
-     roue gauche ralentir toujours au même endroit du tour, et le sent aussi en la
+   - **Symptôme** (2026-11-13, essai de 5 m roues en l'air) : la roue gauche ralentit
+     à l'œil toujours au même endroit du tour, et le point dur se sent aussi en la
      tournant à la main, moteurs coupés. Le cap du robot oscillait de -12° à +10°.
    - **Diagnostic** :
      - Mesure de la vitesse de chaque roue selon sa position dans le tour
@@ -190,7 +191,7 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      changeait rien de mesurable (39 % avant, 49 % après, dans la dispersion des
      mesures : 38 à 49 %).
    - **Cause réelle** : moteurs neufs et raides, le gauche plus que le droit. Idée
-     de l'utilisateur : « les moteurs sont neufs, encore crispés ».
+     venue de l'observation : « les moteurs sont neufs, encore crispés ».
    - **Solution** : rodage long. Deux essais de 30 s par roue, puis 20 min à vitesse
      maximale, sens alterné toutes les 2 min, pause de 3 s à chaque changement de
      sens (éviter le pic de courant d'une inversion brutale). Arrêts automatiques
@@ -205,11 +206,13 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      Contrôle juste après, 30 s par sens : les deux roues tiennent 150 mm/s
      exactement, avec 0 à 8 % de variation. Les quelques pourcents restants sont à
      la limite de la mesure (dispersion de quelques pourcents d'une mesure à l'autre).
-     Estimation de l'utilisateur : problème réglé à 95 %, le reste se fera à l'usage.
+     Estimation après l'essai : problème réglé à 95 %, le reste se fera à l'usage.
    - **Reste** : à fond, la roue gauche est 12 % plus lente en marche avant qu'en
      arrière (793 contre 892 mm/s ; droite symétrique, 903 et 904). Sans effet aux
      vitesses d'usage (0,3 à 0,5 m/s). À suivre : cette mesure montre l'avancée du
      rodage. Échange du moteur : plus nécessaire si la mesure à froid confirme.
+   - **Impact** : faible à 0,3 à 0,5 m/s (vitesse prévue en intérieur), compensé par
+     l'asservissement ; léger zigzag, corrigé par Nav2 avec le LiDAR.
    - **Alimentation pendant les rodages** : Pi entre 5,016 et 5,079 V (6 min puis
      20 min à pleine vitesse), aucun manque de courant.
    - **Leçons** :
@@ -236,8 +239,6 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
    - Pour le robot : ces nœuds sans surveillance gardaient les moteurs arrêtés
      (chien de garde), mais un nœud oublié peut bloquer le suivant. `ros2 launch`
      arrête bien ses propres nœuds ; le piège est surtout dans les essais à la main.
-   - Impact : faible à 0,3 à 0,5 m/s (vitesse prévue en intérieur), compensé par
-     l'asservissement ; léger zigzag, corrigé par Nav2 avec le LiDAR.
 7. **Au sol, le robot avance mais ne pivote pas sur place** (2026-11-14, cause trouvée).
    - Symptôme : marche avant correcte (0,46 m d'odométrie pour 0,5 m demandés, le
      robot a bien avancé). En rotation sur place, rien ne bouge à l'œil.

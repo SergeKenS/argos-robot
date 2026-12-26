@@ -19,7 +19,8 @@ setup(
     zip_safe=True,
     maintainer='serge',
     maintainer_email='serge@todo.todo',
-    description="Jumeau d'Argos dans Gazebo et banc de mesure du suivi d'une personne",
+    description=("Jumeau d'Argos et personne simulée dans Gazebo, banc de mesure du suivi "
+                 "d'une personne (PC seulement, jamais sur le Pi)"),
     license='MIT',
     extras_require={'test': ['pytest']},
     entry_points={

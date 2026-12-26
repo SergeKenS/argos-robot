@@ -3,7 +3,7 @@
 <package format="3">
   <name>argos_base</name>
   <version>0.0.0</version>
-  <description>Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01)</description>
+  <description>Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01), tête (tourelle à ESP32) et sa caméra</description>
   <maintainer email="serge@todo.todo">serge</maintainer>
   <license>MIT</license>
 

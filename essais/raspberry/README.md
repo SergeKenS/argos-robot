@@ -19,8 +19,8 @@ avant de le mettre sur le robot.
 3. ✔ Mises à jour du système
 4. ✔ Installer ROS 2 Jazzy (`ros-jazzy-ros-base` + `ros-dev-tools`, rosdep)
 5. ✔ Échange ROS 2 entre le PC et le Pi
-6. Brancher le LiDAR C1 sur le Pi, voir /scan dans RViz sur le PC
-   (après l'essai d'alimentation : les ports USB sont limités à 600 mA en 3 A)
+6. ✔ Brancher le LiDAR C1 sur le Pi, voir /scan dans RViz sur le PC
+   (2026-11-28, après l'essai d'alimentation ; voir `essais/lidar/README.md`)
 
 ## Installation (2026-11-13)
 
@@ -50,8 +50,8 @@ Connexion depuis le PC Windows : `ssh -i ~/.ssh/id_ed25519_argos serge@argos-pi.
   (7,4 Go libres), 54 °C au repos.
 - Sur la microSD : partition agrandie seule à 115 Go (108 Go libres), démarrage et
   connexion Wi-Fi en moins de 2 min, 55,6 °C au repos, `usb_max_current_enable=0`.
-- Adresse donnée par la box : 192.168.2.77 (clé), puis 192.168.2.78 (microSD).
-  Elle peut changer : utiliser `argos-pi.local`.
+- Adresse donnée par la box (`<adresse_du_pi>`) : différente pour la clé et pour la
+  microSD. Elle peut changer : utiliser `argos-pi.local`.
 
 ## ROS 2 sur le Pi (2026-11-13)
 
@@ -83,8 +83,9 @@ seulement ce que le code importe :
 ```
 sudo apt install ros-jazzy-nav2-simple-commander ros-jazzy-rosbridge-server ros-jazzy-nav2-bt-navigator
 ```
-(3 + 9 + 31 paquets, aucun graphique). `nav2_bt_navigator` est lu par
-`repartiteur.py` au démarrage (arbre de comportement) et servira à la phase 3.
+(3 + 9 + 31 paquets, aucun graphique). `nav2_bt_navigator` fournit l'arbre de
+comportement lu par `repartiteur.py` au démarrage ; c'est aussi le serveur de navigation
+lancé ensuite par `robot.launch.py`.
 Reste de Nav2, ajouté le 2026-12-01 pour `robot.launch.py` (23 paquets, aucun
 graphique) :
 ```
@@ -96,8 +97,9 @@ Ajoutés le 2026-12-01 pour la cartographie (`essais/lidar/`) :
 certains paquets répondent « 404 Not Found ».
 
 Compilation : `colcon build --symlink-install --packages-select argos_base argos_vision argos_mission argos_web`.
-Vérifié : 49 tests passent sur le Pi ; le répartiteur démarre sans Nav2 (VEILLE,
-points lus) ; la page répond (ports 8080 et 9090).
+Vérifié : 49 tests passent sur le Pi ; le répartiteur démarre sans Nav2 (état de repos,
+appelé VEILLE à l'époque, REPOS depuis le 2026-12-05 ; points lus) ; la page répond
+(ports 8080 et 9090).
 Mesure au repos : rosbridge 80 Mo de mémoire, 14 % d'un cœur au démarrage ;
 serveur HTTP 18 Mo.
 
@@ -160,9 +162,9 @@ l'autre.
 
 ## État
 
-2026-11-13 : étapes 1 à 5 faites. Le Pi tourne sur la microSD, joignable en SSH,
-ROS 2 Jazzy installé et vu depuis le PC. Étape 6 (LiDAR) après l'essai
-d'alimentation (convertisseur 12 V vers 5 V reçu).
+Étapes 1 à 6 faites. Le Pi est monté sur le robot et tourne sur la batterie : LiDAR
+(2026-11-28), démarrage automatique (2026-12-05), détection de personnes avec `ncnn`
+(2026-12-20). Mise à jour depuis le PC : `python outils/deployer.py`.
 
 ## Problèmes rencontrés
 
@@ -187,8 +189,9 @@ d'alimentation (convertisseur 12 V vers 5 V reçu).
 
 ## À retenir pour le robot
 
-- Alimentation : le convertisseur 12 V vers 5 V 5 A du robot lèvera la limite de
-  600 mA des ports USB. Le LiDAR et la caméra y seront branchés : à vérifier avec
-  `vcgencmd get_throttled` une fois sur la batterie.
+- Alimentation : sur le convertisseur 12 V vers 5 V 5 A du robot, la limite de 600 mA
+  des ports USB est levée par `PSU_MAX_CURRENT=5000` (`essais/alimentation/`). Vérifié
+  robot complet sur batterie (LiDAR, caméra, tourelle, moteurs) : 5,04 V, aucun manque
+  de courant (`essais/lidar/README.md`, « Essai sur le robot monté »).
 - Le même premier démarrage (cloud-init) permet de réinstaller le Pi en 10 minutes,
   sans écran.

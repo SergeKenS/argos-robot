@@ -25,7 +25,9 @@ depuis la batterie du robot, avant de tout assembler.
    le Pi voit 5 000 mA, `usb_max_current_enable=1` (1,6 A pour l'USB).
    Commande : `sudo rpi-eeprom-config --apply <fichier>` puis redémarrage ; ancienne
    configuration gardée dans `~/argos_claude/eeprom_avant_psu.txt` sur le Pi.
-   ✔ Validé avec la tourelle (voir Mesures) ; à refaire avec le LiDAR.
+   ✔ Validé avec la tourelle (voir Mesures), puis robot complet sur batterie le
+   2026-12-01 (LiDAR, caméra, tourelle, moteurs) : 5,04 V, aucun manque de courant
+   (`essais/lidar/README.md`, « Essai sur le robot monté »).
 6. Autonomie : batterie chargée à fond, Pi en charge, jusqu'à la coupure
 
 ## Mesures (2026-11-13)
@@ -100,7 +102,7 @@ Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA2
      5 000 mA, active `usb_max_current_enable=1` et accorde 1,6 A à ses ports USB.
      Justifié parce que le convertisseur est donné pour 5 A, et vérifié en charge
      réelle : tourelle en mouvement pendant 5 min, tension jamais sous 4,999 V,
-     aucune coupure. À revérifier quand le LiDAR s'ajoutera.
+     aucune coupure. Revérifié avec le LiDAR le 2026-12-01 (voir Plan, point 5).
    - À savoir : ce réglage dit au Pi de faire confiance à l'alimentation. Sur une
      alimentation qui ne tient pas vraiment 5 A, il ne faut pas l'utiliser. Retour
      arrière : configuration d'origine gardée dans `~/argos_claude/eeprom_avant_psu.txt`.
@@ -133,7 +135,7 @@ Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA2
    - Solution immédiate : batterie débranchée, recharge sous surveillance avec le
      chargeur Yahboom, sur une surface qui ne brûle pas. Ne plus l'utiliser si elle
      chauffe, gonfle, sent, ou ne remonte pas vers 12,6 V.
-   - Pour le robot : mesurer nous-mêmes la tension (et le courant) de la batterie,
+   - Pour le robot : mesurer sur le robot la tension (et le courant) de la batterie,
      alerter sur la page vers 10,5 V, arrêter proprement avant 9 V. Matériel à
-     choisir avec le montage (voir ETAPES.md, alimentation). Interrupteur général
+     choisir avec le montage (voir ETAPES.md, phase 2). Interrupteur général
      dans le câblage définitif.

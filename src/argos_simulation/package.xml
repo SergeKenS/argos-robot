@@ -3,7 +3,7 @@
 <package format="3">
   <name>argos_simulation</name>
   <version>0.0.0</version>
-  <description>Jumeau d'Argos dans Gazebo, maison, personne simulée et banc de mesure du suivi (PC seulement, jamais sur le Pi)</description>
+  <description>Jumeau d'Argos et personne simulée dans Gazebo, banc de mesure du suivi d'une personne (PC seulement, jamais sur le Pi)</description>
   <maintainer email="serge@todo.todo">serge</maintainer>
   <license>MIT</license>
 

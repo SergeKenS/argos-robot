@@ -1,12 +1,18 @@
 """Répartiteur : reçoit les commandes et les confie au bon rôle.
 
-Un seul rôle actif à la fois (dossier roles/) :
+Un seul rôle actif à la fois (dossier roles/, liste ROLES) :
   Service      : « appel <point> », « base », « patrouille »
-  Cartographie : « cartographier », puis « enregistrer <nom> » ou « abandonner »
-  Manuel       : « manuel » (puis conduite depuis la page), « aligner »
+  Cartographie : « cartographier » (nouvelle carte) ou « completer » (carte actuelle),
+                 puis « enregistrer <nom> » (nouvelle carte), « enregistrer » (carte
+                 complétée) ou « abandonner ». Exclusif : pendant une cartographie,
+                 seules ses commandes et « actualiser » sont acceptées.
+  Manuel       : « manuel », « manuel libre » ou « manuel lidar » (puis conduite
+                 depuis la page), « aligner »
+  Suivi        : « suivre », puis « choisir <numéro> » (personne montrée par le regard)
 Aucun actif = REPOS : le robot ne fait rien (état de repos sûr, état au démarrage).
 Après DELAI_VEILLE s au REPOS sans commande : VEILLE (navigation en pause, LiDAR
-arrêté, pour la batterie). Toute commande sauf « actualiser » réveille le robot.
+arrêté, pour la batterie). Toute commande réveille le robot, sauf celles de
+SANS_REVEIL (actualiser, veille, redemarrer, eteindre).
 
 Commandes communes, traitées ici (texte sur /argos/commande) :
   « repos »                    : arrête le rôle actif
@@ -15,7 +21,8 @@ Commandes communes, traitées ici (texte sur /argos/commande) :
   « redemarrer »               : relance tout le programme du robot (service argos)
   « eteindre »                 : éteint le Pi (menu ⏻ de la page ; systeme.py)
   « ajouter <nom> »            : enregistre la position actuelle du robot
-  « ajouter <nom> <x> <y> »    : enregistre un point choisi sur la carte
+  « ajouter <nom> <x> <y> [<theta>] » : enregistre un point choisi sur la carte
+                                 (theta absent : 0)
   « supprimer <nom> »
   « definir_patrouille <nom> <nom>... » : ordre de patrouille (vide = aucune)
   « carte <nom> »              : charge <nom>.yaml et ses points <nom>_points.yaml
@@ -30,7 +37,8 @@ sont toutes traitées, dans l'ordre ; une commande trop ancienne est refusée.
 
 Publié :
   /argos/etat    : « REPOS », « VEILLE », « APPEL alpha », « PATROUILLE beta », « ECHEC alpha »,
-                   « CARTOGRAPHIE »
+                   « CARTOGRAPHIE » ou « CARTOGRAPHIE <carte complétée> »,
+                   « MANUEL » ou « MANUEL lidar », « SUIVI choix » puis « SUIVI »
   /argos/points  : points, patrouille, carte actuelle, cartes disponibles (JSON)
   /argos/journal : messages pour l'utilisateur (JSON : niveau, texte)
   /argos/position : dernière position AMCL, republiée sur « actualiser »
@@ -42,9 +50,13 @@ Publié :
   cmd_vel_manuel_lidar : conduite du rôle Manuel avec LiDAR (vers garde_manuel,
                    collision_monitor qui ralentit puis arrête le robot devant un mur)
   /argos/tete/viser : angles visés par la tête (« aligner » du rôle Manuel)
+  cmd_vel_nav, /argos/regard/designer : rotations sur place et personne choisie,
+                   pendant un suivi (competences/nav_libre.py)
 Reçu, en plus des commandes : /argos/manuel/corps (conduite de la page),
   odom (cap du corps), /argos/tete/angles (angles de la tête),
-  /argos/tete/etat (« ok » ou « muette », nœud tourelle).
+  /argos/tete/etat (« ok » ou « muette », nœud tourelle), amcl_pose et pose
+  (positions d'AMCL et de SLAM Toolbox), /map, scan (heure du dernier scan),
+  /argos/regard/cible (pendant un suivi, competences/nav_libre.py).
 
 Usage :
   ros2 run argos_mission repartiteur --ros-args -p fichier_points:=<chemin du YAML>
@@ -93,8 +105,8 @@ PERIODE_SANTE = 1.0
 # Commandes qui ne réveillent pas le robot : elles ne font que lire, l'endormir,
 # ou arrêter tout le programme (le réveiller serait inutile).
 SANS_REVEIL = ('actualiser', 'veille', 'redemarrer', 'eteindre')
-# Veille : après tant de secondes au REPOS sans commande (décision utilisateur
-# 2026-12-05 : 2 min). « actualiser » ne compte pas : une page ouverte ne réveille pas.
+# Veille : après tant de secondes au REPOS sans commande (choix du 2026-12-05 :
+# 2 min). « actualiser » ne compte pas : une page ouverte ne réveille pas.
 DELAI_VEILLE = 120.0
 
 # Attentes d'un autre nœud (s). Pendant ces attentes, ROS tourne : les commandes

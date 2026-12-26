@@ -14,3 +14,6 @@ essais/tourelle/banc_mesure/build_*/
 
 # Cartes du robot copiées par outils/deployer.py (données, pas du code)
 sauvegardes/
+
+# Réglages personnels de l'éditeur
+.vscode/

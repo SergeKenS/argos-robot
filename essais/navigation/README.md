@@ -5,8 +5,9 @@ retour à la base, patrouille), par le répartiteur et la page.
 
 ## Lancer (sur le Pi)
 
-`bash essais/navigation/nav.sh start [carte]` (compile argos_mission, lance
-`robot.launch.py`, journal dans `~/argos_claude/nav/`), `nav.sh stop`.
+`bash essais/navigation/nav.sh start [carte]` (compile `argos_base`, `argos_vision`,
+`argos_mission` et `argos_web`, puis lance `robot.launch.py`, par le service `argos` s'il
+est installé ; journal dans `~/argos_claude/nav/`), `nav.sh stop`.
 Puis placer le robot depuis la page (onglet Service) dans les 5 min.
 
 Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup.bash`) :
@@ -76,7 +77,7 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    `pont_moteurs`. Pas d'IMU sur le robot (vérifié le 2026-12-05 : rien en USB,
    bus I2C du Pi vide, aucun topic) : la carte Yahboom n'en a pas, l'IMU prévue
    était sur la carte Waveshare de `MATERIEL.md`, non achetée.
-   Remède en place (2026-12-05) : `pont_moteurs` coupe les moteurs (voir `ETAPES.md`).
+   Remède en place (2026-12-05) : `pont_moteurs` coupe les moteurs (voir `JOURNAL.md`, section 5.2).
    Essai soulevé : patinage détecté en 10 s ; une alerte par incident (30 s). Après
    un patinage, l'odométrie est ramenée là où le robot est resté.
 8. **Robot perdu sans le savoir** (remède en place, 2026-12-05). AMCL le croyait à 6 m de sa
@@ -113,7 +114,7 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
     de nouveau hésiter entre deux chemins presque égaux (raison de l'ancien arbre).
     Essayé ✔ : le robot passe par la porte. Mais dans la chambre, absente de la
     carte, AMCL l'a cru à la cuisine (rien à comparer). Remède : compléter la carte
-    (ETAPES.md, « Porte ouverte et carte complétée »).
+    (JOURNAL.md, section 5.6, « Porte ouverte et carte complétée »).
 
 ## Reste à faire
 
@@ -121,5 +122,6 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 - Gains processeur proposés par la relecture, à mesurer avant (réglages de la
   simulation) : AMCL 500 particules, `always_send_full_costmap: False`,
   `trajectory_point_step` 3, `wz_std` 0,3.
-- SLAM Toolbox et rôle Manuel dans `robot.launch.py` ; heure de la position
-  initiale donnée par la page (heure du navigateur, pas du Pi).
+- ✔ SLAM Toolbox et rôle Manuel dans `robot.launch.py` (intégration du 2026-12-02).
+- ✔ Heure de la position initiale : elle n'est plus donnée par la page. Le répartiteur
+  publie le placement avec l'heure 0 (dernière position connue des repères).

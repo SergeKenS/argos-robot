@@ -16,7 +16,8 @@ setup(
     zip_safe=True,
     maintainer='serge',
     maintainer_email='serge@todo.todo',
-    description='Vision du robot : nœud « regard » (la tête garde une personne au centre)',
+    description=('Vision du robot : nœud « regard » (détecte les personnes, reconnaît '
+                 'celle choisie sur la page, la tête la garde au centre)'),
     license='MIT',
     extras_require={'test': ['pytest']},
     entry_points={

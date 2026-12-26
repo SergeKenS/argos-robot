@@ -1,6 +1,7 @@
-# Réinstaller le PC de développement
+# Installer le poste de développement
 
-Remettre la simulation en marche sur un PC neuf.
+Mettre la simulation en marche sur un PC Ubuntu neuf. L'installation du robot
+(Raspberry Pi 5) est décrite dans `essais/raspberry/README.md` (résumé en section 8 ci-dessous).
 
 Ce qui n'est pas sur GitHub est perdu avec le PC, dont les cartes créées depuis la page
 web. Les envoyer régulièrement : `git add maps && git commit && git push`. (Cartes du
@@ -12,21 +13,26 @@ Télécharger « Ubuntu 24.04 LTS Desktop » : https://ubuntu.com/download/deskt
 Créer une clé USB d'installation (sous Windows : Rufus, https://rufus.ie), démarrer
 dessus, installer.
 
-## 1b. Pilote NVIDIA (PC portable HP, GTX 1650)
+## 1b. Pilote NVIDIA (si le PC a une carte NVIDIA)
 
-Sans lui, Gazebo calcule l'image sur le processeur : simulation à 30-40 % du temps
-réel (RTF), le robot roule 2 à 3 fois trop lentement. Avec : RTF 99-100 %.
+Sans lui, Gazebo calcule l'image sur le processeur. Mesuré sur un portable : simulation
+à 30-40 % du temps réel (RTF), le robot roule 2 à 3 fois trop lentement. Avec : RTF
+99-100 %.
 
 ```
 sudo apt install nvidia-driver-580
 sudo reboot
 ```
+(580 : version de l'installation de référence ; `ubuntu-drivers devices` indique celle
+recommandée pour la carte.)
+
 Secure Boot activé : l'installation demande un mot de passe (chiffres et minuscules,
 le clavier peut être en QWERTY au redémarrage). Au redémarrage, écran bleu « MOK » :
-Enroll MOK, Continue, Yes, mot de passe, Reboot. Ne pas désactiver le Secure Boot
-dans le BIOS (BitLocker de Windows pourrait demander sa clé).
+Enroll MOK, Continue, Yes, mot de passe, Reboot. En double amorçage avec Windows, ne
+pas désactiver le Secure Boot dans le BIOS (BitLocker pourrait demander sa clé).
 
-Puis faire tout passer par la carte NVIDIA (sinon Gazebo reste sur la carte Intel) :
+PC portable à deux cartes graphiques : tout faire passer par la carte NVIDIA (sinon
+Gazebo reste sur la carte Intel) :
 ```
 sudo prime-select nvidia
 sudo reboot
@@ -53,6 +59,15 @@ sudo apt install ros-jazzy-desktop ros-dev-tools
 sudo apt install ros-jazzy-ros-gz ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-nav2-minimal-tb3-sim ros-jazzy-key-teleop
 ```
 
+Jumeau d'Argos dans la maison simulée (`robot:=argos monde:=maison`, section 6) : la
+maison et sa carte viennent du paquet `easynav_playground_kobuki_worlds` (dépôt
+EasyNavigation/easynav_playgrounds), publié en binaire pour Jazzy :
+```
+sudo apt install ros-jazzy-easynav-playground-kobuki-worlds
+```
+(`rosdep install`, section 5, l'installe aussi : il figure dans
+`src/argos_simulation/package.xml`.)
+
 ## 4. Le projet
 
 ```
@@ -77,25 +92,43 @@ source install/setup.bash
 ```
 ros2 launch argos_mission argos.launch.py rviz:=true
 ```
-Gazebo et RViz s'ouvrent, la page web répond sur http://localhost:8080.
+Gazebo et RViz s'ouvrent (TurtleBot3 dans l'entrepôt ; la carte par défaut `arene` ne
+correspond pas à ce monde, préférer le jumeau ci-dessous), la page web répond sur
+http://localhost:8080.
 
-## 7. Lancer le suivi de l'objet vert sur le robot
-
-Depuis le PC Windows (PowerShell), se connecter au Pi puis lancer l'essai :
+Jumeau d'Argos (mêmes mesures et mêmes réglages de Nav2 que le vrai robot) :
 ```
-ssh -i $HOME\.ssh\id_ed25519_argos serge@argos-pi.local
-cd ~/Documents/Projet/argos_ws/essais/suivi_corps
-python3 tete_corps.py --essai rejoindre --duree 60 --flux --discret
+ros2 launch argos_mission argos.launch.py robot:=argos monde:=maison carte:=maison_sim
 ```
-Image en direct : http://argos-pi.local:8081
+La simulation a son propre domaine ROS (42) : pour lui parler depuis un autre
+terminal, `export ROS_DOMAIN_ID=42`. La page web marche sans rien changer.
 
-## 8. Lancer le robot complet
+## 7. Vérifier sans ROS
 
-Depuis le 2026-12-05, le robot démarre seul à l'allumage (service `argos`, installé
-une fois par `bash essais/raspberry/installer_demarrage.sh`) : attendre environ
-1 min, ouvrir la page, placer le robot. Redémarrer ou éteindre : menu ⏻ de la page.
-Pilote du LiDAR : appliquer `essais/lidar/sllidar_arret.patch` (voir
-`essais/lidar/README.md`), sinon la veille ne l'arrête pas.
+Tests et style de tous les paquets, sur n'importe quel PC (Windows compris), sans ROS
+ni Gazebo. Depuis la racine du dépôt :
+```
+pip install pytest flake8 playwright websockets pyyaml pillow numpy pyserial opencv-python
+python outils/verifier.py
+```
+Les tests de la page web ouvrent Chrome ou Edge ; sans l'un des deux :
+`python -m playwright install chromium`. Sous Ubuntu 24.04, `pip install` hors d'un
+environnement virtuel est refusé : créer d'abord `python3 -m venv ~/venv_argos` puis
+`source ~/venv_argos/bin/activate`.
+
+## 8. Le robot réel
+
+Installation du Pi (une fois) :
+- ROS 2, paquets Nav2 sans interface graphique, démarrage automatique, vision (ncnn
+  dans `~/argos_ia`) : `essais/raspberry/README.md` ;
+- pilote du LiDAR compilé dans `~/pilotes_ws`, avec le correctif
+  `essais/lidar/sllidar_arret.patch` (sans lui, la veille n'arrête pas le LiDAR) :
+  `essais/lidar/README.md`.
+
+Ensuite, le robot démarre seul à l'allumage (service `argos`) : attendre environ
+1 min, ouvrir http://argos-pi.local:8080 (ou http://<adresse_du_pi>:8080 :
+`argos-pi.local` met 11 s à répondre sous Windows), placer
+le robot (onglet Service). Redémarrer ou éteindre : menu ⏻ de la page.
 
 Lancement à la main (sans le service, ou pour un essai), sur le Pi :
 ```
@@ -103,13 +136,12 @@ cd ~/Documents/Projet/argos_ws
 source /opt/ros/jazzy/setup.bash && source ~/pilotes_ws/install/setup.bash && source install/setup.bash
 ros2 launch argos_mission robot.launch.py carte:=maison
 ```
-Page : http://192.168.2.78:8080 (l'adresse IP : `argos-pi.local` met 11 s à répondre
-sous Windows). Placer le robot (onglet Service) dans les 5 min, sinon « Redémarrer la
-navigation ». Les essais de `essais/` qui ouvrent la caméra ou la tête (ex. section 7)
-ne tournent pas en même temps.
+Placer le robot dans les 5 min, sinon « Redémarrer la navigation ». Les essais de
+`essais/` qui ouvrent la caméra ou la tête ne tournent pas en même temps.
 
 ## Sources
 
 - [ROS 2 Jazzy, installation Ubuntu](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)
 - [Nav2, démarrage rapide](https://docs.nav2.org/jazzy/getting_started/quickstart/quickstart/)
 - [Gazebo avec ROS 2](https://gazebosim.org/docs/latest/ros_installation/)
+- [easynav_playground_kobuki_worlds (index ROS)](https://index.ros.org/p/easynav_playground_kobuki_worlds/)

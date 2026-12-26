@@ -1,14 +1,14 @@
 # Refonte de l'interface et recette (2026-12-03)
 
-Demande de l'utilisateur : la page reste muette (on ne sait pas si une commande
-passe), la tête ne répondait plus en mode Manuel alors que l'intégration était
-notée « vérifiée de bout en bout ». Il veut :
+Besoin : la page reste muette (on ne sait pas si une commande passe), la tête ne
+répondait plus en mode Manuel alors que l'intégration était notée « vérifiée de bout
+en bout ». Objectifs :
 1. des tests du code automatiques ;
-2. des tests physiques, lancés sur son feu vert ;
+2. des tests physiques, lancés sur feu vert ;
 3. une interface repensée, où chaque commande reçoit une réponse visible.
 
-Travail fait de nuit, robot éteint : tout ce qui demande le matériel est regroupé
-dans la recette du matin (fin de ce fichier).
+Travail fait robot éteint : tout ce qui demande le matériel est regroupé dans la
+recette (fin de ce fichier).
 
 ## 1. Audit (état au commit f74f61e)
 
@@ -65,7 +65,7 @@ pendant ce travail ; « lu » = vu dans le code, pas encore reproduit.
    la bonne commande. Le seul test de bout en bout (`essais/architecture/
    non_regression.py`) demande la simulation sur le PC Ubuntu.
 10. **Tests de style non lancés sous Windows** (`test_flake8`, `test_pep257`,
-    `test_copyright` demandent ament) ; écarts anciens connus (ETAPES, phase 1).
+    `test_copyright` demandent ament) ; écarts anciens corrigés depuis : `outils/verifier.py` lance flake8 sur tous les paquets (JOURNAL.md, section 3.4).
 
 ### 1.3 La tête en mode Manuel
 
@@ -77,7 +77,7 @@ en Manuel et répond ailleurs. Candidats, du plus probable au moins probable :
 - nœud `tourelle` qui redémarre en boucle (port pris, ESP32 absent) ;
 - ordres de la page qui ne partent pas (permission « MANUEL et panneau visible »).
 
-La recette du matin le tranche en une minute : elle vérifie chaque maillon
+La recette le tranche en une minute : elle vérifie chaque maillon
 (page, rosbridge, nœud, ESP32) séparément.
 
 ## 2. Plan
@@ -100,7 +100,7 @@ Vérifié ici (`python outils/verifier.py`, tout vert, 5 passages de suite) :
   (flux coupés, pas d'abonnement en double), changement de carte, cartographie ;
 - les tests échouent bien quand on casse le code (6 essais de ce type faits).
 
-Relecture du code par un agent (après les tests) : 12 défauts, tous corrigés,
+Relecture du code (après les tests) : 12 défauts, tous corrigés,
 les importants avec un test : commande « reçue » puis robot muet restée en cours ;
 deux placements de suite ; réponse tardive d'une commande abandonnée ; conduite
 possible robot muet (Wi-Fi qui décroche) ; abonnements roslib qui s'empilent ;
@@ -119,7 +119,7 @@ Défauts trouvés par ces tests, corrigés :
 **Non vérifié** : le vrai robot (éteint), le vrai rosbridge, Gazebo (PC Ubuntu
 éteint). C'est l'objet de la recette.
 
-## 4. Recette du matin (robot allumé, depuis le PC Windows)
+## 4. Recette (robot allumé, depuis le PC Windows)
 
 1. `python outils/deployer.py` : envoie la branche, fusionne sur le Pi (les points
    ajoutés depuis la page restent), recompile, relance. Rien n'est forcé.
@@ -133,3 +133,7 @@ Défauts trouvés par ces tests, corrigés :
 Si la tête reste immobile en Manuel, la recette dit quel maillon manque : page
 (toast « Tête »), nœud (`/argos/tete/etat` absent), ESP32 (« muette »), ou ordres
 (viser OK mais vitesse non).
+
+Suite : la recette est devenue l'outil de contrôle du robot. Rapports dans
+`essais/recettes/` ; celle du 2026-12-20 est verte, tête comprise (viser et vitesse
+tenue, comme la croix I J K L).

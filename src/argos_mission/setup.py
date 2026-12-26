@@ -26,7 +26,9 @@ setup(
     zip_safe=True,
     maintainer='serge',
     maintainer_email='serge@todo.todo',
-    description='Missions du robot : déplacements vers des points nommés',
+    description=('Missions du robot : répartiteur à rôles (Service, Cartographie, Manuel, '
+                 'Suivi), lancements (simulation et robot réel) et réglages de Nav2 et '
+                 'SLAM Toolbox'),
     license='MIT',
     extras_require={
         'test': [

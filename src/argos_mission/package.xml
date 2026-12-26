@@ -3,7 +3,7 @@
 <package format="3">
   <name>argos_mission</name>
   <version>0.0.0</version>
-  <description>Missions du robot : déplacements vers des points nommés</description>
+  <description>Missions du robot : répartiteur à rôles (Service, Cartographie, Manuel, Suivi), lancements (simulation et robot réel) et réglages de Nav2 et SLAM Toolbox</description>
   <maintainer email="serge@todo.todo">serge</maintainer>
   <license>MIT</license>
 
@@ -15,7 +15,8 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
 
-  <!-- Dépendances du fichier de lancement argos.launch.py -->
+  <!-- Dépendances des fichiers de lancement (argos.launch.py, robot.launch.py,
+       autonomie.launch.py) -->
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>navigation2</exec_depend>
@@ -28,7 +29,7 @@
   <exec_depend>xacro</exec_depend>
   <exec_depend>argos_web</exec_depend>
 
-  <!-- Cartographie depuis la page web (cartographie.py) -->
+  <!-- Cartographie depuis la page web (roles/cartographie.py, cycle_de_vie.py) -->
   <exec_depend>slam_toolbox</exec_depend>
   <exec_depend>nav2_map_server</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>

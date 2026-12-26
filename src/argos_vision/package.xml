@@ -3,7 +3,7 @@
 <package format="3">
   <name>argos_vision</name>
   <version>0.0.0</version>
-  <description>Vision du robot : nœud « regard » (la tête garde une personne au centre)</description>
+  <description>Vision du robot : nœud « regard » (détecte les personnes, reconnaît celle choisie sur la page, la tête la garde au centre)</description>
   <maintainer email="serge@todo.todo">serge</maintainer>
   <license>MIT</license>
 

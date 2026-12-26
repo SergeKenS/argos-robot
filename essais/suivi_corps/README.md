@@ -2,8 +2,8 @@
 
 But : que la tourelle (tête) et les deux roues (corps) forment un seul système qui
 cherche, suit et rejoint un objet vert, de façon fluide. Essai hors du projet ROS,
-comme `essais/tourelle/` : il servira de base au nœud « regard » et à la
-fonctionnalité Suivi quand le LiDAR sera là.
+comme `essais/tourelle/`. Il a servi de base au nœud « regard » (`argos_vision`) et au
+rôle Suivi, qui suivent une personne (`essais/suivi_personne/`).
 
 ## Principe
 
@@ -13,7 +13,7 @@ fonctionnalité Suivi quand le LiDAR sera là.
   effet des mouvements du corps, mesuré par les encodeurs 175 fois par seconde. Dès
   que le corps pivote, la tourelle contre-tourne, sans attendre l'image.
 - Le corps est commandé en continu, avec une accélération limitée : pas de seuils
-  « je pars, je m'arrête ».
+  de départ et d'arrêt.
 
 ## Étapes
 
@@ -119,6 +119,9 @@ Sur le Pi, garder la même disposition que le dépôt (`essais/tourelle/` à cô
 
 ## Reste à faire
 
+Essai clos : le suivi d'une personne (`essais/suivi_personne/`) a remplacé l'objet vert.
+Les points 2 et 3 n'ont pas été repris.
+
 1. Vitesses : 0,50 m/s en avant et en arrière sont dans `VITESSE_SUIVI` et
    `VITESSE_RECUL` (fait).
 2. Recherche : répéter 10 fois « objet caché puis posé derrière le robot »
@@ -130,8 +133,9 @@ Sur le Pi, garder la même disposition que le dépôt (`essais/tourelle/` à cô
    suite pour dire « retrouvé ».
 3. Revérifier l'alignement avec un objet à 40° sur le côté (critère : ±5° en moins
    de 3 s), et l'essai de pivot après les changements d'estimateur.
-4. Plus tard, avec le LiDAR : passage en nœuds ROS 2 (« regard », « suivi »),
-   aiguillage de `cmd_vel` devant `collision_monitor`, fonctionnalité Suivi.
+4. ✔ Passage en nœuds ROS 2 : nœud « regard » (`argos_vision`) et rôle Suivi, pour
+   une personne (`essais/suivi_personne/`). Le rôle Suivi conduit par Nav2 sans carte
+   (contrôleur MPPI, puis `collision_monitor`).
 
 ## Problèmes rencontrés
 
@@ -159,8 +163,8 @@ Sur le Pi, garder la même disposition que le dépôt (`essais/tourelle/` à cô
 
 4. **La tête traînait derrière un objet rapide.**
    - Symptôme (essai 1) : 97 px d'écart quand l'objet va de 50 à 100 °/s, soit
-     l'équivalent de 0,25 s de retard. L'utilisateur, lui, trouvait le suivi correct :
-     c'est le journal qui a montré le défaut.
+     l'équivalent de 0,25 s de retard. À l'œil, le suivi paraissait correct : c'est
+     le journal qui a montré le défaut.
    - Cause : l'estimateur repris de `suivi_fluide.py` remet la vitesse de l'objet à
      zéro dès qu'il bouge de plus de 2° entre deux images. Réglé pour un objet
      lent (31 °/s au banc), il ne prédit plus rien quand l'objet accélère.

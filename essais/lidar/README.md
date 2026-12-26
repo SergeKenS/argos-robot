@@ -12,8 +12,8 @@ robot, jusqu'à une première carte (voir « Essai sur le robot monté »).
 - Liaison USB par puce CP2102N (10c4:ea60), 460 800 bauds. Elle a un numéro de série,
   donc un nom fixe sans règle udev :
   `/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_2426acec1c5ef01189c75c401045c30f-if00-port0`
-  (les deux cartes CH340, moteurs et tourelle, n'ont pas de numéro de série : nos
-  programmes les trouvent par leur identifiant USB).
+  (les deux cartes CH340, moteurs et tourelle, n'ont pas de numéro de série : les
+  programmes du robot les trouvent par leur identifiant USB).
 
 ## Installation du pilote (sur le Pi, une seule fois)
 
@@ -85,7 +85,7 @@ Robot complet sur batterie (Pi, LiDAR, caméra, tourelle, moteurs), par terre.
 | Avance 0,15 m/s pendant 2,5 s | 0,380 m d'après les encodeurs **et** d'après le LiDAR ; cap dévié de 0,8° |
 | Rotation 0,6 rad/s pendant 2,5 s | 83,9° pour environ 86° prévus, sans glissement |
 | Orientation | Confirmée : flèche du LiDAR vers l'avant du robot = 180° dans ROS |
-| Cartographie | Carte de la maison, environ 13 x 10 m, murs nets : `maps/maison.yaml` |
+| Cartographie | Carte de la maison, environ 13 x 10 m, murs nets : `maison`, gardée sur le Pi dans `~/argos_cartes` (hors dépôt) |
 
 Installé sur le Pi : `ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son module
 RViz : de la place sur le disque, rien qui tourne) et `ros-jazzy-nav2-map-server`
@@ -145,13 +145,13 @@ Cause inconnue (voir Reste à faire).
 
 1. ✔ Position du LiDAR mesurée (2026-12-01) : centre à 2,3 cm **derrière** le
    milieu de l'axe des roues motrices, centré, bas de la partie tournante à 15 cm
-   du sol. Reportée dans `carto.sh` (la carte `maison` a été faite avec 0 cm).
-   Confirmée par le tour sur place (voir Vérifications).
-4. Comprendre pourquoi SLAM surestime les rotations d'environ 2,3 % alors que les
+   du sol. Reportée dans `robot.launch.py` (`LIDAR_X`) ; la carte `maison` a été
+   faite avec 0 cm. Confirmée par le tour sur place (voir Vérifications).
+2. Comprendre pourquoi SLAM surestime les rotations d'environ 2,3 % alors que les
    encodeurs sont justes. Pistes : échelle des angles du LiDAR (pilote), heure des
    scans par rapport à l'odométrie. À voir avant de régler la localisation de Nav2.
-2. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
+3. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
    l'origine de la carte est le point de départ du premier essai, pas du second.
    Sans effet sur la carte ; à savoir pour placer le point « base ».
-3. L'odométrie a montré un pic de vitesse (0,19 m/s pour 0,15 demandés), alors que
+4. L'odométrie a montré un pic de vitesse (0,19 m/s pour 0,15 demandés), alors que
    la distance est juste : bruit du calcul de vitesse ou vrai dépassement, à vérifier.

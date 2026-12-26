@@ -65,7 +65,8 @@ leur code reste dans l'historique git (commit a521872). Ce qu'ils ont appris :
   `python3 suivi_fluide.py --camera 0 --sans-fenetre` (image dans /tmp/tourelle.jpg).
   Options : `--couleur vert|rouge` (vert par défaut), `--flux` (image en direct).
 - `flux_video.py` : image annotée en direct dans un navigateur (MJPEG, port 8081),
-  `http://argos-pi.local:8081`. Provisoire : sur le robot, l'image passera par ROS 2.
+  `http://argos-pi.local:8081`. Outil d'essai : sur le robot, c'est le nœud `camera`
+  de `argos_base` qui sert l'image (MJPEG, port 8081, voir « Diffusion de l'image »).
 - `banc_mesure/` : outils de mesure (balle immobile, consigne déplacée dans
   l'image) : `banc.py fluide` ou `banc.py pred`, `jeu2.py` (jeu des servos),
   `retard.py` (retard de l'image), `flasher.ps1` (compiler et téléverser).
@@ -157,7 +158,7 @@ Les deux qui bloquaient tout (la tourelle tournait « au hasard ») :
      n'importe quoi et part en butée.
    - Diagnostic : chronométrage des réponses de l'ESP32 à 30 ordres par
      seconde : retard qui grandit de 0,2 s par seconde (2 s au bout de 10 s).
-   - Cause : l'ESP32 (suivi_camera.ino) traite environ 25 ordres par seconde ;
+   - Cause : l'ESP32 (croquis de l'essai 3, retiré depuis) traite environ 25 ordres par seconde ;
      le surplus attend dans sa file, la tourelle exécute des ordres périmés.
    - Solution : le PC n'envoie un ordre que quand l'angle change.
    - Pourquoi si long à trouver : les tests courts (3 à 5 s) ne le montrent
@@ -204,7 +205,7 @@ Les deux qui bloquaient tout (la tourelle tournait « au hasard ») :
    - Solution : exiger le fabricant ET le modèle (1A86:7523 pour l'ESP32,
      1A86:7522 pour la carte moteurs).
 
-6. **Le rouge ne convient pas chez l'utilisateur** (2026-11-14).
+6. **Le rouge ne convient pas dans la pièce d'essai** (2026-11-14).
    - Symptôme : la caméra ne distinguait plus l'objet.
    - Diagnostic : histogramme des teintes de l'image : 30 % des pixels dans les
      rouges et orangés (lumière chaude, murs, bois, peau), aucun vert. Dans une
@@ -223,9 +224,9 @@ Autres pièges, plus simples :
 
 ## À améliorer plus tard
 
-- Couleurs : seuils mesurés chez l'utilisateur (voir problème 6), à revérifier
-  sous l'éclairage du bâtiment. Le mode SUIVI prévoit des couleurs mesurées sur
-  place (`ETAPES.md`).
+- Couleurs : seuils mesurés dans la pièce d'essai (voir problème 6), valables pour
+  ces essais seulement. Le suivi du robot n'utilise plus de couleur : il reconnaît
+  une personne (YOLO et OSNet, `essais/suivi_personne/`).
 
 ## À retenir pour le robot
 
@@ -237,10 +238,14 @@ Autres pièges, plus simples :
 
 ## État
 
+Essai terminé. Sur le robot, la tête est pilotée par le nœud `tourelle` de `argos_base`
+(croquis `suivi_fluide/suivi_fluide.ino` sur l'ESP32) et l'image est servie par le nœud
+`camera`. Suite donnée : tête et corps ensemble (`essais/suivi_corps/`), puis suivi
+d'une personne, validé le 2026-12-22 (`essais/suivi_personne/`).
+
 2026-11-14 : tourelle fixée sur le châssis (centre du bas 100° vers 105°),
 objet vert suivi depuis le sol : vu sur 30 images par seconde, écart sous 6 px.
-Suite : suivi par le corps et la tête ensemble (déplacement à repenser, voir
-`essais/moteurs/`, problème 7).
+Déplacement du corps repensé ensuite (`essais/moteurs/`, problème 7).
 
 Essai 4 validé le 2026-11-13 sur le Raspberry Pi, sur la batterie du robot :
 balle tenue à la main pendant 5 min, 30 images analysées par seconde, recherche

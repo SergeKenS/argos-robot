@@ -44,8 +44,9 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 
 ## Limites connues
 
-1. **Vitesse** : 0,5 m/s au plus, une personne marche à environ 1,3 m/s. Tous les essais
-   sont à 0,4 m/s. Les roues sont validées à 0,70 m/s : à augmenter sur le robot, par pas.
+1. **Vitesse** : 0,7 m/s au plus pendant le suivi (plafond des roues ; 0,5 m/s pour le
+   Service), 0,67 m/s mesuré sur Argos (8b). Une personne marche à environ 1,3 m/s.
+   L'essai 3, en simulation, est à 0,4 m/s.
 2. **Passant qui coupe la route sans regarder : touché** (essai 3). Étape 9.
 3. **Invisible pour le LiDAR** (16 cm du sol) : objet bas, marche, table, verre.
 4. Cheville de 10 cm : 5 ou 6 points du LiDAR à 2 m, 3 ou 4 à 3 m. Suivre entre 1 et 2 m.
@@ -63,10 +64,10 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 5 | Garder la bonne personne (trajectoire + vêtements), sur ces enregistrements | jamais la mauvaise ; retrouvée après un croisement ; coût mesuré sur le Pi | ✔ 2026-12-20, une seule paire de personnes |
 | 6 | Nœud « regard » : détection, position de la personne, coordination tête + corps (plus bas) | écart médian sous 4,5° en rejouant l'étape 4, puis corps en va-et-vient à 60 °/s | ✔ 2026-12-20 : 2,0° en rejeu ; avec une personne, 2,1° roues immobiles, 2,2° corps qui pivote |
 | 7 | Compétence « suivre », sans ROS, et Nav2 sans carte démarré à la demande | tests verts ; suit sans placement | ✔ 2026-12-20, simulation (7a à 7e) |
-| 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | |
-| 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | |
+| 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | ✔ 2026-12-22, validé sur le campus de l'UQAM (8a à 8e avant) |
+| 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | à faire |
 
-### Étape 7 : le plan (2026-12-20, relu par un agent indépendant)
+### Étape 7 : le plan (2026-12-20, relu)
 
 Constat sur Argos non placé : le contrôleur de Nav2 est déjà actif ; seul le planificateur
 attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxième groupe Nav2 :
@@ -87,7 +88,7 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - `regard` publie à chaque image, même sans personne ; silence de 0,5 s = arrêt ;
 - le corps ne pivote pour aider la tête qu'à l'arrêt ; en route, Nav2 conduit seul ;
 - essai 3 à refaire avec le vrai champ de vision : 66° de chaque côté, et non 87° ;
-- ~~page ou Wi-Fi perdus : arrêt~~ : retiré le 2026-12-20 (décision de l'utilisateur). La page
+- ~~page ou Wi-Fi perdus : arrêt~~ : retiré le 2026-12-20, par décision de conception. La page
   n'est que l'interface, le robot est autonome une fois le rôle donné ; la personne est le
   signe de présence (il ne roule que vers elle et s'arrête quand il la perd) ;
 - après un suivi, demander un placement avant un trajet du Service ;
@@ -236,8 +237,8 @@ personne n'était plus reprise, même devant le robot. Corrigé ensuite :
 
 **8c (2026-12-21), à 1,5 m.** Suivi 37 s (environ 2 m), perdue une fois au bout de 17 s,
 jamais reprise : pendant la recherche, quelqu'un était vu 58 % du temps, mais la preuve de
-reconnaissance restait négative (au mieux -0,03 ; en suivant : +0,23). Remarque de
-l'utilisateur : pendant le choix, la tête restait à 23°, il n'était vu qu'à moitié.
+reconnaissance restait négative (au mieux -0,03 ; en suivant : +0,23). Constat en essai :
+pendant le choix, la tête restait à 23°, la personne n'était vue qu'à moitié.
 Corrigé : pendant le choix, la tête se lève vers le haut du corps de la personne proposée
 (son cadre coupé en haut : elle monte, jusqu'à 45°), avec le même calcul que pendant le
 suivi (`visee.levee_vers`) : la personne est apprise et reconnue avec le même cadrage. Un
@@ -260,7 +261,7 @@ flou de la rotation, pénombre). Lors d'un essai précédent, il a suivi une aut
 passée devant ; une image qui ressemblait plus aux autres (0,85) qu'à la bonne (0,70)
 avait été effacée par la moyenne.
 
-Étude (agent, sources : OCLReID de Ye et al. RA-L 2024, Koide et al. RAS 2020, TPT-Bench)
+Étude (sources : OCLReID de Ye et al. RA-L 2024, Koide et al. RAS 2020, TPT-Bench)
 et ordre retenu :
 1. caméra : elle ralentissait dans la pénombre (pose longue, flou en tournant) ; réglage
    `cadence_fixe` du nœud « camera » (à vérifier sur le robot) ;
@@ -274,8 +275,8 @@ et ordre retenu :
    ne les contient.
 
 **Validé (2026-12-22, campus de l'UQAM).** Lieu dégagé, éclairage uniforme, des gens autour :
-le suivi a très bien fonctionné ; quand il me perdait de vue, il ne suivait personne
-d'autre jusqu'à me retrouver. Cartographie et Service aussi, fiables. Caméra à cadence
+le suivi a très bien fonctionné ; quand il perdait de vue la personne suivie, il ne
+suivait personne d'autre jusqu'à la retrouver. Cartographie et Service aussi, fiables. Caméra à cadence
 fixe : même luminosité qu'avant en lumière normale (86 contre 80 sur 255), 15 images/s.
 Décision : le suivi est validé tel quel ; on n'y revient que si le terrain montre une
 limite. Piste connue, prête si besoin : la reprise lente dans la pénombre (point 3
@@ -283,7 +284,7 @@ ci-dessus, commencer par enregistrer des recherches avec rotation).
 
 **Jumeau en simulation (paquet `argos_simulation`).** Argos (mêmes dimensions, LiDAR, caméra
 de la tête, vrais réglages Nav2) dans une maison Gazebo, avec un mannequin déplacé le long
-de 4 parcours ; regard simulé (identité parfaite). Avec notre déplacement : 77 à 100 % du
+de 4 parcours ; regard simulé (identité parfaite). Avec le déplacement d'Argos : 77 à 100 % du
 temps entre 1 et 2,5 m, aucun contact. `follow_point` de Nav2 essayé puis abandonné
 (12 à 66 %, le robot s'arrête une fois le but atteint).
 
@@ -336,7 +337,7 @@ une jambe. C'est la caméra qui dira où regarder.
 
 ## Essai 2 : détection sur le Pi (2026-12-19)
 
-Choix relu par un agent critique : **YOLO26n** (le plus précis des petits modèles
+Choix retenu après relecture critique : **YOLO26n** (le plus précis des petits modèles
 comparés ; en secours NanoDet-Plus, licence libre) avec le moteur **NCNN**. Modèles
 convertis au format de la caméra (16:9), en 384 x 640 et 192 x 320.
 
@@ -437,7 +438,8 @@ mur. **Supposé acquis : c'est toujours la bonne personne** (étape 5).
 l'avance (3 à 5 m) et n'est rejointe que lorsqu'elle s'arrête, toujours sans contact.
 
 Le banc 2D calcule les mouvements du robot, sans glissement ni inertie. Gazebo le confirme
-avec un autre robot, le TurtleBot3. Rien n'a encore roulé sur Argos.
+avec un autre robot, le TurtleBot3. À ce stade, rien n'avait encore roulé sur Argos
+(voir étape 8).
 
 Réglages comparés (3 essais par cas) : marge douce de 0,5 m retenue (avec 0,25 m, il suit
 de plus près, mais passe à 6 cm des cartons au lieu de 18) ; 3 cm ajoutés au contour du
