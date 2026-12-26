@@ -78,3 +78,12 @@ Avant de l'écrire :
 
 Déjà retenu, sans attendre : le nœud caméra ne filme que si quelqu'un regarde ou
 si un rôle en a besoin.
+
+## Passages étroits : capteurs de proximité
+
+Constat en essai : le robot s'arrête quand le passage se resserre, même s'il reste
+deux fois plus large que lui. Un robot autonome doit pouvoir s'y faufiler.
+
+Idée : des capteurs de proximité branchés sur un ESP32, pour que le robot continue
+d'avancer là où le LiDAR juge l'espace trop juste. La puissance de calcul du robot
+doit servir à le rendre fiable et adapté à son environnement.
