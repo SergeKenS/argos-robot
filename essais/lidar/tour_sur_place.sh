@@ -8,7 +8,7 @@
 ICI=$(cd "$(dirname "$0")" && pwd)
 cd ~/Documents/Projet/argos_ws
 source /opt/ros/jazzy/setup.bash; source ~/pilotes_ws/install/setup.bash; source install/setup.bash
-J=~/argos_claude/tour; mkdir -p $J      # journaux (hors dépôt)
+J=~/argos_journaux/tour; mkdir -p $J      # journaux (hors dépôt)
 arreter() { # arrête les nœuds donnés par motif, proprement puis de force
   for m in "$@"; do pids=$(pgrep -f "$m"); [ -n "$pids" ] && kill $pids; done
   sleep 3

@@ -24,7 +24,7 @@ depuis la batterie du robot, avant de tout assembler.
    limitait ses ports USB à 600 mA. ✔ `PSU_MAX_CURRENT=5000` réglé (2026-11-13) :
    le Pi voit 5 000 mA, `usb_max_current_enable=1` (1,6 A pour l'USB).
    Commande : `sudo rpi-eeprom-config --apply <fichier>` puis redémarrage ; ancienne
-   configuration gardée dans `~/argos_claude/eeprom_avant_psu.txt` sur le Pi.
+   configuration gardée dans `~/argos_journaux/eeprom_avant_psu.txt` sur le Pi.
    ✔ Validé avec la tourelle (voir Mesures), puis robot complet sur batterie le
    2026-12-01 (LiDAR, caméra, tourelle, moteurs) : 5,04 V, aucun manque de courant
    (`essais/lidar/README.md`, « Essai sur le robot monté »).
@@ -105,7 +105,7 @@ Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA2
      aucune coupure. Revérifié avec le LiDAR le 2026-12-01 (voir Plan, point 5).
    - À savoir : ce réglage dit au Pi de faire confiance à l'alimentation. Sur une
      alimentation qui ne tient pas vraiment 5 A, il ne faut pas l'utiliser. Retour
-     arrière : configuration d'origine gardée dans `~/argos_claude/eeprom_avant_psu.txt`.
+     arrière : configuration d'origine gardée dans `~/argos_journaux/eeprom_avant_psu.txt`.
    - Source : livre blanc Raspberry Pi « USB Power delivery on Raspberry Pi 5 »
      (RP-009856).
 

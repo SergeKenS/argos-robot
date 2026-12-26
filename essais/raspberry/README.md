@@ -57,7 +57,7 @@ Connexion depuis le PC Windows : `ssh -i ~/.ssh/id_ed25519_argos serge@argos-pi.
 
 Même méthode qu'`INSTALLATION.md`, mais `ros-jazzy-ros-base` au lieu de `desktop` :
 pas d'écran, donc ni RViz ni outils graphiques (RViz tourne sur le PC). Script
-`installer_ros.sh` de ce dossier, copié et lancé sur le Pi : 6 minutes, puis un redémarrage.
+`deploiement/installer_ros.sh`, copié et lancé sur le Pi : 6 minutes, puis un redémarrage.
 201 paquets ROS, `colcon` et `rosdep` présents, `source /opt/ros/jazzy/setup.bash`
 ajouté au `~/.bashrc`.
 
@@ -126,12 +126,13 @@ cause dans le journal de la page au premier suivi.
 
 But : allumer le robot, attendre environ 1 min, ouvrir http://argos-pi.local:8080.
 Plus de ligne de commande. Service systemd `argos.service` ; il lance
-`lancer_robot.sh` (ROS, pilotes, puis `robot.launch.py`). Installation, une fois :
+`lancer_robot.sh` (ROS, pilotes, puis `robot.launch.py`). Les deux sont dans
+`deploiement/`. Installation, une fois :
 ```
-bash essais/raspberry/installer_demarrage.sh
+bash deploiement/installer_demarrage.sh
 ```
 Ensuite `nav.sh` et `outils/deployer.py` passent par `systemctl` (sinon systemd
-relancerait le robot après leur arrêt). Journal : `~/argos_claude/nav/robot.log`.
+relancerait le robot après leur arrêt). Journal : `~/argos_journaux/nav/robot.log`.
 Carte au démarrage : `CARTE` dans `argos.service`. Reste à faire à chaque
 allumage : placer le robot depuis la page. Redémarrer ou éteindre : menu ⏻ de la
 page (`argos_mission/systeme.py`, `sudo systemd-run` ; sudo sans mot de passe requis).
@@ -147,8 +148,9 @@ ROS 2 se parlent. Lancé à la main, une session restait ouverte. Remède :
 
 ## Téléverser le programme de l'ESP32 depuis le Pi (2026-12-05)
 
-L'ESP32 de la tête est branché sur le Pi. Compiler sur le PC (Arduino IDE ou
-`essais/tourelle/banc_mesure/flasher.ps1`, sans téléverser), copier
+L'ESP32 de la tête est branché sur le Pi. Compiler sur le PC (Arduino IDE ; le script
+`essais/tourelle/banc_mesure/flasher.ps1`, lui, téléverse aussi sur un ESP32 branché
+au PC, port COM3), copier
 `<croquis>.ino.merged.bin` sur le Pi, arrêter le robot (le nœud tourelle tient le
 port), puis :
 ```

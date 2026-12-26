@@ -369,7 +369,7 @@ odométrie et temps de réaction mesurés dans `essais/moteurs/README.md`. `MATE
 Leçon de l'essai tourelle : aucune fonction bloquante dans la boucle d'un
 microcontrôleur, et ne pas inonder la carte d'ordres. L'ancienne limite de 25 ordres/s
 venait de la bibliothèque ESP32Servo, pas de l'ESP32 ; le croquis
-`essais/tourelle/suivi_fluide/` accepte 500 ordres/s.
+`firmware/tourelle/suivi_fluide/` accepte 500 ordres/s.
 
 ## 5. Robot réel : navigation et exploitation (phase 3)
 
@@ -456,7 +456,7 @@ seulement pendant la séance (SLAM à la place d'AMCL).
 ### 5.7 Démarrage automatique (2026-12-05) ✔
 
 Allumer le robot suffit : la page répond après environ 1 min. Service systemd
-`argos`, installé une fois : `bash essais/raspberry/installer_demarrage.sh` (détails :
+`argos`, installé une fois : `bash deploiement/installer_demarrage.sh` (détails :
 `essais/raspberry/README.md`). Validé : Pi redémarré 3 fois, page revenue en 39 à
 68 s, commandes et santé reçues après fermeture des sessions SSH, trajets faits.
 Deux pièges corrigés : attendre l'adresse Wi-Fi ; activer le « linger » (sinon Ubuntu
@@ -589,7 +589,7 @@ ne réveille pas (« actualiser » ne compte pas) ; toute autre commande réveil
 (environ 6 s) puis s'exécute.
 
 Problème : le pilote du LiDAR ne s'arrêtait pas vraiment sur `/stop_motor`. Solution :
-correctif `essais/lidar/sllidar_arret.patch` (voir `essais/lidar/README.md`).
+correctif `deploiement/sllidar_arret.patch` (voir `essais/lidar/README.md`).
 
 Mesuré sur le robot : endormir en 1,6 s, réveil en 5,9 s (LiDAR qui redémarre).
 Processeur : 16,2 % au repos, 9,6 % en veille avec le LiDAR encore actif, 5,9 % LiDAR
@@ -597,7 +597,7 @@ arrêté, puis **2,4 %** avec, en veille, la boucle des roues à 2 Hz (`pont_mot
 `/argos/etat`) et celle du répartiteur espacée, enfin 3,1 % avec les servos relâchés
 (état actuel, `essais/processeur/MESURES.md`).
 En veille aussi : servos de la tête relâchés (ordre « R,1 » ajouté au croquis
-`essais/tourelle/suivi_fluide/`, téléversé depuis le Pi avec `esptool --no-stub`).
+`firmware/tourelle/suivi_fluide/`, téléversé depuis le Pi avec `esptool --no-stub`).
 Non vérifié : tête libre à la main. Carte moteurs silencieuse : essayée puis retirée,
 gain quasi nul.
 Page : en veille, l'image de la caméra est coupée ; elle revient seule au réveil

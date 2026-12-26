@@ -1,4 +1,4 @@
-"""Liaison avec l'ESP32 de la tête (croquis essais/tourelle/suivi_fluide/).
+"""Liaison avec l'ESP32 de la tête (croquis firmware/tourelle/suivi_fluide/).
 
 Protocole, vérifié aux essais (essais/tourelle/README.md) : 115 200 bauds, texte.
   envoyé : « bas,haut\\n »         angles visés des deux servos, en degrés

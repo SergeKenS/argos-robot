@@ -103,7 +103,7 @@ python outils/essai_navigation.py --tours 2 --note "réglage essayé"        # r
 python outils/mesure_processeur.py repos navigation manuel --note "changement essayé"
 ```
 Rapports : `essais/recettes/` (recettes, trajets) et `essais/processeur/MESURES.md`.
-Sur le Pi (SSH) : `bash essais/navigation/nav.sh stop` ou `start` (passe par le service
+Sur le Pi (SSH) : `bash deploiement/nav.sh stop` ou `start` (passe par le service
 `argos` s'il est installé).
 
 ## Autres documents

@@ -23,7 +23,7 @@ from std_msgs.msg import String
 
 CARTES = os.path.expanduser('~/Documents/Projet/argos_ws/maps')
 CARTE = 'entrepot'
-NOUVELLE = 'claude_essai'          # carte créée puis effacée par l'essai
+NOUVELLE = 'essai_auto'          # carte créée puis effacée par l'essai
 LOIN = '60 60'                     # point hors de la carte : inaccessible
 
 
@@ -151,18 +151,18 @@ def scenario(e):
                f'(à {e.distance("base"):.2f} m)')
 
     # 3. Patrouille : boucle, point inaccessible sauté.
-    e.envoyer(f'ajouter loin_claude {LOIN}')
-    e.envoyer('definir_patrouille omega loin_claude base')
+    e.envoyer(f'ajouter loin_essai {LOIN}')
+    e.envoyer('definir_patrouille omega loin_essai base')
     e.envoyer('patrouille')
     vus = lambda: [s for s in e.etats if s.startswith('PATROUILLE')]
     e.attendre(lambda: vus().count('PATROUILLE omega') >= 2, 300)
     e.verifier('Patrouille : boucle et point inaccessible sauté',
-               vus()[-1] == 'PATROUILLE omega' and 'PATROUILLE loin_claude' in vus()
-               and any('loin_claude inaccessible' in t for _, t in e.journal),
+               vus()[-1] == 'PATROUILLE omega' and 'PATROUILLE loin_essai' in vus()
+               and any('loin_essai inaccessible' in t for _, t in e.journal),
                f'({" > ".join(s.split()[1] for s in vus())})')
 
     # 4. Supprimer un point de la patrouille en cours, puis la vider.
-    e.envoyer('supprimer loin_claude')
+    e.envoyer('supprimer loin_essai')
     e.verifier('Supprimer un point de la patrouille en cours',
                e.etat().startswith('PATROUILLE') and e.points['patrouille'] == ['omega', 'base'])
     e.envoyer('definir_patrouille')

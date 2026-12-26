@@ -191,7 +191,7 @@ def verifier_repartiteur(r, ros):
     finale = attendre(reponses, 5.0, la_notre)
     if finale is None:
         return r.noter('Répartiteur (commandes)', False, f'réponses reçues : {lues or "aucune"}',
-                       'Le répartiteur ne répond pas : regarder ~/argos_claude/nav/robot.log '
+                       'Le répartiteur ne répond pas : regarder ~/argos_journaux/nav/robot.log '
                        'sur le Pi, relancer le robot.')
     statut = json.loads(finale['data'])['statut']
     r.noter('Répartiteur (commandes)', statut == 'ok' and 'recu' in lues,

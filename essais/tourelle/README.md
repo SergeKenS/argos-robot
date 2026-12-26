@@ -49,7 +49,7 @@ leur code reste dans l'historique git (commit a521872). Ce qu'ils ont appris :
 
 - `mesure_servo/` : mesure la durée de `servo.write()` (cause de la limite de
   25 ordres par seconde, voir problème 2)
-- `suivi_fluide/` : essai 4, côté ESP32 : signal des servos par MCPWM au lieu
+- `suivi_fluide/` (devenu le firmware du robot, déplacé dans `firmware/tourelle/`) : essai 4, côté ESP32 : signal des servos par MCPWM au lieu
   d'ESP32Servo, lecture série sans attente, boucle à 50 Hz qui amène la tourelle
   à la cible avec vitesse et accélération limitées, rattrapage du jeu des servos.
   Reçoit "bas,haut" (décimales permises), renvoie sa position "P,temps_ms,bas,haut".
@@ -239,7 +239,7 @@ Autres pièges, plus simples :
 ## État
 
 Essai terminé. Sur le robot, la tête est pilotée par le nœud `tourelle` de `argos_base`
-(croquis `suivi_fluide/suivi_fluide.ino` sur l'ESP32) et l'image est servie par le nœud
+(croquis `firmware/tourelle/suivi_fluide/suivi_fluide.ino` sur l'ESP32) et l'image est servie par le nœud
 `camera`. Suite donnée : tête et corps ensemble (`essais/suivi_corps/`), puis suivi
 d'une personne, validé le 2026-12-22 (`essais/suivi_personne/`).
 

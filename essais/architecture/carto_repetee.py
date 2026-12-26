@@ -20,7 +20,7 @@ def main():
     crees = []
     try:
         for i in range(tours):
-            nom = f'claude_repet_{i}'
+            nom = f'repet_{i}'
             crees.append(nom)
             e.envoyer('cartographier')
             e.attendre(lambda: e.etat() == 'CARTOGRAPHIE', 30)

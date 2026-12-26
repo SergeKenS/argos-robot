@@ -83,8 +83,9 @@ outils/     verifier.py (tous les tests sans robot), deployer.py (sauvegarde les
             du Pi, installe la branche, relance), recette_robot.py (vrai robot, rapport
             dans essais/recettes/), essai_navigation.py, mesure_processeur.py
 maps/       cartes de la simulation (arene, maison_sim) et leurs points
-essais/     essais composant par composant ; firmware de l'ESP32 de la tête :
-            essais/tourelle/suivi_fluide/ ; démarrage du Pi : essais/raspberry/
+firmware/   programme de l'ESP32 de la tête (tourelle/suivi_fluide/)
+deploiement/  démarrage du robot sur le Pi (service systemd, nav.sh, correctif du LiDAR)
+essais/     essais composant par composant, avec mesures et problèmes résolus
 ```
 
 Les cartes du robot réel sont des données, pas du code : `~/argos_cartes` sur le Pi

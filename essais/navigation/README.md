@@ -5,9 +5,9 @@ retour à la base, patrouille), par le répartiteur et la page.
 
 ## Lancer (sur le Pi)
 
-`bash essais/navigation/nav.sh start [carte]` (compile `argos_base`, `argos_vision`,
+`bash deploiement/nav.sh start [carte]` (compile `argos_base`, `argos_vision`,
 `argos_mission` et `argos_web`, puis lance `robot.launch.py`, par le service `argos` s'il
-est installé ; journal dans `~/argos_claude/nav/`), `nav.sh stop`.
+est installé ; journal dans `~/argos_journaux/nav/`), `nav.sh stop`.
 Puis placer le robot depuis la page (onglet Service) dans les 5 min.
 
 Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup.bash`) :

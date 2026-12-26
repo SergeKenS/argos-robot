@@ -125,6 +125,8 @@ src/        paquets ROS 2 (voir plus haut)
 maps/       cartes de la simulation et leurs points nommés
 essais/     chaque composant essayé seul : mesures, problèmes et solutions
 outils/     vérification, déploiement sur le robot, recettes, mesures
+deploiement/  démarrage du robot sur le Pi (service systemd)
+firmware/   programme de l'ESP32 de la tête
 Spec_Materiel/  coûts réels du matériel
 ```
 

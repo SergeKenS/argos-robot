@@ -122,7 +122,7 @@ Installation du Pi (une fois) :
 - ROS 2, paquets Nav2 sans interface graphique, démarrage automatique, vision (ncnn
   dans `~/argos_ia`) : `essais/raspberry/README.md` ;
 - pilote du LiDAR compilé dans `~/pilotes_ws`, avec le correctif
-  `essais/lidar/sllidar_arret.patch` (sans lui, la veille n'arrête pas le LiDAR) :
+  `deploiement/sllidar_arret.patch` (sans lui, la veille n'arrête pas le LiDAR) :
   `essais/lidar/README.md`.
 
 Ensuite, le robot démarre seul à l'allumage (service `argos`) : attendre environ

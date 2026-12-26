@@ -9,7 +9,7 @@
   3. sur le Pi : fusion « fast-forward » seulement ; si elle devait écraser un
      changement local du Pi, git refuse et le script s'arrête ;
   4. arrête le robot, recompile argos_base, argos_vision, argos_mission, argos_web
-     et relance (essais/navigation/nav.sh) ;
+     et relance (deploiement/nav.sh) ;
   5. attend que la page et le répartiteur répondent.
 Ensuite : python outils/recette_robot.py --tete
 
@@ -87,10 +87,10 @@ def main():
         arreter('Fusion refusée sur le Pi (voir ci-dessus) : rien n\'a été changé.')
 
     # 4. Arrêt, compilation, relance.
-    code, sortie = sur_le_pi(f'cd {DEPOT_PI} && bash essais/navigation/nav.sh stop '
-                             f'&& bash essais/navigation/nav.sh start {options.carte}')
+    code, sortie = sur_le_pi(f'cd {DEPOT_PI} && bash deploiement/nav.sh stop '
+                             f'&& bash deploiement/nav.sh start {options.carte}')
     if code or 'Failed' in sortie:
-        arreter('Compilation ou lancement en échec : ~/argos_claude/nav/build.log sur le Pi.')
+        arreter('Compilation ou lancement en échec : ~/argos_journaux/nav/build.log sur le Pi.')
 
     # 5. Attente : page servie et répartiteur qui publie.
     hote = HOTE.split('@')[1]
@@ -102,7 +102,7 @@ def main():
                 return
         except OSError:
             time.sleep(2)
-    arreter('La page ne répond pas après 2 min : ~/argos_claude/nav/robot.log sur le Pi.')
+    arreter('La page ne répond pas après 2 min : ~/argos_journaux/nav/robot.log sur le Pi.')
 
 
 if __name__ == '__main__':

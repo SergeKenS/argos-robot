@@ -1,6 +1,6 @@
 """Redémarrer le programme du robot, ou éteindre le Pi (menu ⏻ de la page).
 
-Le robot tourne dans le service systemd « argos » (essais/raspberry/argos.service).
+Le robot tourne dans le service systemd « argos » (deploiement/argos.service).
 L'ordre part dans DELAI s, par systemd-run : la réponse à la commande a le temps
 d'arriver à la page, et l'ordre ne meurt pas avec le programme qu'il arrête.
 Sans le service (simulation, lancement à la main) : refusé.
