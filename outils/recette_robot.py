@@ -212,7 +212,7 @@ def verifier_sante(r, ros):
         return None
     s = json.loads(sante['data'])
     r.noter('Navigation (Nav2)', s['navigation'] in ('active', 'inactive'), str(s['navigation']),
-            'Nav2 absent : relancer le robot (navigation.launch.py).')
+            'Nav2 absent : attendre 1 min après le démarrage, sinon relancer le robot (robot.launch.py).')
     r.noter('Roues (odométrie fraîche)', s['roues'], 'oui' if s['roues'] else 'non',
             'Carte moteurs : alimentation, câble USB, nœud pont_moteurs.')
     r.noter('LiDAR (mesures fraîches)', s['lidar'], 'oui' if s['lidar'] else 'non',

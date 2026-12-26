@@ -462,6 +462,16 @@ Allumer le robot suffit : la page répond après environ 1 min. Service systemd
 Deux pièges corrigés : attendre l'adresse Wi-Fi ; activer le « linger » (sinon Ubuntu
 efface la mémoire partagée de ROS 2 à la fermeture de la dernière session SSH).
 
+2026-12-26 : fichiers de démarrage rangés dans `deploiement/` (ils étaient dans
+`essais/raspberry/`), journaux du Pi dans `~/argos_journaux`, firmware de la tête dans
+`firmware/tourelle/`. Migration sur le Pi : service arrêté avant la fusion (l'ancien
+chemin du service disparaît), dossier renommé avant tout appel à `nav.sh` (qui crée le
+dossier des journaux), service réinstallé. Pi redémarré : service actif et page
+servie en moins d'une minute ; recette VERTE (`essais/recettes/2026-12-26_1800.md`).
+Lancée moins d'une minute après le démarrage, la recette voit Nav2 « inconnu »
+(`essais/recettes/2026-12-26_1759.md`, et sans doute celle du 2026-12-21) : la santé
+n'a pas encore reçu l'état de la navigation. Le message de la recette le dit désormais.
+
 ### 5.8 Cartes du robot hors du dépôt (2026-12-06) ✔
 
 Le dépôt GitHub est public : la carte de la maison et ses points n'y sont plus
