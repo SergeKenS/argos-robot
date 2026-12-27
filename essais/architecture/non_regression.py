@@ -1,7 +1,8 @@
 """Passe la liste de non-régression d'ARCHITECTURE.md sur la simulation en marche.
 
-À lancer sur la machine de la simulation, robot non placé, carte « entrepot » :
-  ros2 launch argos_mission argos.launch.py carte:=entrepot gazebo_gui:=false
+À lancer sur la machine de la simulation, robot non placé (carte par défaut, maison_sim) :
+  ros2 launch argos_mission argos.launch.py gazebo_gui:=false
+  (dans un autre terminal) export ROS_DOMAIN_ID=42
   python3 essais/architecture/non_regression.py
 
 Le script parle au répartiteur comme la page web (/argos/commande) et vérifie
@@ -22,9 +23,12 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
 CARTES = os.path.expanduser('~/Documents/Projet/argos_ws/maps')
-CARTE = 'entrepot'
+CARTE = 'maison_sim'
 NOUVELLE = 'essai_auto'          # carte créée puis effacée par l'essai
 LOIN = '60 60'                     # point hors de la carte : inaccessible
+CIBLE = 'cible'                    # point ajouté par l'essai, libre sur la carte
+CIBLE_XY = '-1.7 0.0'              # à 5,2 m de la base, passage dégagé
+BASE = (3.5, 0.0, math.pi)         # point « base » de maps/maison_sim_points.yaml
 
 
 class Essai:
@@ -96,11 +100,12 @@ class Essai:
         self.resultats.append((nom, ok))
         self.noter(f'{"RÉUSSI" if ok else "ÉCHOUÉ"} : {nom} {detail}')
 
-    def placer(self, x, y):
+    def placer(self, x, y, cap=0.0):
         msg = PoseWithCovarianceStamped()
         msg.header.frame_id = 'map'
         msg.pose.pose.position.x, msg.pose.pose.position.y = x, y
-        msg.pose.pose.orientation.w = 1.0
+        msg.pose.pose.orientation.z = math.sin(cap / 2)
+        msg.pose.pose.orientation.w = math.cos(cap / 2)
         msg.pose.covariance[0] = msg.pose.covariance[7] = 0.25
         msg.pose.covariance[35] = 0.07
         for _ in range(3):
@@ -114,17 +119,26 @@ class Essai:
 
 def scenario(e):
     e.attendre(lambda: e.etat() is not None and e.points, 30)
-    e.verifier('Démarrage au REPOS sur la carte entrepot',
+    e.verifier(f'Démarrage au REPOS sur la carte {CARTE}',
                e.etat() == 'REPOS' and e.points.get('carte') == CARTE)
 
+    # Destination de l'essai (retirée à la fin avec la restauration des points). Le
+    # premier message d'un éditeur tout juste créé peut se perdre : vérification puis
+    # nouvel essai (3 fois au plus).
+    for _ in range(3):
+        e.envoyer(f'ajouter {CIBLE} {CIBLE_XY}')
+        if e.attendre(lambda: CIBLE in e.points.get('points', {}), 5):
+            break
+    e.verifier('Point de l\'essai ajouté', CIBLE in e.points.get('points', {}))
+
     # 5. Destination refusée : robot non placé, Nav2 pas encore actif.
-    nouveaux = e.envoyer('appel omega')
+    nouveaux = e.envoyer(f'appel {CIBLE}')
     e.verifier('Destination refusée (robot non placé) : échec + message',
-               e.etat() == 'ECHEC omega' and any(n == 'erreur' for n, _ in nouveaux))
+               e.etat() == f'ECHEC {CIBLE}' and any(n == 'erreur' for n, _ in nouveaux))
     e.envoyer('repos')
 
-    # Placement au point de départ de l'entrepôt, puis attente de Nav2.
-    e.placer(0.0, 0.0)
+    # Placement au point de départ du jumeau (base), puis attente de Nav2.
+    e.placer(*BASE)
     e.attendre(lambda: e.pose is not None, 20)
     e.noter('Robot placé ; attente de l\'activation de Nav2 (60 s au plus)')
     e.tourner(15)
@@ -135,12 +149,12 @@ def scenario(e):
     e.verifier('Redémarrer la navigation', any('Navigation prête' in t for _, t in e.journal[-3:]))
 
     # 1. Appel, arrivée, retour au repos.
-    e.envoyer('appel omega')
-    e.verifier('Appel accepté', e.etat() == 'APPEL omega')
+    e.envoyer(f'appel {CIBLE}')
+    e.verifier('Appel accepté', e.etat() == f'APPEL {CIBLE}')
     arrive = e.attendre(lambda: e.etat() == 'REPOS', 120)
     e.tourner(2)
-    e.verifier('Appel : arrivée puis REPOS', arrive and e.distance('omega') < 0.5,
-               f'(à {e.distance("omega"):.2f} m du point)')
+    e.verifier('Appel : arrivée puis REPOS', arrive and e.distance(CIBLE) < 0.5,
+               f'(à {e.distance(CIBLE):.2f} m du point)')
 
     # 2. Retour à la base.
     e.envoyer('base')
@@ -152,19 +166,19 @@ def scenario(e):
 
     # 3. Patrouille : boucle, point inaccessible sauté.
     e.envoyer(f'ajouter loin_essai {LOIN}')
-    e.envoyer('definir_patrouille omega loin_essai base')
+    e.envoyer(f'definir_patrouille {CIBLE} loin_essai base')
     e.envoyer('patrouille')
     vus = lambda: [s for s in e.etats if s.startswith('PATROUILLE')]
-    e.attendre(lambda: vus().count('PATROUILLE omega') >= 2, 300)
+    e.attendre(lambda: vus().count(f'PATROUILLE {CIBLE}') >= 2, 300)
     e.verifier('Patrouille : boucle et point inaccessible sauté',
-               vus()[-1] == 'PATROUILLE omega' and 'PATROUILLE loin_essai' in vus()
+               vus()[-1] == f'PATROUILLE {CIBLE}' and 'PATROUILLE loin_essai' in vus()
                and any('loin_essai inaccessible' in t for _, t in e.journal),
                f'({" > ".join(s.split()[1] for s in vus())})')
 
     # 4. Supprimer un point de la patrouille en cours, puis la vider.
     e.envoyer('supprimer loin_essai')
     e.verifier('Supprimer un point de la patrouille en cours',
-               e.etat().startswith('PATROUILLE') and e.points['patrouille'] == ['omega', 'base'])
+               e.etat().startswith('PATROUILLE') and e.points['patrouille'] == [CIBLE, 'base'])
     e.envoyer('definir_patrouille')
     e.verifier('Patrouille vidée : arrêt au REPOS', e.etat() == 'REPOS')
 
@@ -201,12 +215,12 @@ def scenario(e):
                and e.points.get('carte') == NOUVELLE
                and any('abandonnée' in t for _, t in e.journal[-3:]))
 
-    # 6. Changer de carte (retour sur entrepot), puis replacer le robot.
+    # 6. Changer de carte (retour sur la carte de départ), puis replacer le robot.
     e.envoyer(f'carte {CARTE}')
     e.tourner(3)
     e.verifier('Changer de carte', e.points.get('carte') == CARTE
-               and 'omega' in e.points.get('points', {}))
-    e.placer(0.0, 0.0)
+               and CIBLE in e.points.get('points', {}))
+    e.placer(*BASE)
 
 
 def main():
@@ -218,6 +232,9 @@ def main():
     try:
         scenario(e)
     finally:
+        # Le répartiteur garde les points en mémoire : retirer aussi le point de l'essai,
+        # sinon le prochain ajout depuis la page le réécrirait dans le fichier.
+        e.envoyer(f'supprimer {CIBLE}')
         shutil.copy2(sauvegarde, fichier)
         os.remove(sauvegarde)
         for extension in ('.yaml', '.pgm', '_points.yaml'):

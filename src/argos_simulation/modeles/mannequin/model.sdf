@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
   Personne simulée : deux jambes (ce que voit le LiDAR, à 19 cm du sol), un torse et une
-  tête. Créée par argos.launch.py (robot:=argos) ; argos_simulation/essai.py la déplace
+  tête. Créée par argos.launch.py ; argos_simulation/essai.py la déplace
   à 20 Hz (service set_pose de Gazebo). Mobile mais sans pesanteur, 1 cm au-dessus du sol :
   un modèle « static » déplacé n'est redessiné ni à l'écran ni pour le LiDAR (vu le
   2026-12-21 : personne à suivre dans la simulation). Le banc compte les contacts.

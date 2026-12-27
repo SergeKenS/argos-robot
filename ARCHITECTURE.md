@@ -66,9 +66,8 @@ src/                     chaque paquet : code, config/, test/ (sans ROS)
 ├── argos_base/          pont_moteurs.py, carte_yahboom.py, cinematique.py, blocage.py,
 │                        tourelle.py, liaison_tourelle.py, camera.py
 ├── argos_mission/       repartiteur.py et ses modules (tableau ci-dessous),
-│                        roles/, competences/, launch/, worlds/warehouse.sdf,
-│                        config/ (nav2_params, nav2_robot, nav2_suivi, slam_robot,
-│                        garde_manuel)
+│                        roles/, competences/, launch/, config/ (nav2_params,
+│                        nav2_robot, nav2_suivi, slam_robot, garde_manuel)
 ├── argos_vision/        regard.py (nœud) ; sans ROS : analyse.py, cible.py, visee.py,
 │                        bonne_personne.py, geometrie.py, detecteur.py, empreinte.py, flux.py
 ├── argos_simulation/    essai.py, parcours.py, vue.py, bilan.py, modeles/ (argos, mannequin)
@@ -82,7 +81,7 @@ src/                     chaque paquet : code, config/, test/ (sans ROS)
 outils/     verifier.py (tous les tests sans robot), deployer.py (sauvegarde les cartes
             du Pi, installe la branche, relance), recette_robot.py (vrai robot, rapport
             dans essais/recettes/), essai_navigation.py, mesure_processeur.py
-maps/       cartes de la simulation (arene, maison_sim) et leurs points
+maps/       carte de la simulation (maison_sim) et ses points
 firmware/   programme de l'ESP32 de la tête (tourelle/suivi_fluide/)
 deploiement/  démarrage du robot sur le Pi (service systemd, nav.sh, correctif du LiDAR)
 essais/     essais composant par composant, avec mesures et problèmes résolus
@@ -91,9 +90,10 @@ essais/     essais composant par composant, avec mesures et problèmes résolus
 Les cartes du robot réel sont des données, pas du code : `~/argos_cartes` sur le Pi
 (argument `dossier_cartes` de `robot.launch.py`), hors du dépôt.
 
-Encore présents mais dépassés : `maps/arene.*` (petit monde `tb3_sandbox`, toujours
-carte par défaut de `argos.launch.py`) et `essais/suivi_personne/suiveur.py`
-(décision reprise dans `competences/suivre.py`).
+Retirés le 2026-12-26 (dernière version : commit 19d3b40) : le TurtleBot3, le monde
+entrepôt, la carte `arene` et le banc 2D du suivi (`essais/suivi_personne/suiveur.py`,
+décision reprise dans `competences/suivre.py`). La simulation lance toujours le jumeau
+d'Argos dans la petite maison (`argos.launch.py`, carte `maison_sim`).
 
 ## Fichiers de `argos_mission`
 
@@ -277,9 +277,11 @@ inaccessible sauté, tous inaccessibles = échec), suppression d'un point en cou
 patrouille, destination refusée robot non placé, changement de carte, cartographie
 (enregistrer puis abandonner, répétée par `carto_repetee.py`), redémarrage de la
 navigation. Il ne couvre ni Manuel, ni Suivi (banc à part dans `argos_simulation`),
-ni la veille. Limite : il attend une carte `entrepot` dans `~/Documents/Projet/argos_ws/maps`,
-qui n'est pas versionnée dans le dépôt ; dernière passe complète (25 vérifications
-sur 25) le 2026-11-13.
+ni la veille. Depuis le 2026-12-26, il passe sur la carte `maison_sim` (versionnée,
+carte par défaut de `argos.launch.py`) : il ajoute le point `cible`, place le robot à
+la base (3,5 ; 0 ; cap pi), puis remet les points d'origine à la fin. Passe complète
+sur `maison_sim` le 2026-12-26 : 16 vérifications sur 16 (arrivée à 3 cm du point).
+Avant : 25 sur 25 le 2026-11-13, sur l'ancienne carte `entrepot` (non versionnée, retirée).
 
 ### Problèmes rencontrés pendant la validation
 

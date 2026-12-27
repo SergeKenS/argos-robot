@@ -6,7 +6,7 @@ Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md).
 
 | Phase | Contenu | État |
 |---|---|---|
-| 0. Simulation | Clavier, SLAM, Nav2, points nommés, répartiteur à 3 modes, page web (TurtleBot3 dans Gazebo) | Fait (2026-10 et 2026-11) |
+| 0. Simulation | Clavier, SLAM, Nav2, points nommés, répartiteur à 3 modes, page web (TurtleBot3 dans Gazebo, remplacé le 2026-12-26 par le jumeau d'Argos) | Fait (2026-10 et 2026-11) |
 | 1. Base logicielle | Répartiteur en rôles, tests automatiques, application web, rôle Manuel, commandes avec réponse | Fait (2026-11-13 à 2026-12-03), sauf la protection de la page |
 | 2. Essais par composant | Tourelle, Pi 5, LiDAR, moteurs, tête et corps, alimentation | Composants validés un par un, puis tous ensemble sur batterie (2026-12-01) ; reste l'alimentation définitive |
 | 3. Robot réel | Assemblage, pilotes, étapes 1 à 6 refaites sur le vrai robot | Intégré (2026-12-02) : appel, retour à la base, patrouille, Manuel, cartographie ; 21 trajets sur 21 (2026-12-03) ; démarrage automatique (2026-12-05) ; recette du robot VERTE (2026-12-20) ; reste : essais longs, autonomie |
@@ -38,8 +38,8 @@ Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md).
    réussis, processeur, température).
 2. **Autonomie de la batterie** : même principe que les mesures du processeur
    (situations fixes, avant et après), dès que le capteur INA226 est là.
-3. Aligner l'accélération du lisseur de vitesse de Nav2 (2,5 m/s², réglage
-   TurtleBot3 de `nav2_params.yaml`) sur la rampe du robot (0,4 m/s², `base.yaml`).
+3. Aligner l'accélération du lisseur de vitesse de Nav2 (2,5 m/s², valeur
+   d'origine de Nav2 dans `nav2_params.yaml`) sur la rampe du robot (0,4 m/s², `base.yaml`).
 4. Points écrits mais jamais vérifiés sur le robot (voir JOURNAL.md) :
    - « Compléter la carte » (commande `completer`) ;
    - message « Obstacles mémorisés effacés » après un placement ;
@@ -88,8 +88,7 @@ Simulation (PC Ubuntu, dépôt cloné dans `~/Documents/Projet/argos_ws`) :
 ```
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install && source install/setup.bash
-ros2 launch argos_mission argos.launch.py                                   # TurtleBot3, carte arene
-ros2 launch argos_mission argos.launch.py robot:=argos monde:=maison carte:=maison_sim   # jumeau d'Argos
+ros2 launch argos_mission argos.launch.py       # jumeau d'Argos, maison simulée, carte maison_sim
 ```
 La simulation tourne dans le domaine ROS 42 : dans tout autre terminal qui lui parle,
 `export ROS_DOMAIN_ID=42` (la page web n'a besoin de rien).

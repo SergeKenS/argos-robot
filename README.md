@@ -106,9 +106,10 @@ source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -y
 colcon build --symlink-install
 source install/setup.bash
-ros2 launch argos_mission argos.launch.py robot:=argos monde:=maison carte:=maison_sim
+ros2 launch argos_mission argos.launch.py
 ```
-La page répond sur http://localhost:8080 : placer le robot, puis l'appeler.
+Gazebo s'ouvre sur le jumeau d'Argos dans une petite maison (carte `maison_sim`). La
+page répond sur http://localhost:8080 : placer le robot, puis l'appeler.
 
 **Vérifier le code** (tests, style, page web) :
 

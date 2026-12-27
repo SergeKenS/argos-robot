@@ -1,15 +1,12 @@
-"""Démarre le robot ARGOS simulé (Gazebo) en une commande.
+"""Démarre le jumeau simulé d'Argos (Gazebo) en une commande.
 
   ros2 launch argos_mission argos.launch.py
-  ros2 launch argos_mission argos.launch.py carte:=arene rviz:=false gazebo_gui:=false
-  ros2 launch argos_mission argos.launch.py robot:=argos monde:=maison carte:=maison_sim
+  ros2 launch argos_mission argos.launch.py rviz:=true gazebo_gui:=false
 
 Contenu :
-  1. Simulation : Gazebo + un robot (sur le vrai robot : les pilotes, voir robot.launch.py)
-       robot:=turtlebot (défaut) : TurtleBot3 (repris de tb3_simulation_launch.py)
-       robot:=argos : jumeau d'Argos (paquet argos_simulation), mêmes mesures et mêmes
-                      réglages de Nav2 que le vrai robot (nav2_robot.yaml)
-       monde:=entrepot (défaut) ou maison (petite maison AWS)
+  1. Simulation : Gazebo, la petite maison d'AWS et le jumeau d'Argos (paquet
+     argos_simulation), mêmes mesures et mêmes réglages de Nav2 que le vrai robot
+     (nav2_robot.yaml) ; sur le vrai robot, les pilotes (voir robot.launch.py)
   2. autonomie.launch.py, commun avec le vrai robot : localisation, SLAM, Nav2,
      garde LiDAR du Manuel, répartiteur, page web (horloge de Gazebo)
   3. RViz (facultatif)
@@ -41,7 +38,7 @@ DEPART_MAISON = ('3.5', '0.0', '3.14159')   # = point « base » de maps/maison_
 def generate_launch_description():
     # --- Arguments de lancement -------------------------------------------------
     arguments = [
-        DeclareLaunchArgument('carte', default_value='arene',
+        DeclareLaunchArgument('carte', default_value='maison_sim',
                               description='Nom de la carte (fichier maps/<carte>.yaml)'),
         # Cartes de la simulation : maps/ du dépôt (celles du robot : ~/argos_cartes).
         DeclareLaunchArgument('dossier_cartes',
@@ -51,10 +48,6 @@ def generate_launch_description():
                               description='Ouvrir RViz (outil de dev, la page web suffit)'),
         DeclareLaunchArgument('gazebo_gui', default_value='true',
                               description="Afficher la fenêtre 3D de Gazebo"),
-        DeclareLaunchArgument('robot', default_value='turtlebot',
-                              description='turtlebot ou argos (jumeau du vrai robot)'),
-        DeclareLaunchArgument('monde', default_value='entrepot',
-                              description='entrepot ou maison'),
     ]
     return LaunchDescription([SetEnvironmentVariable('ROS_DOMAIN_ID', DOMAINE)] + arguments + [
         OpaqueFunction(function=lancer)])
@@ -69,39 +62,30 @@ def lancer(context):
     dossier_argos = get_package_share_directory('argos_mission')
     rviz = LaunchConfiguration('rviz')
     gazebo_gui = LaunchConfiguration('gazebo_gui')
-    jumeau = valeur('robot') == 'argos'
 
     # --- 1. Simulation ------------------------------------------------------------
-    actions = []
-    if valeur('monde') == 'maison':
-        # Petite maison d'AWS (paquet easynav_playground_kobuki_worlds), environ 19 x 11 m.
-        dossier_maison = get_package_share_directory('easynav_playground_kobuki_worlds')
-        monde = os.path.join(dossier_maison, 'worlds', 'small_house.world')
-        actions.append(AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH',
-                                                 os.path.join(dossier_maison, 'models')))
-        depart = DEPART_MAISON
-    else:
-        # Entrepôt d'environ 27 x 45 m (worlds/warehouse.sdf de ce paquet).
-        monde = os.path.join(dossier_argos, 'worlds', 'warehouse.sdf')
-        depart = ('0.0', '0.0', '0.0')
+    # Petite maison d'AWS (paquet easynav_playground_kobuki_worlds), environ 19 x 11 m.
+    dossier_maison = get_package_share_directory('easynav_playground_kobuki_worlds')
+    monde = os.path.join(dossier_maison, 'worlds', 'small_house.world')
+    actions = [AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH',
+                                         os.path.join(dossier_maison, 'models'))]
     actions.append(ExecuteProcess(cmd=['gz', 'sim', '-r', '-s', monde], output='screen'))
     actions.append(IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')),
         condition=IfCondition(gazebo_gui),
         launch_arguments={'gz_args': '-v4 -g '}.items()))
-    actions += jumeau_argos(depart) if jumeau else turtlebot(depart)
+    actions += jumeau_argos(DEPART_MAISON)
 
     # --- 2. Tout le reste : commun avec le vrai robot (autonomie.launch.py) -----
-    # Jumeau : réglages du vrai robot (nav2_robot.yaml) et place de son LiDAR.
+    # Réglages du vrai robot (nav2_robot.yaml) et place de son LiDAR.
     actions.append(IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(dossier_argos, 'launch',
                                                    'autonomie.launch.py')),
         launch_arguments={'carte': valeur('carte'), 'dossier_cartes': valeur('dossier_cartes'),
                           'simulation': 'true',
-                          'reglages_argos': 'true' if jumeau else 'false',
-                          'lidar_x': LIDAR_X if jumeau else '0.0',
-                          'lidar_cap': LIDAR_CAP if jumeau else '0.0'}.items()))
+                          'reglages_argos': 'true',
+                          'lidar_x': LIDAR_X, 'lidar_cap': LIDAR_CAP}.items()))
 
     # --- 3. RViz (facultatif) ---------------------------------------------------
     actions.append(IncludeLaunchDescription(
@@ -110,27 +94,6 @@ def lancer(context):
         condition=IfCondition(rviz),
         launch_arguments={'use_sim_time': 'true'}.items()))
     return actions
-
-
-def turtlebot(depart):
-    """TurtleBot3 (repris de tb3_simulation_launch.py de nav2_bringup)."""
-    dossier_sim = get_package_share_directory('nav2_minimal_tb3_sim')
-    x, y, cap = depart
-    robot_sim = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(dossier_sim, 'launch', 'spawn_tb3.launch.py')),
-        launch_arguments={
-            'use_sim_time': 'true', 'robot_name': 'turtlebot3_waffle',
-            'robot_sdf': os.path.join(dossier_sim, 'urdf', 'gz_waffle.sdf.xacro'),
-            'x_pose': x, 'y_pose': y, 'z_pose': '0.01',
-            'roll': '0.00', 'pitch': '0.00', 'yaw': cap,
-        }.items())
-    with open(os.path.join(dossier_sim, 'urdf', 'turtlebot3_waffle.urdf')) as fichier:
-        description_robot = fichier.read()
-    etat_robot = Node(
-        package='robot_state_publisher', executable='robot_state_publisher',
-        parameters=[{'use_sim_time': True, 'robot_description': description_robot}],
-        output='screen')
-    return [robot_sim, etat_robot]
 
 
 def jumeau_argos(depart):

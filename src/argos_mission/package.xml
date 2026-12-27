@@ -16,17 +16,15 @@
   <exec_depend>std_srvs</exec_depend>
 
   <!-- Dépendances des fichiers de lancement (argos.launch.py, robot.launch.py,
-       autonomie.launch.py) -->
+       autonomie.launch.py). Celles de la simulation (Gazebo, maison simulée) sont
+       déclarées par argos_simulation, jamais installé sur le robot. -->
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>navigation2</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>nav2_common</exec_depend>
-  <exec_depend>nav2_minimal_tb3_sim</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>
-  <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>rclcpp_components</exec_depend>
-  <exec_depend>xacro</exec_depend>
   <exec_depend>argos_web</exec_depend>
 
   <!-- Cartographie depuis la page web (roles/cartographie.py, cycle_de_vie.py) -->

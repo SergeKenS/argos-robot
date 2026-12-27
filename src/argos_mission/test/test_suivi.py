@@ -5,7 +5,8 @@ Trois parties :
   - le rôle Suivi, avec un faux nav_libre : quand il s'arrête, ce qu'il demande ;
   - le vrai nav_libre sur un faux ROS : après STOP, aucune réponse arrivée en retard
     (chemin calculé, trajet accepté) ne fait repartir le robot.
-Le vrai comportement de Nav2 se vérifie en simulation (essais/suivi_personne/banc/).
+Le vrai comportement de Nav2 se vérifie sur le jumeau en simulation (paquet
+argos_simulation : ros2 run argos_simulation essai <parcours>).
 Lancer : python3 -m pytest src/argos_mission/test/test_suivi.py
 """
 import importlib

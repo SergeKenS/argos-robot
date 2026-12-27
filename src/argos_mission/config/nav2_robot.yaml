@@ -1,7 +1,7 @@
 # Réglages de Nav2 propres au VRAI robot, chargés par autonomie.launch.py APRÈS
 # nav2_params.yaml (celui de la simulation) : seules les valeurs ci-dessous changent.
 # Lus sur le robot (robot.launch.py) et pour son jumeau en simulation
-# (argos.launch.py robot:=argos) ; pas pour le TurtleBot3.
+# (argos.launch.py).
 # Principe : garder les réglages calibrés en simulation ; ne changer ici que ce
 # que le matériel impose (repères, taille, LiDAR, limites mesurées).
 # Mesures : essais/lidar/README.md, essais/moteurs/README.md.

@@ -10,7 +10,7 @@ suivi. Revenir à la base n'en fait pas partie (rôle Service).
 |---|---|---|
 | Où est une personne ? | Caméra (YOLO26n) pour la direction, LiDAR pour la distance | ✔ essais 1 et 2 |
 | Est-ce la bonne ? | `identite/` : apparence (réseau OSNet) comparée à celle des autres | ✔ étape 5, sur enregistrements |
-| Où aller ? | `suiveur.py` : 1 m derrière elle, en visant où elle sera dans 0,5 s | ✔ essai 3, simulation |
+| Où aller ? | `competences/suivre.py` (décision de l'essai 3) : derrière elle, en visant où elle sera dans 0,5 s | ✔ essai 3, simulation |
 | Par où passer ? | Nav2 **sans carte** : le LiDAR remplit un carré de 10 m qui suit le robot | ✔ essai 3, simulation |
 
 Décision, 5 fois par seconde :
@@ -419,7 +419,8 @@ décalage. Erreur médiane maintenant : 0,6°. `vitesse_detection.py` garde l'an
 
 ## Essai 3 : suivre en évitant les obstacles, sans carte (simulation, 2026-12-20)
 
-Vrai Nav2, vrais réglages du robot (`nav2_robot.yaml`) plus `banc/suivi.yaml`. Personne à
+Vrai Nav2, vrais réglages du robot (`nav2_robot.yaml`) plus `banc/suivi.yaml` (fichier de
+l'époque, repris dans `config/nav2_suivi.yaml`). Personne à
 0,4 m/s : deux jambes vues par le LiDAR, position bruitée et en retard, perdue derrière un
 mur. **Supposé acquis : c'est toujours la bonne personne** (étape 5).
 
@@ -445,13 +446,15 @@ Réglages comparés (3 essais par cas) : marge douce de 0,5 m retenue (avec 0,25
 de plus près, mais passe à 6 cm des cartons au lieu de 18) ; 3 cm ajoutés au contour du
 robot écartés (il ne passe plus dans le passage étroit).
 
-Relancer :
-- sans Gazebo (Docker suffit) : `bash banc/serie.sh 3 > res.txt && python banc/bilan.py res.txt`
-- dans Gazebo (PC Ubuntu), depuis `banc/`, deux terminaux en `export ROS_DOMAIN_ID=42` :
-  `ros2 launch gazebo.launch.py cas:=porte`, puis `python3 banc.py porte --gazebo`
-- le vrai rôle Suivi (7c), PC Ubuntu, `export ROS_DOMAIN_ID=42` : simulation d'Argos lancée
-  (`argos.launch.py`), puis `python3 banc/faux_regard.py marche` (ou `cachee`, `perdue`,
-  `muet` ; `page` : « Suis-moi » et STOP depuis la vraie page)
+Le banc 2D et sa version Gazebo avec le TurtleBot3 (`suiveur.py`, `banc/banc.py`,
+`banc/serie.sh`, `banc/bilan.py`, `banc/gazebo.launch.py`, `banc/suivi.yaml`) ont été
+retirés le 2026-12-26, remplacés par le jumeau d'Argos (`ros2 run argos_simulation essai
+<parcours>`) ; ils restent dans l'historique git (dernière version : commit 19d3b40).
+
+Relancer le vrai rôle Suivi (7c), PC Ubuntu, `export ROS_DOMAIN_ID=42` : simulation
+d'Argos lancée (`ros2 launch argos_mission argos.launch.py`), puis
+`python3 essais/suivi_personne/banc/faux_regard.py marche` (ou `cachee`, `perdue`, `muet` ;
+`page` : « Suis-moi » et STOP depuis la vraie page).
 
 ## Étape 4 : enregistrer de vraies personnes
 
@@ -596,15 +599,17 @@ dépassé la consigne : ±27° et jusqu'à 76 °/s.
    ROS). Le robot en veille s'est réveillé, s'est cru en (0, 0) et a chargé un serveur de
    Nav2 de la simulation ; il n'a pas roulé. Solution : `argos.launch.py` met la
    simulation dans le domaine 42 (le robot est sur 0), vérifié : aucun nœud visible sur le
-   domaine 0. Autres terminaux : `export ROS_DOMAIN_ID=42` ; `banc.py` refuse de
-   démarrer sinon. Programme du robot relancé ensuite.
+   domaine 0. Autres terminaux : `export ROS_DOMAIN_ID=42` ; les bancs (`faux_regard.py`,
+   `argos_simulation essai`, et `banc.py` à l'époque) refusent de démarrer sinon.
+   Programme du robot relancé ensuite.
 6. **Messages de ROS perdus sur le PC**, erreur « open_and_lock_file failed ». Le serveur
    de la page d'une simulation mal arrêtée tenait des verrous de la mémoire partagée.
    Solution : arrêter aussi `serveur_page.py`, puis `fastdds shm clean`.
 7. **Dans un espace vide, le robot calait puis suivait à 4 m** (Gazebo, essai 3). Nav2
    n'efface pas un obstacle quand le LiDAR ne voit rien derrière (`inf_is_valid: false` par
    défaut) : la personne laissait une traînée d'obstacles fantômes devant le robot.
-   Solution : `inf_is_valid: true` dans `suivi.yaml`, comme l'exemple officiel sans carte.
+   Solution : `inf_is_valid: true` dans `suivi.yaml` (aujourd'hui `config/nav2_suivi.yaml`),
+   comme l'exemple officiel sans carte.
    Écart ramené de 4,0 à 1,4 m. `nav2_params.yaml` (Service) a le même défaut, non corrigé :
    sans effet près des murs, à tester dans un grand espace.
 8. **L'angle de la tête n'arrivait que 4 fois par seconde** au lieu de 20, avec jusqu'à 0,2 s

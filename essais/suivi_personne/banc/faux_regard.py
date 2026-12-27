@@ -1,6 +1,7 @@
 """Essai du rôle Suivi en simulation (étapes 7c et 7e) : faux regard + fausse page, vrai reste.
 
-Tout Argos tourne en simulation (sim.sh start : Gazebo, Nav2, répartiteur), SANS placement.
+Tout Argos tourne en simulation lancée (ros2 launch argos_mission argos.launch.py : Gazebo,
+Nav2, répartiteur), SANS placement.
 Ce script joue :
   - la page : commande « suivre », puis « choisir 1 » (la personne), STOP (« repos ») ;
   - le regard : une personne virtuelle marche devant le robot ; il la montre à choisir

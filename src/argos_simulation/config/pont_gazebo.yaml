@@ -1,4 +1,4 @@
-# Pont ROS <-> Gazebo du jumeau d'Argos (argos.launch.py, robot:=argos).
+# Pont ROS <-> Gazebo du jumeau d'Argos (argos.launch.py).
 # Mêmes noms que sur le vrai robot : /cmd_vel, /odom, /tf, /scan.
 
 - topic_name: "/clock"

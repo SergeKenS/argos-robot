@@ -41,11 +41,16 @@ du vrai robot, chaque maillon vérifié séparément (`outils/recette_robot.py`)
 | 2026-12-19 | Simulation isolée (domaine ROS 42) ; détection de personnes sur le Pi |
 | 2026-12-20 | Suivi d'une personne en simulation ; recette du robot VERTE |
 | 2026-12-22 | Suivi d'une personne validé sur le campus |
+| 2026-12-26 | Simulation : le jumeau d'Argos seul ; TurtleBot3, entrepôt, carte `arene` et banc 2D du suivi retirés ; non-régression 16 sur 16 sur `maison_sim` |
 
 ## 2. Simulation (phase 0)
 
 Chaque terminal commence par `source /opt/ros/jazzy/setup.bash`. Installation du
 poste : [INSTALLATION.md](INSTALLATION.md).
+
+Les étapes 1 à 6 ont été faites avec le TurtleBot3 et la carte `arene`, retirés du dépôt
+le 2026-12-26 (dernière version : commit 19d3b40) : leurs commandes sont gardées comme
+trace. La simulation actuelle : `argos.launch.py` (2.7).
 
 Attention : les commandes des étapes 1 à 5 (sans `argos.launch.py`) ne sont pas
 isolées du vrai robot (voir 5.9). Taper d'abord `export ROS_DOMAIN_ID=42` dans chaque
@@ -103,7 +108,8 @@ Première fois seulement, sinon rosdep n'installe rien, en silence :
 
 ### 2.5 Étape 5 : répartiteur à 3 modes ✔
 
-- `maps/arene_points.yaml` : points et ordre de patrouille (un fichier par carte).
+- `maps/arene_points.yaml` (retiré le 2026-12-26) : points et ordre de patrouille (un
+  fichier par carte).
 - `argos_mission/repartiteur.py` : états REPOS (appelé VEILLE jusqu'au 2026-12-05),
   APPEL, PATROUILLE (plus ECHEC). Action Nav2 NavigateToPose (`goToPose`), point par point pour la patrouille.
   Depuis le 2026-11-13, la logique est rangée par rôle (`roles/service.py`).
@@ -144,16 +150,18 @@ faire, ETAPES.md, phase 1).
 
 ### 2.7 Lancement en une commande ✔ (2026-10-26)
 
-`src/argos_mission/launch/argos.launch.py` démarre tout : Gazebo et un robot, Nav2
+`src/argos_mission/launch/argos.launch.py` démarre tout : Gazebo et le robot, Nav2
 réduit (sans docking, routes, suivi de points, dans un seul processus), répartiteur,
 page web, RViz en option.
 ```
 ros2 launch argos_mission argos.launch.py
 ```
-Arguments : `carte:=arene` (défaut ; fichiers `maps/<carte>.yaml` et
-`maps/<carte>_points.yaml`), `rviz:=true`, `gazebo_gui:=false`, `robot:=turtlebot`
-(défaut) ou `argos` (jumeau, voir 8.2), `monde:=entrepot` (défaut) ou `maison`,
+Arguments : `carte:=maison_sim` (défaut ; fichiers `maps/<carte>.yaml` et
+`maps/<carte>_points.yaml`), `rviz:=true`, `gazebo_gui:=false`,
 `dossier_cartes:=<dossier>` (défaut : `~/Documents/Projet/argos_ws/maps`).
+Depuis le 2026-12-26, toujours le jumeau d'Argos (voir 8.2) dans la petite maison
+d'AWS. Avant, les arguments `robot:=turtlebot` (défaut) ou `argos` et `monde:=entrepot`
+(défaut) ou `maison` choisissaient le robot et le monde, avec la carte `arene` par défaut.
 Depuis le 2026-12-06, la partie commune avec le vrai robot est dans
 `autonomie.launch.py` (voir 3.6).
 
@@ -162,15 +170,14 @@ Depuis le 2026-12-06, la partie commune avec le vrai robot est dans
 `tb3_sandbox` était trop petit (une carte ne peut pas dépasser le monde simulé).
 Monde ajouté : `src/argos_mission/worlds/warehouse.sdf`, entrepôt d'environ 27 x 45 m
 copié de turtlebot4_simulator (Jazzy), plugins LiDAR et IMU ajoutés. Internet requis
-au premier lancement (modèles Gazebo Fuel). Voir le monde seul :
+au premier lancement (modèles Gazebo Fuel). Le monde se voyait seul avec
 `gz sim src/argos_mission/worlds/warehouse.sdf`.
 Essayé le 2026-11-06 avec le TurtleBot3 : RTF 99 à 100 % une fois le pilote NVIDIA
 installé (INSTALLATION.md), pilotage manuel à 0,5 m/s.
-État aujourd'hui : l'entrepôt est le monde par défaut de `argos.launch.py`, mais la
-carte par défaut `arene` a été faite dans l'ancien monde et ne lui correspond pas. La
-carte de l'entrepôt faite à l'époque n'est pas versionnée : en créer une depuis la page
-(« Nouvelle carte », « Enregistrer »), puis `carte:=<nom>`. Le README du dépôt utilise le
-jumeau d'Argos dans la petite maison (`carte:=maison_sim`, versionnée).
+L'entrepôt est resté le monde par défaut jusqu'au 2026-12-26, sans carte versionnée qui
+lui corresponde (`arene` venait de l'ancien monde). Retiré ce jour-là avec le TurtleBot3
+(dernière version : commit 19d3b40) : la simulation utilise le jumeau d'Argos dans la
+petite maison, carte `maison_sim` (versionnée).
 
 ### 2.9 Optimisation pour le Raspberry Pi 5
 
@@ -478,9 +485,9 @@ Le dépôt GitHub est public : la carte de la maison et ses points n'y sont plus
 (retirés, l'historique les garde). Sur le Pi, cartes et points vivent dans
 `~/argos_cartes` (`robot.launch.py`, argument `dossier_cartes`) ; la première carte
 réelle (2026-12-01) y est sous `maison.yaml`. `maps/` du dépôt ne garde que les cartes
-de simulation (`arene`, `maison_sim`). `outils/deployer.py` copie `~/argos_cartes` dans
-`sauvegardes/argos_cartes` du PC (ignoré par git) avant chaque déploiement. Tests de
-la page : carte inventée, `src/argos_web/test/cartes/`.
+de simulation (`maison_sim` ; `arene` aussi jusqu'au 2026-12-26). `outils/deployer.py`
+copie `~/argos_cartes` dans `sauvegardes/argos_cartes` du PC (ignoré par git) avant
+chaque déploiement. Tests de la page : carte inventée, `src/argos_web/test/cartes/`.
 
 ### 5.9 Simulation et vrai robot sur le même réseau (2026-12-19)
 
@@ -548,7 +555,7 @@ gestionnaire, réglée dans `config/garde_manuel.yaml`. Le répartiteur publie s
 robot est projeté sur sa trajectoire (courbes et rotations comprises), le robot ralentit
 et s'arrête avant de toucher. Ni carte ni placement requis. LiDAR muet (plus de 0,5 s) :
 robot arrêté. Lancée par `autonomie.launch.py`, donc aussi en simulation (contour du
-vrai robot, plus petit que le TurtleBot3 ; non vérifié en simulation).
+vrai robot ; non vérifié en simulation).
 Validé sur le robot : plus fiable qu'un premier essai écrit à la main (`freinage.py`,
 cône de ±30°, retiré). Limite : objets bas et verre ne sont pas vus. Sur le Pi :
 `ros2 lifecycle get /garde_manuel` doit donner `active`.
@@ -676,7 +683,9 @@ le rôle Service. Plan en 9 étapes et détails : `essais/suivi_personne/README.
 
 Jumeau en simulation (paquet `argos_simulation`) :
 ```
-ros2 launch argos_mission argos.launch.py robot:=argos monde:=maison carte:=maison_sim
+ros2 launch argos_mission argos.launch.py
+# dans un autre terminal :
+export ROS_DOMAIN_ID=42
 ros2 run argos_simulation essai <parcours>
 ```
 

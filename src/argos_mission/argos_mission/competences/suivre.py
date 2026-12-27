@@ -1,9 +1,9 @@
 """Compétence « suivre » : où aller pour suivre une personne, sans carte. Sans ROS.
 
-Reprend la décision de l'essai 3 (essais/suivi_personne/suiveur.py : 8 cas sur 8 en
-simulation, banc 2D et Gazebo), avec la position que publie le nœud « regard »
-(/argos/regard/cible, déjà filtrée : la tête et le corps suivent la même). Tout est dans le
-repère des roues (odom) : ni carte ni placement.
+Reprend la décision de l'essai 3 (essais/suivi_personne/README.md : 8 cas sur 8 en
+simulation, banc 2D et Gazebo ; code du banc dans l'historique git, commit 19d3b40), avec
+la position que publie le nœud « regard » (/argos/regard/cible, déjà filtrée : la tête et
+le corps suivent la même). Tout est dans le repère des roues (odom) : ni carte ni placement.
 
 decider() renvoie :
   ('droit', points)            passage libre : chemin à donner au contrôleur de Nav2
@@ -29,7 +29,7 @@ TOPIC_DESIGNER, RECOMMENCER = '/argos/regard/designer', 'choix'
 SILENCE = 0.5           # s sans message du regard : arrêt
 DEMARRAGE = 5.0         # s au plus avant son premier message
 
-# Réglages de l'essai 3 (suiveur.py), sauf la distance.
+# Réglages de l'essai 3 (suiveur.py, historique git au commit 19d3b40), sauf la distance.
 # Distance gardée (centre du robot à la personne) : 1,5 m depuis l'essai 8b (1 m avant) ; à
 # 1 m, la caméra ne voyait plus assez de la personne pour la détecter.
 DISTANCE = 1.5

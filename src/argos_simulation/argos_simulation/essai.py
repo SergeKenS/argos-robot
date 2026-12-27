@@ -1,7 +1,7 @@
 """Essai du suivi d'une personne sur le jumeau d'Argos, dans la maison simulée.
 
   ROS_DOMAIN_ID=42 ros2 run argos_simulation essai tour_du_bloc
-  (simulation lancée avant : argos.launch.py robot:=argos monde:=maison carte:=maison_sim)
+  (simulation lancée avant : ros2 launch argos_mission argos.launch.py)
 
 Joue tout ce qui n'est pas le robot, le reste tourne pour de vrai (répartiteur, rôle Suivi,
 Nav2) :
@@ -208,7 +208,7 @@ class Essai(Node):
             rclpy.spin_once(self, timeout_sec=0.1)
         if self.verite is None or self.odom is None or self.scan is None:
             raise SystemExit('Pas de vérité, d\'odométrie ou de LiDAR : la simulation '
-                             'tourne-t-elle (robot:=argos monde:=maison) ?')
+                             'tourne-t-elle (argos.launch.py) ?')
         if self.etat != 'REPOS':
             raise SystemExit(f'Le robot doit être au REPOS (état : {self.etat}).')
         if not self.placer.wait_for_service(timeout_sec=5.0):
@@ -217,8 +217,7 @@ class Essai(Node):
         modeles = subprocess.run(['gz', 'model', '--list'], capture_output=True, text=True,
                                  timeout=20).stdout
         if 'mannequin' not in modeles or 'argos' not in modeles:
-            raise SystemExit('Mannequin ou robot absent de Gazebo (argos.launch.py '
-                             'robot:=argos monde:=maison).')
+            raise SystemExit('Mannequin ou robot absent de Gazebo (argos.launch.py).')
         # Le robot à son départ, la personne au sien.
         x, y, cap = parcours.DEPART_ROBOT
         self.deplacer('argos', x, y, cap, z=0.04, attendre=True)

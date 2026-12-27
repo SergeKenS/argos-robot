@@ -9,7 +9,7 @@ import sys
 
 import rclpy
 
-from non_regression import CARTE, CARTES, Essai
+from non_regression import BASE, CARTE, CARTES, Essai
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
                 break
         e.envoyer(f'carte {CARTE}')
         e.tourner(3)
-        e.placer(0.0, 0.0)
+        e.placer(*BASE)
     finally:
         for nom in crees:
             for extension in ('.yaml', '.pgm', '_points.yaml'):

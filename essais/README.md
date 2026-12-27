@@ -16,6 +16,6 @@ diagnostic, cause, solution).
 | [refonte_interface](refonte_interface/README.md) | Page et répartiteur | Commandes avec réponse, santé du robot ; 100 tests sans ROS, 22 scénarios navigateur | Terminé |
 | [processeur](processeur/MESURES.md) | Charge du Pi | Mesure avant et après chaque optimisation ; veille à 3,1 % du Pi | Outil, une ligne par mesure |
 | [recettes](recettes/README.md) | Rapports générés | Recette du robot verte le 2026-12-20 | Archives |
-| [architecture](architecture/README.md) | Non-régression en simulation | 25 vérifications sur 25 (2026-11-13) | Outil |
+| [architecture](architecture/README.md) | Non-régression en simulation | 25 vérifications sur 25 (2026-11-13) ; carte `maison_sim` depuis le 2026-12-26 | Outil |
 | [suivi_corps](suivi_corps/README.md) | Tête et corps ensemble, objet vert | Retard équivalent de la tête ramené de 253 à 64 ms | Clos, remplacé par le suivi d'une personne |
 | [suivi_personne](suivi_personne/README.md) | Suivre une personne sans carte (YOLO26n, OSNet, LiDAR, Nav2) | Validé sur le campus de l'UQAM le 2026-12-22 | Validé ; passants (étape 9) à faire |

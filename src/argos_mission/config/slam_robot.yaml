@@ -1,5 +1,5 @@
 # SLAM Toolbox sur le vrai robot (lu par autonomie.launch.py, sur le robot et pour son
-# jumeau en simulation, argos.launch.py robot:=argos ; démarré par le répartiteur
+# jumeau en simulation, argos.launch.py ; démarré par le répartiteur
 # seulement pendant la cartographie). Réglages par défaut de SLAM Toolbox
 # (mapper_params_online_async.yaml), sauf ce qui diffère sur ARGOS ; validés à
 # l'essai de cartographie (essais/lidar/README.md).

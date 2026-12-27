@@ -53,14 +53,14 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install ros-jazzy-desktop ros-dev-tools
 ```
 
-## 3. Gazebo Harmonic, Nav2, simulation TurtleBot3, clavier
+## 3. Gazebo Harmonic, Nav2, maison simulée, clavier
 
 ```
-sudo apt install ros-jazzy-ros-gz ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-nav2-minimal-tb3-sim ros-jazzy-key-teleop
+sudo apt install ros-jazzy-ros-gz ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-key-teleop
 ```
 
-Jumeau d'Argos dans la maison simulée (`robot:=argos monde:=maison`, section 6) : la
-maison et sa carte viennent du paquet `easynav_playground_kobuki_worlds` (dépôt
+Le jumeau d'Argos roule dans une petite maison simulée (section 6) : la maison vient
+du paquet `easynav_playground_kobuki_worlds` (dépôt
 EasyNavigation/easynav_playgrounds), publié en binaire pour Jazzy :
 ```
 sudo apt install ros-jazzy-easynav-playground-kobuki-worlds
@@ -92,14 +92,10 @@ source install/setup.bash
 ```
 ros2 launch argos_mission argos.launch.py rviz:=true
 ```
-Gazebo et RViz s'ouvrent (TurtleBot3 dans l'entrepôt ; la carte par défaut `arene` ne
-correspond pas à ce monde, préférer le jumeau ci-dessous), la page web répond sur
-http://localhost:8080.
+Gazebo et RViz s'ouvrent sur le jumeau d'Argos (mêmes mesures et mêmes réglages de
+Nav2 que le vrai robot) dans la maison simulée, carte `maison_sim` ; la page web
+répond sur http://localhost:8080.
 
-Jumeau d'Argos (mêmes mesures et mêmes réglages de Nav2 que le vrai robot) :
-```
-ros2 launch argos_mission argos.launch.py robot:=argos monde:=maison carte:=maison_sim
-```
 La simulation a son propre domaine ROS (42) : pour lui parler depuis un autre
 terminal, `export ROS_DOMAIN_ID=42`. La page web marche sans rien changer.
 
