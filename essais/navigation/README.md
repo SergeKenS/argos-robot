@@ -98,7 +98,8 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    passage. En simulation, la position est exacte : le problème n'existe pas.
    Remède : obstacles mémorisés effacés à chaque placement du robot (pas encore
    vérifié sur le robot).
-10. **Carte orange qui tourne pendant une rotation** (ouvert, 2026-12-05). En
+10. **Carte orange qui tourne pendant une rotation** (2026-12-05 ; couche retirée de la
+    page le 2026-12-27, la cause n'a pas été cherchée). En
     tournant sur place, les obstacles peints semblent tourner avec le robot. Pistes :
     décalage de temps entre le scan et la position (le LiDAR met 0,1 s par tour), ou
     entraxe des roues. Essai à faire : tourner vite puis lentement ; si l'écart

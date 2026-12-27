@@ -46,8 +46,10 @@ Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md).
    - roues bloquées à la main (le patinage, lui, est vérifié) ;
    - tête libre à la main en veille ;
    - garde LiDAR du Manuel en simulation.
-5. Problèmes ouverts : obstacle plus bas que le LiDAR invisible ; carte des obstacles
-   qui tourne pendant une rotation (`essais/navigation/README.md`, problèmes 6 et 10).
+5. Problèmes ouverts : obstacle plus bas que le LiDAR invisible
+   (`essais/navigation/README.md`, problème 6). La couche des obstacles de Nav2 sur
+   la carte de la page, qui tournait avec le robot (problème 10), est retirée de la
+   page (2026-12-27, décision de l'utilisateur).
 
 Pistes notées, non appliquées : contrôleur Regulated Pure Pursuit, démarrage
 automatique de la navigation au premier placement, exploration automatique

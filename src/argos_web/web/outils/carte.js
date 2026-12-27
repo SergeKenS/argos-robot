@@ -2,8 +2,7 @@
 // Utilisée par les panneaux Service et Cartographie (une instance par canvas).
 // Fonctions en option : choisir un emplacement et sa direction (appuyer à
 // l'endroit, glisser vers où le robot regardera, relâcher), placer le robot (même
-// geste : là où il est, vers où il regarde), montrer les obstacles que Nav2 a vus
-// en plus de la carte (avecObstacles). Même geste que « 2D Goal Pose » de RViz.
+// geste : là où il est, vers où il regarde). Même geste que « 2D Goal Pose » de RViz.
 
 // Contour du robot en mètres, depuis le milieu de l'axe des roues (footprint de
 // config/nav2_robot.yaml) : dessiné à sa vraie taille.
@@ -21,10 +20,7 @@ export class Carte {
   // canvas : l'élément <canvas> ; message : texte affiché tant que la carte n'est pas arrivée.
   // avecPoints : dessiner les points nommés ; surSelection(point) : appelée après le
   // geste de choix, point = {x, y, t (radians), oriente (faux : simple appui, t = 0)}.
-  // avecObstacles : montrer les obstacles vus par le LiDAR et gardés par Nav2 (demandés
-  // au robot seulement tant que cette carte est à l'écran).
-  constructor(canvas, robot, { message = null, avecPoints = true, surSelection = null,
-    avecObstacles = false } = {}) {
+  constructor(canvas, robot, { message = null, avecPoints = true, surSelection = null } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.robot = robot;
@@ -37,25 +33,15 @@ export class Carte {
     this.image = null;           // carte déjà convertie en image
     this.source = null;          // message /map d'où vient l'image
     this.prevu = false;
-    this.avecObstacles = avecObstacles;
-    this.imageObstacles = null;  // obstacles déjà convertis en image
-    this.sourceObstacles = null; // message d'où vient cette image
-    this.suit = false;           // obstacles demandés au robot
 
-    for (const evenement of ["carte", "pose", "points", "etat", "obstacles"]) {
+    for (const evenement of ["carte", "pose", "points", "etat"]) {
       robot.ecouter(evenement, () => this.dessiner());
     }
     // Le canvas suit la taille de son cadre (et la densité de pixels de l'écran).
-    // Taille nulle = panneau caché : on cesse de demander les obstacles.
     new ResizeObserver(() => {
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(canvas.clientWidth * dpr);
       canvas.height = Math.round(canvas.clientHeight * dpr);
-      const visible = canvas.width > 0;
-      if (this.avecObstacles && visible !== this.suit) {
-        this.suit = visible;
-        robot.suivreObstacles(visible);
-      }
       this.dessiner();
     }).observe(canvas);
 
@@ -179,29 +165,6 @@ export class Carte {
     return image;
   }
 
-  // Obstacles : cases que Nav2 juge occupées (100) alors que la carte les dit libres
-  // ou inconnues ; tout le reste transparent.
-  construireObstacles() {
-    const nav = this.robot.obstacles, carte = this.robot.carte;
-    const { width: l, height: h } = nav.info;
-    const memeGrille = carte && carte.info.width === l && carte.info.height === h;
-    const image = document.createElement("canvas");
-    image.width = l; image.height = h;
-    const ic = image.getContext("2d");
-    const pixels = ic.createImageData(l, h);
-    const c = rgb(couleur("--carte-obstacle"));
-    for (let ligne = 0; ligne < h; ligne++) {
-      for (let col = 0; col < l; col++) {
-        const k = ligne * l + col;
-        if (nav.data[k] !== 100 || (memeGrille && carte.data[k] >= 50)) continue;
-        const i = ((h - 1 - ligne) * l + col) * 4;
-        pixels.data[i] = c[0]; pixels.data[i + 1] = c[1]; pixels.data[i + 2] = c[2]; pixels.data[i + 3] = 255;
-      }
-    }
-    ic.putImageData(pixels, 0, 0);
-    return image;
-  }
-
   dessinerMaintenant() {
     const { ctx, canvas, robot } = this;
     if (canvas.width === 0) return;   // panneau caché
@@ -214,18 +177,6 @@ export class Carte {
 
     ctx.imageSmoothingEnabled = false;   // garder des cellules nettes
     ctx.drawImage(this.image, v.dx, v.dy, robot.carte.info.width * v.echelle, robot.carte.info.height * v.echelle);
-
-    // Obstacles vus par le LiDAR, par-dessus la carte (leur grille peut différer).
-    if (this.avecObstacles && robot.obstacles) {
-      if (this.sourceObstacles !== robot.obstacles) {
-        this.imageObstacles = this.construireObstacles();
-        this.sourceObstacles = robot.obstacles;
-      }
-      const i = robot.obstacles.info;
-      const [x, y] = this.versEcran(v, i.origin.position.x, i.origin.position.y + i.height * i.resolution);
-      const k = (i.resolution / v.r) * v.echelle;   // pixels d'écran par case de Nav2
-      ctx.drawImage(this.imageObstacles, x, y, i.width * k, i.height * k);
-    }
 
     // Points nommés. En cartographie, ils appartiennent à l'ancienne carte : cachés.
     if (this.avecPoints && robot.etat.mode !== "CARTOGRAPHIE") {

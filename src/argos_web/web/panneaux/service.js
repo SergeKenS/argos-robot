@@ -30,7 +30,6 @@ function initialiser(r) {
   robot = r;
   carte = new Carte($("service-canvas"), robot, {
     message: $("service-message-carte"),
-    avecObstacles: true,
     surSelection: (p) => {
       // Direction en degrés, comme une boussole de la carte : 0 = droite, 90 = haut.
       const direction = p.oriente ? `regard ${Math.round(p.t * 180 / Math.PI)}°`
