@@ -1,12 +1,12 @@
 # Coûts réels
 
-Achats réels, comparés à l'estimation de référence `MATERIEL.md` (non modifiée),
+Achats réels, comparés à l'estimation de référence `docs/MATERIEL.md` (non modifiée),
 pour documenter la stratégie d'achat. Montants en dollars canadiens.
 Factures conservées hors du dépôt.
 
 ## Achats
 
-États : Commandé, Reçu, Testé (monté et validé sur le robot, voir `ETAPES.md` et `JOURNAL.md`).
+États : Commandé, Reçu, Testé (monté et validé sur le robot, voir `docs/ETAPES.md` et `docs/JOURNAL.md`).
 
 | Date | Article | Vendeur | Prix | Livraison | Taxes | Total | État | Fiche produit |
 |---|---|---|---|---|---|---|---|---|
@@ -20,15 +20,15 @@ Factures conservées hors du dépôt.
 
 ## Comparaison avec l'estimation
 
-Les prix de `MATERIEL.md` sont hors taxes et hors livraison ; la colonne « Réel » est
+Les prix de `docs/MATERIEL.md` sont hors taxes et hors livraison ; la colonne « Réel » est
 le total payé. Taxes de la deuxième commande PiShop.ca (Active Cooler et microSD)
 réparties au prorata (14,975 %).
 
-| Poste de `MATERIEL.md` | Estimé | Réel | Remarque |
+| Poste de `docs/MATERIEL.md` | Estimé | Réel | Remarque |
 |---|---|---|---|
 | Pi 5 8 Go + refroidisseur | ~252 | 328,27 | Pi seul : 250,00 hors taxes et livraison (estimé ~245). Boîtier HighPi Pro 5S en plus (14,45), sans ventilateur, d'où l'Active Cooler (7,15, soit 8,22 taxes comprises) |
 | Carte microSD | ~20 (64 Go) | 60,88 | 128 Go A2 officielle Raspberry Pi (52,95 hors taxes) |
-| Base roulante + batterie 3S et chargeur | ~150 à 235 | 119,00 | Kit complet moins cher que les pièces séparées. Son module pilote 4 moteurs à encodeur (YB-ESF01, STM32) pilote les moteurs (décision du 2026-11-13, `JOURNAL.md`, section 4, « Décision moteurs ») : il remplace la Waveshare (~39 $ évités). La carte d'extension MSPM0 du kit ne sert pas |
+| Base roulante + batterie 3S et chargeur | ~150 à 235 | 119,00 | Kit complet moins cher que les pièces séparées. Son module pilote 4 moteurs à encodeur (YB-ESF01, STM32) pilote les moteurs (décision du 2026-11-13, `docs/JOURNAL.md`, section 4, « Décision moteurs ») : il remplace la Waveshare (~39 $ évités). La carte d'extension MSPM0 du kit ne sert pas |
 | LiDAR RPLIDAR C1 | ~80 USD (~112) | 108,07 | 93,99 hors taxes, livraison gratuite |
 | Convertisseur 12 V vers 5 V 5 A | ~15 à 25 | 14,03 | |
 | Caméra + tourelle | non estimé (« Plus tard ») | 74,63 | Ajout |

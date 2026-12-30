@@ -22,8 +22,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='serge',
-    maintainer_email='serge@todo.todo',
+    maintainer='Serge K.',
+    maintainer_email='212627271+SergeKenS@users.noreply.github.com',
     description=('Missions du robot : répartiteur à rôles (Service, Cartographie, Manuel, '
                  'Suivi), lancements (simulation et robot réel) et réglages de Nav2 et '
                  'SLAM Toolbox'),

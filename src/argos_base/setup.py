@@ -14,8 +14,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='serge',
-    maintainer_email='serge@todo.todo',
+    maintainer='Serge K.',
+    maintainer_email='212627271+SergeKenS@users.noreply.github.com',
     description=('Pilotes du robot réel : moteurs (carte Yahboom YB-ESF01), '
                  'tête (tourelle à ESP32) et sa caméra'),
     license='MIT',

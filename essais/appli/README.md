@@ -8,7 +8,7 @@ le vrai rôle Manuel côté robot.
 Le banc `banc_manuel.py` jouait le futur rôle Manuel et le nœud tourelle, pour
 essayer la page avant de les écrire. Il est remplacé par le rôle Manuel
 (`src/argos_mission/argos_mission/roles/manuel.py`) et le nœud `tourelle`
-(`src/argos_base`), lancés par `robot.launch.py` (INSTALLATION.md, section 8).
+(`src/argos_base`), lancés par `robot.launch.py` (docs/INSTALLATION.md, section 8).
 Il reste dans l'historique git (commit e774b8d). Ses résultats ci-dessous ont
 servi de référence au vrai rôle, qui les retrouve (essais/navigation/README.md).
 

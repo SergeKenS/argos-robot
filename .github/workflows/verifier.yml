@@ -1,0 +1,23 @@
+# Vérification à chaque envoi sur GitHub : la même que outils/verifier.py en local
+# (tests sans robot, style du code, page web, présentation du dépôt).
+name: Vérification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Dépendances
+        run: |
+          pip install pytest==9.2.0 flake8==7.5.0 pycodestyle==2.15.0 pyflakes==4.1.0 playwright websockets pyyaml pillow numpy pyserial opencv-python-headless
+          python -m playwright install --with-deps chromium
+      - name: Vérification
+        run: python outils/verifier.py

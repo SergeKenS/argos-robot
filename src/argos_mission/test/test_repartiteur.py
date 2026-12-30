@@ -3,7 +3,7 @@
 ROS et Nav2 sont remplacés par de faux modules qui notent ce qu'on leur demande.
 On vérifie ainsi l'aiguillage des commandes et les états publiés, sans
 simulation. Ce que ces tests ne voient pas : le vrai comportement de Nav2 et
-de SLAM Toolbox (à vérifier en simulation, liste dans ETAPES.md).
+de SLAM Toolbox (à vérifier en simulation, liste dans docs/ETAPES.md).
 Lancer : python3 -m pytest src/argos_mission/test/test_repartiteur.py
 """
 import enum

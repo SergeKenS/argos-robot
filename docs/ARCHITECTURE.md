@@ -57,7 +57,7 @@ suivi lancé ne dépend pas non plus de la page.
 `argos_base` est le niveau 1 vu par ROS : il remplace ce que Gazebo fournit en
 simulation (`cmd_vel`, `/odom` ; le LiDAR a son pilote, `sllidar_ros2`). Partout, la
 logique sans ROS est à part et testée seule (ex. `carte_yahboom.py`, `cinematique.py`).
-Moteurs : [essais/moteurs/README.md](essais/moteurs/README.md).
+Moteurs : [essais/moteurs/README.md](../essais/moteurs/README.md).
 
 ## Arborescence
 
@@ -263,8 +263,8 @@ Points faibles connus (feuille de route dans `ETAPES.md`) :
 
 ## Vérifier
 
-Tests sans robot (277 : 150 `argos_mission`, 37 `argos_base`, 41 `argos_vision`,
-13 `argos_simulation`, 36 page web), plus le style du code :
+Tests sans robot (276 : 150 `argos_mission`, 37 `argos_base`, 41 `argos_vision`,
+13 `argos_simulation`, 35 page web), plus le style du code :
 ```
 python outils/verifier.py
 ```

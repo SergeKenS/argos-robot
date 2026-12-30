@@ -1,13 +1,13 @@
 # Feuille de route
 
-Mise à jour le 2026-12-26. Principe : un composant, un essai, une mesure. Peu de
+Mise à jour le 2026-12-30. Principe : un composant, un essai, une mesure. Peu de
 fonctions nouvelles tant que le robot réel n'a pas fait ses essais longs.
 Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md).
 
 | Phase | Contenu | État |
 |---|---|---|
 | 0. Simulation | Clavier, SLAM, Nav2, points nommés, répartiteur à 3 modes, page web (TurtleBot3 dans Gazebo, remplacé le 2026-12-26 par le jumeau d'Argos) | Fait (2026-10 et 2026-11) |
-| 1. Base logicielle | Répartiteur en rôles, tests automatiques, application web, rôle Manuel, commandes avec réponse | Fait (2026-11-13 à 2026-12-03), sauf la protection de la page |
+| 1. Base logicielle | Répartiteur en rôles, tests automatiques, application web, rôle Manuel, commandes avec réponse | Fait (2026-11-13 à 2026-12-03), sauf la protection de la page ; vérification aussi sur GitHub à chaque envoi (2026-12-30) |
 | 2. Essais par composant | Tourelle, Pi 5, LiDAR, moteurs, tête et corps, alimentation | Composants validés un par un, puis tous ensemble sur batterie (2026-12-01) ; reste l'alimentation définitive |
 | 3. Robot réel | Assemblage, pilotes, étapes 1 à 6 refaites sur le vrai robot | Intégré (2026-12-02) : appel, retour à la base, patrouille, Manuel, cartographie ; 21 trajets sur 21 (2026-12-03) ; démarrage automatique (2026-12-05) ; recette du robot VERTE (2026-12-20) ; reste : essais longs, autonomie |
 | 4. Tête | Tourelle sur le robot, nœud « regard », rôle Suivi | Fait : suivi d'une personne validé sur le campus (2026-12-22) ; image de la caméra sur la page, seulement quand quelqu'un regarde |

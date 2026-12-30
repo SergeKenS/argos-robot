@@ -14,8 +14,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='serge',
-    maintainer_email='serge@todo.todo',
+    maintainer='Serge K.',
+    maintainer_email='212627271+SergeKenS@users.noreply.github.com',
     description=('Vision du robot : nœud « regard » (détecte les personnes, reconnaît '
                  'celle choisie sur la page, la tête la garde au centre)'),
     license='MIT',

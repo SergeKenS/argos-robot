@@ -1,6 +1,6 @@
 #!/bin/bash
 # Étapes 3 et 4 de l'essai Raspberry Pi : mises à jour, puis ROS 2 Jazzy (sans interface graphique).
-# Même méthode qu'INSTALLATION.md (PC Ubuntu), avec ros-base au lieu de desktop.
+# Même méthode que docs/INSTALLATION.md (PC Ubuntu), avec ros-base au lieu de desktop.
 set -e
 export DEBIAN_FRONTEND=noninteractive
 APT="sudo -E apt-get -y -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=600"

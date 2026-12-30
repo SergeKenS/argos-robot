@@ -7,7 +7,7 @@ Regarder : http://argos-pi.local:8081 (PC ou téléphone, sur le même réseau).
 
 MJPEG = une suite d'images JPEG envoyées l'une après l'autre dans la même
 réponse HTTP. Tous les navigateurs l'affichent sans rien installer.
-Solution d'essai : sur le vrai robot, l'image passera par ROS 2 (voir ETAPES.md).
+Solution d'essai : sur le vrai robot, l'image passera par ROS 2 (voir docs/ETAPES.md).
 """
 import threading
 import time

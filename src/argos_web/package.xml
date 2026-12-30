@@ -4,7 +4,7 @@
   <name>argos_web</name>
   <version>0.0.0</version>
   <description>Page web de pilotage du robot, servie par le robot (via rosbridge)</description>
-  <maintainer email="serge@todo.todo">serge</maintainer>
+  <maintainer email="212627271+SergeKenS@users.noreply.github.com">Serge K.</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

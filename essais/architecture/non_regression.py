@@ -1,4 +1,4 @@
-"""Passe la liste de non-régression d'ARCHITECTURE.md sur la simulation en marche.
+"""Passe la liste de non-régression de docs/ARCHITECTURE.md sur la simulation en marche.
 
 À lancer sur la machine de la simulation, robot non placé (carte par défaut, maison_sim) :
   ros2 launch argos_mission argos.launch.py gazebo_gui:=false

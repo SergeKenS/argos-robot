@@ -65,7 +65,7 @@ pendant ce travail ; « lu » = vu dans le code, pas encore reproduit.
    la bonne commande. Le seul test de bout en bout (`essais/architecture/
    non_regression.py`) demande la simulation sur le PC Ubuntu.
 10. **Tests de style non lancés sous Windows** (`test_flake8`, `test_pep257`,
-    `test_copyright` demandent ament) ; écarts anciens corrigés depuis : `outils/verifier.py` lance flake8 sur tous les paquets (JOURNAL.md, section 3.4).
+    `test_copyright` demandent ament) ; écarts anciens corrigés depuis : `outils/verifier.py` lance flake8 sur tous les paquets (docs/JOURNAL.md, section 3.4).
 
 ### 1.3 La tête en mode Manuel
 

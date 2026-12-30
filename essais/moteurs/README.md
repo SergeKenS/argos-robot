@@ -7,7 +7,7 @@ Raspberry Pi, et lire les encodeurs, avant d'écrire le nœud ROS 2.
 
 - Châssis Yahboom 2 roues motrices, moteurs 520 à encodeur (12 V, réduction 1:40,
   300 tr/min), roues de 67 mm (mesuré ; la facture dit 65), 2 roulettes folles.
-- Carte moteurs **Yahboom YB-ESF01 V2.0** (retenue le 2026-11-13, voir `JOURNAL.md`, « Décision moteurs ») :
+- Carte moteurs **Yahboom YB-ESF01 V2.0** (retenue le 2026-11-13, voir `docs/JOURNAL.md`, « Décision moteurs ») :
   - STM32F103 avec le programme de Yahboom
   - 4 pilotes de moteur AT8236 (Motor 1 à 4) ; par moteur : M+, M-, GND, 3V3, HA, HB
   - liaison avec le Pi : USB-C (puce CH340), ou port série (TX2/RX2) ou I2C

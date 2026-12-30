@@ -325,7 +325,15 @@ Vérification sans robot : `python outils/verifier.py` (tests de tous les paquet
 style flake8 de tous les paquets comme `colcon test` depuis le 2026-12-06, page web
 dans un vrai navigateur contre `src/argos_web/test/robot_factice.py`).
 `outils/deployer.py` la lance d'abord (environ 2 min) et n'envoie rien au robot si
-elle est rouge. 277 tests au 2026-12-26.
+elle est rouge. 277 tests au 2026-12-26, 276 au 2026-12-27.
+
+Présentation du dépôt (2026-12-30, `outils/controle_depot.py`, lancé par `verifier.py`) :
+refuse les chemins privés, les valeurs provisoires (courriel fictif), un élément annoncé
+mais absent, les tirets longs, et un nombre de tests du README ou d'ARCHITECTURE
+différent des tests réels. Même vérification sur GitHub à chaque envoi
+(`.github/workflows/verifier.yml`, badge en tête du README).
+Le même jour : documents de la racine rangés dans `docs/` (liens mis à jour) ; le
+contrôle refuse aussi les liens morts des fichiers `.md`.
 
 Recette du vrai robot : `python outils/recette_robot.py --tete` (puis `--roues`,
 robot dégagé), rapport dans `essais/recettes/`. Faite le 2026-12-20 avec la tête :

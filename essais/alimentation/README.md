@@ -137,5 +137,5 @@ Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA2
      chauffe, gonfle, sent, ou ne remonte pas vers 12,6 V.
    - Pour le robot : mesurer sur le robot la tension (et le courant) de la batterie,
      alerter sur la page vers 10,5 V, arrêter proprement avant 9 V. Matériel à
-     choisir avec le montage (voir ETAPES.md, phase 2). Interrupteur général
+     choisir avec le montage (voir docs/ETAPES.md, phase 2). Interrupteur général
      dans le câblage définitif.

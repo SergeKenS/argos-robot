@@ -1,8 +1,8 @@
 # Sauve la position AMCL (sauver) ou la redonne à AMCL après un redémarrage (replacer).
-import json, sys, time, rclpy
+import json, os, sys, time, rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
-F = '/home/serge/argos_journaux/nav/pose.json'
+F = os.path.expanduser('~/argos_journaux/nav/pose.json')
 rclpy.init(); n = rclpy.create_node('replacer')
 q = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
 if sys.argv[1] == 'sauver':

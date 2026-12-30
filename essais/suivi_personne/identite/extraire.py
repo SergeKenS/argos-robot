@@ -5,7 +5,7 @@ Lit un enregistrement (enregistrer.py), détecte les personnes avec le modèle d
 une vignette de chaque personne et le tour de LiDAR le plus proche.
 
 Sur un PC, sans ROS (pip install rosbags ncnn opencv-python) :
-  python extraire.py C:/Users/kenfa/argos_essais/suivi/*_porte
+  python extraire.py ~/argos_essais/suivi/*_porte
 Résultat : ~/argos_essais/detections/<scène>.pkl, HORS du dépôt (on y voit des personnes).
 """
 import os

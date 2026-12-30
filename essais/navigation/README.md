@@ -76,8 +76,8 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    lieu, la position dérive (le LiDAR corrige en partie). Aucune détection dans
    `pont_moteurs`. Pas d'IMU sur le robot (vérifié le 2026-12-05 : rien en USB,
    bus I2C du Pi vide, aucun topic) : la carte Yahboom n'en a pas, l'IMU prévue
-   était sur la carte Waveshare de `MATERIEL.md`, non achetée.
-   Remède en place (2026-12-05) : `pont_moteurs` coupe les moteurs (voir `JOURNAL.md`, section 5.2).
+   était sur la carte Waveshare de `docs/MATERIEL.md`, non achetée.
+   Remède en place (2026-12-05) : `pont_moteurs` coupe les moteurs (voir `docs/JOURNAL.md`, section 5.2).
    Essai soulevé : patinage détecté en 10 s ; une alerte par incident (30 s). Après
    un patinage, l'odométrie est ramenée là où le robot est resté.
 8. **Robot perdu sans le savoir** (remède en place, 2026-12-05). AMCL le croyait à 6 m de sa
@@ -115,7 +115,7 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
     de nouveau hésiter entre deux chemins presque égaux (raison de l'ancien arbre).
     Essayé ✔ : le robot passe par la porte. Mais dans la chambre, absente de la
     carte, AMCL l'a cru à la cuisine (rien à comparer). Remède : compléter la carte
-    (JOURNAL.md, section 5.6, « Porte ouverte et carte complétée »).
+    (docs/JOURNAL.md, section 5.6, « Porte ouverte et carte complétée »).
 
 ## Reste à faire
 

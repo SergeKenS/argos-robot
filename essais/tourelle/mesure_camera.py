@@ -5,9 +5,9 @@
 #  direct    : JPEG de la caméra tel quel, 1280x720, sans décoder ni recompresser,
 #              15 images/s envoyées (la caméra en donne 60, les autres sont jetées)
 #  direct_vision : direct + copie réduite décodée à 15/s (ce dont un suivi aurait besoin)
-import subprocess, sys, threading, time
+import os, subprocess, sys, threading, time
 import cv2
-sys.path.insert(0, '/home/serge/Documents/Projet/argos_ws/essais/tourelle')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flux_video import FluxVideo
 mode = sys.argv[1]; spectateur = len(sys.argv) > 2 and sys.argv[2] == '1'
 flux = FluxVideo(8091, images_par_seconde=15)

@@ -4,7 +4,7 @@
   <name>argos_simulation</name>
   <version>0.0.0</version>
   <description>Jumeau d'Argos et personne simulée dans Gazebo, banc de mesure du suivi d'une personne (PC seulement, jamais sur le Pi)</description>
-  <maintainer email="serge@todo.todo">serge</maintainer>
+  <maintainer email="212627271+SergeKenS@users.noreply.github.com">Serge K.</maintainer>
   <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>

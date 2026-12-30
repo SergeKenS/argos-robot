@@ -3,7 +3,7 @@
 Scripts de bout en bout, lancés sur la machine de la simulation (PC Ubuntu). Ils parlent
 au répartiteur comme la page web (`/argos/commande`) et vérifient ce qu'il publie
 (`/argos/etat`, `/argos/journal`). Usage en tête de chaque script et dans
-[ARCHITECTURE.md](../../ARCHITECTURE.md) (liste de non-régression).
+[ARCHITECTURE.md](../../docs/ARCHITECTURE.md) (liste de non-régression).
 
 ```
 export ROS_DOMAIN_ID=42                            # domaine de la simulation (pas celui du robot)
