@@ -133,7 +133,19 @@ source /opt/ros/jazzy/setup.bash && source ~/pilotes_ws/install/setup.bash && so
 ros2 launch argos_mission robot.launch.py carte:=maison
 ```
 Placer le robot dans les 5 min, sinon « Redémarrer la navigation ». Les essais de
-`essais/` qui ouvrent la caméra ou la tête ne tournent pas en même temps.
+`essais/` qui ouvrent la caméra ou la tête ne tournent pas en même temps. Arrêter ou
+relancer, sur le Pi : `bash deploiement/nav.sh stop` ou `start` (passe par le
+service `argos` s'il est installé).
+
+Depuis le PC, robot allumé et joint à `argos-pi.local` (les trois derniers outils
+acceptent `--hote <adresse_du_pi>`) :
+```
+python outils/deployer.py                      # vérifie, envoie la branche, recompile, relance (carte maison)
+python outils/recette_robot.py --tete          # puis --tete --roues, robot dégagé
+python outils/essai_navigation.py --tours 2 --note "réglage essayé"        # robot placé, il ROULE
+python outils/mesure_processeur.py repos navigation manuel --note "changement essayé"
+```
+Rapports : `essais/recettes/` (recettes, trajets) et `essais/processeur/MESURES.md`.
 
 ## Sources
 

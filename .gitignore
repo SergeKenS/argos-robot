@@ -17,3 +17,9 @@ sauvegardes/
 
 # Réglages personnels de l'éditeur
 .vscode/
+
+# Photos et vidéos brutes (lourdes) : hors du dépôt
+foto&video/
+
+# Livrables (rapport Word, sources) : hors du dépôt
+livrables/

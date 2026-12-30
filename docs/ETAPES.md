@@ -2,7 +2,8 @@
 
 Mise à jour le 2026-12-30. Principe : un composant, un essai, une mesure. Peu de
 fonctions nouvelles tant que le robot réel n'a pas fait ses essais longs.
-Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md).
+Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md). Commandes
+(simulation, vérification, robot réel) : [INSTALLATION.md](INSTALLATION.md).
 
 | Phase | Contenu | État |
 |---|---|---|
@@ -49,11 +50,10 @@ Détails, problèmes et mesures de chaque étape : [JOURNAL.md](JOURNAL.md).
 5. Problèmes ouverts : obstacle plus bas que le LiDAR invisible
    (`essais/navigation/README.md`, problème 6). La couche des obstacles de Nav2 sur
    la carte de la page, qui tournait avec le robot (problème 10), est retirée de la
-   page (2026-12-27, décision de l'utilisateur).
+   page (2026-12-27).
 
-Pistes notées, non appliquées : contrôleur Regulated Pure Pursuit, démarrage
-automatique de la navigation au premier placement, exploration automatique
-(JOURNAL.md, « Pistes Nav2 notées »).
+Pistes Nav2 notées, non appliquées : section [Pistes](#pistes-rien-nest-décidé),
+« Navigation ».
 
 ## Phase 4 : limites connues
 
@@ -75,41 +75,63 @@ programme, par séances.
 Limite : le superviseur décide en secondes, pas en millisecondes. Il donne des
 objectifs, Nav2 conduit : jamais de pilotage direct des moteurs.
 
-## Commandes courantes
+## Pistes (rien n'est décidé)
 
-Depuis la racine du dépôt. Vérifier le code (Windows ou Ubuntu, sans robot ; obligatoire
-avant chaque commit) :
-```
-pip install pytest flake8 playwright websockets pyyaml pillow numpy pyserial opencv-python
-python outils/verifier.py
-```
-Montrer la page sans robot : `python src/argos_web/test/robot_factice.py`, puis
-http://localhost:8080.
+Idées discutées depuis le 2026-11-15 ; seul ce qui est marqué **Fait** est fait.
+Pistes d'architecture (organes, compétences, recettes) :
+[ARCHITECTURE.md](ARCHITECTURE.md), « Évolution ».
 
-Simulation (PC Ubuntu, dépôt cloné dans `~/Documents/Projet/argos_ws`) :
-```
-source /opt/ros/jazzy/setup.bash
-colcon build --symlink-install && source install/setup.bash
-ros2 launch argos_mission argos.launch.py       # jumeau d'Argos, maison simulée, carte maison_sim
-```
-La simulation tourne dans le domaine ROS 42 : dans tout autre terminal qui lui parle,
-`export ROS_DOMAIN_ID=42` (la page web n'a besoin de rien).
+### Cas d'usage
 
-Vrai robot (depuis le PC, robot allumé, joint à `argos-pi.local` ; les trois
-derniers outils acceptent `--hote <adresse_du_pi>`) :
-```
-python outils/deployer.py                      # vérifie, envoie la branche, recompile, relance (carte maison)
-python outils/recette_robot.py --tete          # puis --tete --roues, robot dégagé
-python outils/essai_navigation.py --tours 2 --note "réglage essayé"        # robot placé, il ROULE
-python outils/mesure_processeur.py repos navigation manuel --note "changement essayé"
-```
-Rapports : `essais/recettes/` (recettes, trajets) et `essais/processeur/MESURES.md`.
-Sur le Pi (SSH) : `bash deploiement/nav.sh stop` ou `start` (passe par le service
-`argos` s'il est installé).
+Ce qui distingue Argos des autres robots Nav2, c'est sa tête. Du plus simple au plus
+ambitieux :
 
-## Autres documents
+| # | Cas d'usage | Ce que fait le robot | S'appuie sur |
+|---|---|---|---|
+| 1 | « Suis-moi », puis « retourne à ta base » | Suit une personne, puis revient seul | **Fait** : rôle Suivi (2026-12-22), puis commande `base` du rôle Service |
+| 2 | Ronde qui regarde | À chaque point de patrouille, la tête balaie la pièce ; la page signale ce qui a changé (porte ouverte, objet au sol, personne présente) | Patrouille + tête (rôle Observation) |
+| 3 | « Trouve l'objet » | Visite les pièces une à une, cherche avec la tête, revient dire où il est | Recherche de l'objet perdu, étendue au bâtiment |
+| 4 | Regard qui anticipe | La tête regarde vers où le robot va tourner, ou vers la personne qui lui parle | Tête seule ; coût faible, fort effet en démonstration |
+| 5 | Objectifs écrits en phrases | « Va voir si la chambre 102 est libre » devient : aller, regarder, répondre | Interprète de texte (plus bas) |
 
-- [JOURNAL.md](JOURNAL.md) : journal technique (étapes réalisées, problèmes, mesures).
-- [ARCHITECTURE.md](ARCHITECTURE.md) : organisation du code.
-- [PISTES.md](PISTES.md) : idées pour la suite, rien n'y est décidé.
-- [INSTALLATION.md](INSTALLATION.md) : installer le poste de développement.
+Ordre conseillé : 2 (il réutilise presque tout l'existant), 4 comme finition, puis 3
+et 5.
+
+### Interprète de texte
+
+- Un champ de texte sur la page, sans voix. Un nœud à part reçoit la phrase, l'état du
+  robot et les commandes permises, et répond par des commandes existantes.
+- C'est un client de plus, pas un état du robot : il ne fait rien de plus qu'un
+  bouton. Le répartiteur ne change pas, il refuse déjà ce que l'état n'autorise pas.
+- La page affiche ce qui a été compris, ou le refus. Plusieurs demandes : une commande
+  après l'autre. Tests sans robot : phrase donnée, commande attendue.
+- À choisir : modèle d'IA en ligne (comprend bien, demande Internet, payé à l'usage)
+  ou sur le Pi (sans réseau, comprend moins, charge à mesurer) ; confirmer avant un
+  déplacement (conseillé au début), car un modèle peut mal comprendre.
+
+### Navigation
+
+- **Regulated Pure Pursuit au lieu de MPPI.** Observé : « Optimizer fail to compute
+  path » dans les passages étroits, puis manœuvres de secours. RPP suit le chemin et
+  calcule beaucoup moins (bon pour le Pi), mais contourne moins bien un obstacle
+  imprévu. Un bloc de `config/nav2_params.yaml`, seulement si le besoin se confirme.
+- **Démarrage de la navigation au premier placement** (`autostart: false`, puis
+  STARTUP par le répartiteur) : plus de délai de 5 min ni de bouton « Redémarrer la
+  navigation » à presser.
+- **Exploration automatique** (paquets du type `m-explore`, Jazzy non vérifié) :
+  reportée, pour garder le débogage simple.
+- **Passages étroits.** Le robot s'arrête quand le passage se resserre, même deux fois
+  plus large que lui. Idée : capteurs de proximité sur un ESP32, pour avancer là où le
+  LiDAR juge l'espace trop juste.
+
+### Vision plus rapide
+
+Aujourd'hui : YOLO26n et OSNet avec ncnn sur le processeur du Pi, 10 images/s. Si
+le besoin augmente : accélérateur (Hailo, OAK-D), image réduite (320 x 320) et INT8,
+ou détection espacée avec un traceur OpenCV entre deux détections. Chaque
+optimisation est mesurée seule sur le Pi (`outils/mesure_processeur.py`).
+
+### Page web
+
+Pour plus tard : se désabonner de `/odom` et `/map` quand l'onglet est caché, et
+envoyer une image réduite au téléphone.

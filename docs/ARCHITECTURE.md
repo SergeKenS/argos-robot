@@ -1,7 +1,7 @@
 # Architecture
 
-Organisation du code d'Argos, et raisons des choix. Feuille de route :
-[ETAPES.md](ETAPES.md). Idées non décidées : [PISTES.md](PISTES.md).
+Organisation du code d'Argos, et raisons des choix. Feuille de route et idées non
+décidées : [ETAPES.md](ETAPES.md) (idées : section [Pistes](ETAPES.md#pistes-rien-nest-décidé)).
 
 But : ajouter une fonction du robot (un rôle) sans toucher aux autres, et tester sa
 logique sans robot ni simulation.
@@ -89,11 +89,6 @@ essais/     essais composant par composant, avec mesures et problèmes résolus
 
 Les cartes du robot réel sont des données, pas du code : `~/argos_cartes` sur le Pi
 (argument `dossier_cartes` de `robot.launch.py`), hors du dépôt.
-
-Retirés le 2026-12-26 (dernière version : commit 19d3b40) : le TurtleBot3, le monde
-entrepôt, la carte `arene` et le banc 2D du suivi (`essais/suivi_personne/suiveur.py`,
-décision reprise dans `competences/suivre.py`). La simulation lance toujours le jumeau
-d'Argos dans la petite maison (`argos.launch.py`, carte `maison_sim`).
 
 ## Fichiers de `argos_mission`
 
@@ -230,6 +225,8 @@ Validé sur le campus le 2026-12-22 (`essais/suivi_personne/README.md`).
   lisseur, anti-collision), active dès le lancement, commune aux trajets et au suivi ;
   les trajets, qui attendent le placement. Le suivi ajoute son propre planificateur
   (`/suivi/planner_server`, `nav2_suivi.yaml`), à l'arrêt tant qu'on ne suit personne.
+  Raison : robot non placé, seul le planificateur attend la carte, et il bloquait les
+  serveurs lancés après lui dans le même groupe.
 - Le suivi s'arrête seul, robot freiné : personne perdue, regard muet ou en panne,
   aucune personne choisie dans les 60 s.
 
@@ -250,7 +247,7 @@ cible à partir de la vérité de Gazebo, avec retard, bruit et champ de vision.
 - **Les points et la patrouille restent des outils communs** (pas un réglage de
   Service) : la page les modifie au repos, et d'autres rôles pourront s'en servir.
 - **Aucune attente sans limite dans le répartiteur** : délai et message d'erreur
-  pour toute attente d'un autre nœud (voir « Problèmes rencontrés »).
+  pour toute attente d'un autre nœud (voir [JOURNAL.md](JOURNAL.md), section 3.1).
 
 Points faibles connus (feuille de route dans `ETAPES.md`) :
 - La page et rosbridge n'ont aucune protection. La page parle aussi directement à
@@ -282,16 +279,7 @@ carte par défaut de `argos.launch.py`) : il ajoute le point `cible`, place le r
 la base (3,5 ; 0 ; cap pi), puis remet les points d'origine à la fin. Passe complète
 sur `maison_sim` le 2026-12-26 : 16 vérifications sur 16 (arrivée à 3 cm du point).
 Avant : 25 sur 25 le 2026-11-13, sur l'ancienne carte `entrepot` (non versionnée, retirée).
-
-### Problèmes rencontrés pendant la validation
-
-1. **Robot sans carte après une cartographie** (1 fois sur 3) : la localisation ne
-   redémarrait pas. Cause probable : ROS 2 peut perdre la première demande d'un
-   client de service tout juste créé, et `cycle_de_vie.py` en créait un à chaque
-   appel. Solution : clients créés au démarrage et gardés.
-2. **Un appel trop tôt figeait le répartiteur** : `goToPose` (BasicNavigator) attend
-   le serveur de navigation sans limite. Solution : présence vérifiée (5 s au plus),
-   refus sinon.
+Les deux pannes sorties par cette validation : [JOURNAL.md](JOURNAL.md), section 3.1.
 
 ## Évolution : organes, compétences, rôles
 

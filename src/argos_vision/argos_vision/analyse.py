@@ -1,6 +1,6 @@
 """Une image : les personnes, la bonne, où regarder, et le message de la cible. Sans ROS.
 
-Repris de la boucle de essais/suivi_personne/regard/regard.py (étape 6). Personne n'est
+Repris de la boucle de l'essai essais/suivi_personne (étape 6). Personne n'est
 suivi avant d'être désigné (étape 7e) : en « choix », les personnes vues sont publiées avec
 leur numéro, et la page fait toucher la bonne (designer). En essai (auto), la plus proche.
 

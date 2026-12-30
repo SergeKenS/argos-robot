@@ -67,31 +67,19 @@ Dans tous les cas, le contrôleur de Nav2 (MPPI) évite ce que voit le LiDAR et
 | 8 | Essais sur le robot : salle vide, cartons, porte, couloir | comme l'essai 3 ; tête jamais en butée, corps sans à-coups ; Nav2 tient 10 Hz avec la détection | ✔ 2026-12-22, validé sur le campus de l'UQAM (8a à 8e avant) |
 | 9 | Passants : suivre aussi les autres personnes et anticiper | aucun contact dans le cas « passant » | à faire |
 
-### Étape 7 : le plan (2026-12-20, relu)
+### Étape 7 : compétence « suivre » (2026-12-20)
 
-Constat sur Argos non placé : le contrôleur de Nav2 est déjà actif ; seul le planificateur
-attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxième groupe Nav2 :
-- un gestionnaire **sans carte**, toujours actif : contrôleur, lisseur, anti-collision ;
-- un gestionnaire **Service** : planificateur, et tout ce qui a besoin de la carte ;
-- un seul nœud ajouté : un planificateur sans carte, pour le suivi.
-
-| # | Quoi | Où | Réussi quand |
-|---|---|---|---|
-| 7a | Nav2 sans carte | `autonomie.launch.py`, `cycle_de_vie.py`, `config/nav2_suivi.yaml` | Service revérifié en entier ; planificateur du suivi actif sans placement ; calcul total mesuré avec `regard.py` |
-| 7b | Nœud `regard` | nouveau paquet `argos_vision` | comme l'étape 6 ; presque rien consommé à l'arrêt |
-| 7c | Décision et rôle | `competences/suivre.py`, `nav_libre.py`, `roles/suivi.py` | tests verts ; essai 3 refait avec le vrai code |
-| 7d | Bouton « Suis-moi » et STOP | page web | tests de la page verts |
-| 7e | Choisir sur la page la personne à suivre | `analyse.py`, `roles/suivi.py`, page | le robot ne roule pas avant le choix ; on peut changer de personne |
+Branchement (Nav2 en deux groupes, planificateur du suivi, nœud `regard`, rôle Suivi) :
+`docs/ARCHITECTURE.md`, « Suivi d'une personne : branchement ».
 
 À respecter :
 - après STOP, aucun chemin en retard ne fait repartir le robot (test) ;
 - `regard` publie à chaque image, même sans personne ; silence de 0,5 s = arrêt ;
 - le corps ne pivote pour aider la tête qu'à l'arrêt ; en route, Nav2 conduit seul ;
 - essai 3 à refaire avec le vrai champ de vision : 66° de chaque côté, et non 87° ;
-- ~~page ou Wi-Fi perdus : arrêt~~ : retiré le 2026-12-20, par décision de conception. La page
-  n'est que l'interface, le robot est autonome une fois le rôle donné ; la personne est le
+- page ou Wi-Fi perdus : pas d'arrêt. La page n'est que l'interface ; la personne est le
   signe de présence (il ne roule que vers elle et s'arrête quand il la perd) ;
-- après un suivi, demander un placement avant un trajet du Service ;
+- après un suivi, vérifier la position avant un trajet du Service (voir 7c) ;
 - pas d'appel à Nav2 qui attend (BasicNavigator) dans le rôle : STOP doit rester immédiat ;
 - le rôle démarre le planificateur du suivi en entrant et l'arrête en sortant (sinon il
   calculerait pour rien, même en veille) ;
@@ -99,21 +87,14 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 - le rôle attend le premier message du regard jusqu'à 5 s (`cible.DEMARRAGE`), puis applique
   la règle des 0,5 s.
 
-**7a, en simulation (2026-12-20) : réussi.**
-- Robot non placé : contrôleur, lisseur et anti-collision actifs (avant : contrôleur seul) ;
-  planificateur du suivi prêt en 0,4 s ; un chemin trouvé pour 12 buts sur 12, à 1,5 m tout
-  autour ; un chemin suivi jusqu'au but.
-- Service : 18 vérifications sur 18, comme avant le changement (placement, appel, base,
-  patrouille, veille et réveil, cartographie, changement de carte).
-- Le contour exact d'Argos arrive bien au planificateur du suivi.
-- Changé aussi pour le Service : « rien en face » compte comme passage libre dans la carte
-  locale (`inf_is_valid`, problème 7).
-
-**7a, sur Argos (2026-12-20) : réussi.**
-- Non placé : mêmes états qu'en simulation ; 12 chemins sur 12, en 9 ms (27 ms au pire avec
-  la détection en marche). Après 5 min sans placement, Nav2 abandonne les trajets ; la
-  conduite reste active.
-- Recette avec la tête : verte (`essais/recettes/2026-12-20_1523.md`).
+**7a, Nav2 sans carte** (`autonomie.launch.py`, `cycle_de_vie.py`, `config/nav2_suivi.yaml`),
+réussi en simulation puis sur Argos. Non placé : contrôleur, lisseur et anti-collision actifs
+(avant : contrôleur seul) ; planificateur du suivi prêt en 0,4 s ; 12 chemins sur 12 à 1,5 m
+tout autour, en 9 ms sur Argos (27 ms au pire avec la détection). Après 5 min sans placement,
+Nav2 abandonne les trajets ; la conduite reste active. Service : 18 vérifications sur 18 en
+simulation, recette verte (`essais/recettes/2026-12-20_1523.md`) ; sur Argos : couloir (2,8 m,
+9 s) puis base (3,1 m, 13 s) avec la détection, sans retard du contrôleur ; veille en 1,4 s. Changé
+aussi pour le Service : `inf_is_valid` (problème 7).
 
 | Charge du Pi (4 cœurs) | Total | dont Nav2 | Mémoire utilisée |
 |---|---|---|---|
@@ -123,28 +104,25 @@ attend la carte, et il bloque ceux qui viennent après lui. Donc pas de deuxièm
 | Le même + `regard.py` (10 images/s) | 1,87 | 0,39 | 1106 Mo |
 | Trajet du Service + `regard.py` | 2,81 | 0,65 | 1124 Mo |
 
-- Service en roulant : appel au couloir (2,8 m, 9 s) puis retour à la base (3,1 m, 13 s),
-  détection en marche ; aucun retard signalé par le contrôleur. Veille en 1,4 s ; au réveil,
-  la conduite reprend avant les trajets, comme prévu.
-- Le suivi en roulant ajoutera surtout le planificateur (environ 0,1 cœur) : il resterait
-  environ 1 cœur libre.
+Le suivi en roulant ajoute surtout le planificateur (environ 0,1 cœur) : environ 1 cœur libre.
 
-**7b, sur Argos, roues immobiles (2026-12-20) : réussi.** Paquet `src/argos_vision`, nœud
-`regard`, lancé avec le robot ; mesure : `regard/mesurer.py` (active le nœud sans le rôle).
-- Au repos : 0,02 s de calcul en 30 s, 76 Mo (ni caméra, ni abonnement, ni cv2 chargé).
-- Sans personne : 10 images/s, au plus 0,12 s entre deux messages, premier message 0,5 s
-  après l'activation, 0,8 cœur. Modèles absents : « panne » publiée, cause dans le journal.
-- Avec une personne, 60 s (marche, cachée deux fois) : écart au centre **1,3°** médian,
-  6,0° pour 95 % des images (étape 6 : 2,1° et 7,7°) ; 0,97 cœur ; réponse 94 ms ; retrouvée
-  0,6 et 1,4 s après son retour ; de courts doutes (0,1 à 0,4 s) en marchant.
-- Corrigé en route : la tourelle immobile ne republie son angle que toutes les 2 s (et non
-  chaque seconde) ; le regard n'exige donc qu'un angle de moins de 3 s.
+**7b, nœud `regard`** (`src/argos_vision`), Argos roues immobiles, `regard/mesurer.py`
+(active le nœud sans le rôle) : réussi. Repos : 0,02 s de calcul en 30 s, 76 Mo (ni caméra,
+ni cv2 chargé). Sans personne : 10 images/s, au plus 0,12 s entre deux messages, premier
+message 0,5 s après l'activation, 0,8 cœur ; modèles absents : « panne » publiée. Une
+personne, 60 s (marche, cachée deux fois) : écart au centre **1,3°** médian, 6,0° (95 %)
+(étape 6 : 2,1° et 7,7°) ; 0,97 cœur ; réponse 94 ms ; retrouvée 0,6 et 1,4 s après son
+retour. Corrigé : la tourelle immobile ne republie son angle que toutes les 2 s, le regard
+accepte donc un angle de moins de 3 s.
 
-**7c, en simulation (2026-12-20) : réussi.** Rôle `Suivi` (commande « suivre », état SUIVI),
+**7c, décision et rôle**, en simulation : réussi. Rôle `Suivi` (commande « suivre »),
 décision `competences/suivre.py` (celle de l'essai 3, plus le pivot à l'arrêt), Nav2 sans
-carte piloté sans attendre par `competences/nav_libre.py`. Tests : `test/test_suivi.py`.
-Essai : tout Argos en simulation, **non placé** ; `banc/faux_regard.py` joue la page et le
-regard (personne virtuelle, champ de 66° de chaque côté, 5 m au plus).
+carte piloté sans attendre par `competences/nav_libre.py`, tests `test/test_suivi.py`.
+Argos simulé **non placé** ; `banc/faux_regard.py` joue la page et le regard (personne
+virtuelle, 66° de chaque côté, 5 m au plus). Relancer (PC Ubuntu, `export
+ROS_DOMAIN_ID=42`) : `ros2 launch argos_mission argos.launch.py`, puis
+`python3 essais/suivi_personne/banc/faux_regard.py marche` (ou `cachee`, `perdue`, `muet`,
+`page`).
 
 | Cas | Résultat |
 |---|---|
@@ -153,146 +131,92 @@ regard (personne virtuelle, champ de 66° de chaque côté, 5 m au plus).
 | `perdue` : cachée pour de bon | va, cherche 14 s, « personne perdue de vue », robot arrêté |
 | `muet` : le regard se tait | freiné et arrêté en 1,0 s ; suivi fini 3 s après |
 
-- Corrigé grâce à l'essai : le planificateur du suivi n'était jamais activé (un freinage
-  rendait « périmée » la réponse qui l'activait). Il a son test.
-- Après un suivi, pas de placement exigé : AMCL suit le mouvement si le robot était placé ;
-  le journal rappelle de vérifier la position avant un trajet du Service.
-- Pas simulé : la vraie reconnaissance (toujours juste ici), la personne vue par le LiDAR.
+Corrigé : le planificateur du suivi n'était jamais activé (un freinage rendait « périmée »
+la réponse qui l'activait) ; test ajouté. Pas de placement exigé après un suivi : AMCL suit
+le mouvement si le robot était placé, le journal rappelle de vérifier la position. Pas
+simulé : la vraie reconnaissance, la personne vue par le LiDAR.
 
-**7d, page web (2026-12-20) : réussi.** Onglet « Suivi » (`panneaux/suivi.js`) :
-bouton « Suis-moi », grand STOP (Espace aussi), ce que voit le robot (distance, personnes),
-au plus 2 messages du regard par seconde et seulement panneau affiché.
-- La page n'est que l'interface : page fermée ou écran éteint, le suivi continue. Un premier
-  essai exigeait un signe de présence de la page ; retiré (voir « À respecter »).
-- Pendant un suivi, la tête ne se commande plus depuis Service (le regard la tient).
-- Tests (`test_page.py`, vrai rôle Suivi, regard factice) : Suis-moi puis STOP, suivi qui
-  continue page cachée puis s'arrête seul (regard muet), regard en panne, tête refusée depuis
-  Service.
-- En simulation, vraie page et vrai rosbridge (`banc/faux_regard.py page`) : STOP en roulant
-  à 0,41 m/s, robot arrêté 0,4 s après. Aucune erreur dans la page.
+**7d, page web** (`panneaux/suivi.js`) : réussi. « Suis-moi », grand STOP (Espace aussi),
+distance et personnes vues, au plus 2 messages du regard par seconde, panneau affiché
+seulement. Page fermée : le suivi continue ; pendant un suivi, Service ne commande plus la
+tête. Tests (`test_page.py`, vrai rôle, regard factice) : Suis-moi puis STOP, page cachée,
+regard muet ou en panne, tête refusée. Simulation, vraie page et vrai rosbridge : STOP à
+0,41 m/s, robot arrêté 0,4 s après.
 
-**7e, choix de la personne (2026-12-20) : réussi en simulation.**
-Avant, le robot prenait seul la personne la plus proche : on ne savait pas qui il avait
-pris. Maintenant :
-1. « Suis-moi » : le robot ne bouge pas (état `SUIVI choix`). La page montre l'image de la
-   caméra et un cadre numéroté sur chaque personne vue ; la plus proche est proposée (cadre
-   plein).
-2. Toucher un cadre (commande `choisir <numéro>`), ou « C'est moi » pour la proposée : le
-   regard apprend cette personne (2 s) et le robot la suit.
-3. « Changer de personne » (commande `suivre` pendant un suivi) : il freine et redemande.
-   STOP reste toujours là.
-- Chemin de la désignation : page → répartiteur (rôle Suivi) → `/argos/regard/designer`
-  (`choix`, ou le numéro) → nœud « regard ». Le regard publie le mode `choix` avec les cadres
-  (`pistes`, en fraction de l'image) et le numéro proposé (`proposee`), format dans `cible.py`.
-- Personne choisie en 60 s, sinon le suivi s'arrête. Un numéro qui n'est plus dans l'image
-  est oublié après 2 s.
-- L'image n'est envoyée que pendant le choix, panneau affiché (le nœud « camera » la sert
-  déjà en JPEG : rien n'est réencodé). Ensuite, le suivi ne dépend plus de la page.
-- Mode « essai » du regard (`mesurer.py`) : il prend toujours la plus proche, sans page.
-- Tests : rôle (pas de roulage pendant le choix, choix refusé si déjà suivie, changer,
-  60 s sans choix), regard (cadres, numéro, personne absente oubliée), page (cadres sur
-  l'image, choisir la personne 2 la fait suivre, changer, STOP).
-- Simulation (`banc/faux_regard.py`, qui choisit maintenant « 1 » lui-même) : marche
-  1,16 m derrière, cachee 1,43 m, perdue fin seule, muet arrêté 1,0 s après le silence ;
-  avec la vraie page : choix par « C'est moi », suivi à 1,42 m, STOP arrêté 0,44 s après.
-  Service revérifié 18 sur 18.
+**7e, choix de la personne**, en simulation : réussi. « Suis-moi » met le rôle en
+`SUIVI choix`, rien ne roule. La page montre l'image et un cadre numéroté par personne (la
+plus proche proposée) ; toucher un cadre (`choisir <numéro>`) ou « C'est moi » : le regard
+apprend la personne (2 s), puis le robot la suit. « Changer de personne » : il freine et
+redemande. Choix en 60 s, sinon fin ; numéro absent oublié après 2 s ; image envoyée
+seulement pendant le choix (format des cadres : `cible.py`). Simulation : marche 1,16 m
+derrière, cachee 1,43 m, muet arrêté 1,0 s après ; vraie page : suivi à 1,42 m, STOP
+arrêté 0,44 s après. Service 18 sur 18.
 
-### Étape 8 : sur Argos
+### Étape 8 : sur Argos (2026-12-21 et 2026-12-22)
 
-Mesure : `banc/mesurer_suivi.py` sur le Pi (n'envoie rien, écoute seulement) ; chiffres dans
+Mesure : `banc/mesurer_suivi.py` sur le Pi (écoute seulement) ; chiffres dans
 `~/argos_essais/suivi`, hors du dépôt.
 
-**8a (2026-12-21), première sortie.** Choix sur la page : bon, rien ne roule avant. Nav2 un
-ordre toutes les 100 ms avec la détection, aucune alerte ; 2,4 cœurs sur 4 (regard 1,1) ;
-arrêt 0,36 s après la fin. La personne a reculé quand le robot approchait : il l'a suivie à
-environ 1 m, sans à-coups visibles, puis l'a perdue dans un couloir sombre. Corrigé ensuite :
-- pendant le choix, la tête restait à l'horizontale (la caméra ne voyait que les pieds) :
-  elle regarde maintenant droit devant, levée vers le torse à 2 m (`visee.regard_de_choix`) ;
-- quand la personne venait vers lui, il restait sur place : il recule maintenant, tourné
-  vers elle, jusqu'à environ 1 m ; si derrière lui n'est pas libre, il s'écarte sur le côté ;
-  coincé, il s'arrête et le signale (`suivre.py`, idée reprise du Following Server de Nav2,
-  qui ne fait que reculer en ligne droite sans regarder les obstacles). MPPI roule déjà en
-  arrière (`vx_min` -0,35) et le collision_monitor surveille à 360°. Simulation (cas
-  `approche`, elle revient jusqu'à 0,3 m) : recul de 0,65 m, jamais à moins de 0,64 m
-  d'elle, arrêt à 0,95 m. Le pas de côté n'est essayé que dans les tests.
-- vitesse : 0,7 m/s pendant le suivi (plafond des roues, `base.yaml` ; 0,5 pour le Service),
-  réglée au début du suivi et rendue à la fin, comme la marge (`nav_libre.py` : `vx_max` de
-  MPPI et `max_velocity` du lisseur, paramètres dynamiques vérifiés dans le code de Jazzy et en
-  simulation). En simulation, le robot reste vers 0,46 m/s : son but n'est qu'à 1 m environ
-  devant lui, MPPI ralentit en approchant.
-- À voir : la perte dans le noir (luminosité) ; le robot qui ne la retrouvait plus, sans doute
-  appris sur ses pieds (à revoir avec la tête levée).
+**8a, première sortie.** Personne choisie correctement. Nav2 un ordre toutes les 100 ms avec la détection ;
+2,4 cœurs sur 4 (regard 1,1) ; arrêt 0,36 s après la fin. Suivie à environ 1 m, puis perdue
+dans un couloir sombre. Corrigé : pendant le choix, la tête regarde le torse à 2 m (elle
+ne voyait que les pieds) ; quand la personne approche, le robot recule tourné vers elle
+(MPPI `vx_min` -0,35, collision_monitor à 360°), s'écarte si l'arrière est pris (pas de côté essayé seulement
+dans les tests), s'arrête s'il est coincé (simulation `approche` : recul de 0,65 m, jamais
+sous 0,64 m, arrêt à 0,95 m) ; vitesse 0,7 m/s pendant le suivi (`vx_max` de MPPI et
+lisseur, `nav_libre.py`). En simulation, il reste vers 0,46 m/s : son but n'est qu'à
+environ 1 m devant lui, et MPPI ralentit en approchant.
 
-**8b (2026-12-21), salle éclairée.** Suivi de 114 s, fin « personne perdue ». Recul vu
-(jamais sous 0,46 m), 0,67 m/s au plus, 2,4 cœurs (60 % du Pi, attendu : détection à
-10 images/s ; Nav2 sans alerte). 17 pertes, presque toutes à moins de 1 m : la caméra n'y
-détectait plus personne (34° de champ en hauteur, tête bridée à 35°). Une fois perdue, la
-personne n'était plus reprise, même devant le robot. Corrigé ensuite :
-- distance gardée 1,5 m (1 m avant), seuils qui en dépendent recalculés ; tête jusqu'à 45° ;
-- recul par morceaux de 0,45 m : avec un chemin plus long, MPPI préférait la marche avant et
-  faisait demi-tour (vu en simulation). Simulation `approche` : recul de 1,17 m sans tourner,
-  jamais sous 0,86 m, fin à 1,47 m ; `marche` 1,69 m, `cachee` 1,82 m ;
-- à mesurer : le regard publie la meilleure preuve de reconnaissance (`preuve`) ;
-  `mesurer_suivi.py` dit si quelqu'un est vu sans être reconnu pendant une recherche.
+**8b, salle éclairée.** Suivi de 114 s. Recul vu (jamais sous 0,46 m), 0,67 m/s au plus,
+2,4 cœurs, Nav2 sans alerte. 17 pertes, presque toutes à moins de 1 m : 34° de champ en
+hauteur, tête bridée à 35°. Une fois perdue, jamais reprise. Corrigé : distance gardée
+1,5 m (au lieu de 1), tête jusqu'à 45° ; recul par morceaux de 0,45 m (avec un chemin
+plus long, MPPI préférait la marche avant et faisait demi-tour) ; preuve de reconnaissance
+publiée (`preuve`). Simulation : `approche` 1,17 m de recul sans tourner, jamais sous
+0,86 m, fin à 1,47 m ; `marche` 1,69 m, `cachee` 1,82 m.
 
-**8c (2026-12-21), à 1,5 m.** Suivi 37 s (environ 2 m), perdue une fois au bout de 17 s,
-jamais reprise : pendant la recherche, quelqu'un était vu 58 % du temps, mais la preuve de
-reconnaissance restait négative (au mieux -0,03 ; en suivant : +0,23). Constat en essai :
-pendant le choix, la tête restait à 23°, la personne n'était vue qu'à moitié.
-Corrigé : pendant le choix, la tête se lève vers le haut du corps de la personne proposée
-(son cadre coupé en haut : elle monte, jusqu'à 45°), avec le même calcul que pendant le
-suivi (`visee.levee_vers`) : la personne est apprise et reconnue avec le même cadrage. Un
-corps entier est impossible de près : 34° de champ en hauteur, il faudrait environ 3 m.
+**8c, à 1,5 m.** Perdue au bout de 17 s, jamais reprise : en recherche, quelqu'un vu 58 %
+du temps, preuve au mieux -0,03 (+0,23 en suivant). Pendant le choix, la tête restait à
+23°. Corrigé : pendant le choix, la tête se lève vers le haut du corps proposé (jusqu'à
+45°), avec le calcul du suivi (`visee.levee_vers`) : même cadrage pour apprendre et
+reconnaître. Corps entier impossible de près (il faudrait environ 3 m).
 
-**8d (2026-12-21).** Même défaut : une fois perdue, la personne n'est jamais reprise (preuve
-au mieux -0,06 en cherchant, +0,24 en suivant). Une détection douteuse (preuve -0,12, à
-0,7 m) est devenue la « dernière position connue », à 1 m de la vraie. Hypothèse : l'album
-des autres contient des images de la bonne personne. À mesurer avant de corriger : le regard
-publie aussi les deux ressemblances (`bonne`, `autre`) ; `mesurer_suivi.py` donne leurs
-médianes en suivant et en cherchant.
+**8d.** Même défaut (preuve -0,06 en cherchant, +0,24 en suivant). Une détection douteuse
+(-0,12, à 0,7 m) est devenue la « dernière position connue », à 1 m de la vraie. Mesure
+ajoutée : ressemblances `bonne` et `autre`, médianes par `mesurer_suivi.py`.
 
-**8e (2026-12-21), croisements et rotations.** Suivi de 262 s, il suit dans les virages et
-retrouve la personne après un tour complet, mais tard : dans la plupart des recherches,
-quelqu'un est vu dès la première image, puis 2 à 15 s passent avant la reprise.
-Ressemblances (médianes) : en suivant, 0,78 à l'album « toi » et 0,64 aux autres ; en
-cherchant, environ 0,67 aux deux, sous le seuil de reprise (0,69). L'album des autres
-n'est donc pas contaminé : c'est la ressemblance à la bonne qui chute (angle de vue,
-flou de la rotation, pénombre). Lors d'un essai précédent, il a suivi une autre personne
-passée devant ; une image qui ressemblait plus aux autres (0,85) qu'à la bonne (0,70)
-avait été effacée par la moyenne.
-
-Étude (sources : OCLReID de Ye et al. RA-L 2024, Koide et al. RAS 2020, TPT-Bench)
-et ordre retenu :
-1. caméra : elle ralentissait dans la pénombre (pose longue, flou en tournant) ; réglage
-   `cadence_fixe` du nœud « camera » (à vérifier sur le robot) ;
-2. veto : une seule image qui ressemble nettement plus aux autres fait lâcher la personne
-   suivie. Sur les scènes enregistrées (`identite/juger.py`) : 0,6 s sur une mauvaise
-   personne au lieu de 2,9 s, suivi inchangé. Essayé puis retiré : douter quand la
-   distance saute plus vite qu'une personne ne marche (1,2 s au lieu de 0,6 s) ;
-3. à venir : classeur « toi contre les autres » appris en marche (OCLReID, Apache-2.0),
-   reprise après 5 images de suite, tour complet de la personne au départ. Il faut
-   d'abord enregistrer des recherches avec rotation, en pénombre : aucune scène actuelle
-   ne les contient.
+**8e, croisements et rotations.** Suivi de 262 s : suit dans les virages, retrouve après un
+tour complet, mais 2 à 15 s après avoir revu quelqu'un. Ressemblances médianes : en suivant
+0,78 (« toi ») et 0,64 (autres) ; en cherchant environ 0,67 aux deux, sous le seuil de
+reprise (0,69). Ce n'est donc pas l'album des autres : la ressemblance à la bonne chute
+(angle, flou, pénombre). Une autre personne passée devant a déjà été suivie : une image plus
+proche des autres (0,85) que de la bonne (0,70) avait été effacée par la moyenne.
+Suites données (OCLReID de Ye et al. RA-L 2024, Koide et al. RAS 2020, TPT-Bench) :
+1. caméra : `cadence_fixe` du nœud « camera » (pose longue et flou en pénombre) ;
+2. veto : une image nettement plus proche des autres fait lâcher la personne. Scènes
+   enregistrées (`identite/juger.py`) : 0,6 s sur une mauvaise personne au lieu de 2,9 s.
+   Retiré : douter quand la distance saute trop vite (1,2 s au lieu de 0,6) ;
+3. piste : classeur « toi contre les autres » appris en marche (OCLReID, Apache-2.0),
+   reprise après 5 images de suite, tour complet de la personne au départ. D'abord
+   enregistrer des recherches avec rotation, en pénombre : aucune scène actuelle ne les
+   contient.
 
 **Validé (2026-12-22, campus de l'UQAM).** Lieu dégagé, éclairage uniforme, des gens autour :
-le suivi a très bien fonctionné ; quand il perdait de vue la personne suivie, il ne
-suivait personne d'autre jusqu'à la retrouver. Cartographie et Service aussi, fiables. Caméra à cadence
-fixe : même luminosité qu'avant en lumière normale (86 contre 80 sur 255), 15 images/s.
-Décision : le suivi est validé tel quel ; on n'y revient que si le terrain montre une
-limite. Piste connue, prête si besoin : la reprise lente dans la pénombre (point 3
-ci-dessus, commencer par enregistrer des recherches avec rotation).
+le suivi a très bien fonctionné ; quand il perdait de vue la personne suivie, il ne suivait
+personne d'autre jusqu'à la retrouver. Cartographie et Service aussi, fiables. Caméra à
+cadence fixe : 86 contre 80 sur 255 de luminosité en lumière normale, 15 images/s. Suivi
+validé tel quel ; n'y revenir que sur une limite terrain (piste prête : point 3 ci-dessus).
 
 **Jumeau en simulation (paquet `argos_simulation`).** Argos (mêmes dimensions, LiDAR, caméra
 de la tête, vrais réglages Nav2) dans une maison Gazebo, avec un mannequin déplacé le long
-de 4 parcours ; regard simulé (identité parfaite). Avec le déplacement d'Argos : 77 à 100 % du
-temps entre 1 et 2,5 m, aucun contact. `follow_point` de Nav2 essayé puis abandonné
-(12 à 66 %, le robot s'arrête une fois le but atteint).
+de 4 parcours ; regard simulé (identité parfaite) : 77 à 100 % du temps entre 1 et 2,5 m,
+aucun contact. `follow_point` de Nav2 essayé puis abandonné (12 à 66 %, le robot s'arrête
+une fois le but atteint).
 
 ### Coordination tête + corps (étapes 6 à 8)
 
-Objectif : aussi fluide que le suivi de balle (`essais/suivi_corps/`), dont on reprend les
-principes. La difficulté nouvelle : 10 images par seconde au lieu de 30, et environ 0,1 s de
-retard au lieu de 0,03.
+Mêmes principes que le suivi de balle (`essais/suivi_corps/`), avec 10 images par seconde
+au lieu de 30, et environ 0,1 s de retard au lieu de 0,03.
 
 | Situation | Tête | Corps |
 |---|---|---|
@@ -303,14 +227,9 @@ retard au lieu de 0,03.
 | Personne proche | se lève | s'arrête |
 | Personne cachée | regarde où elle a disparu, puis cherche de ce côté | y va ; ne tourne qu'ensuite |
 
-- La tête et le corps utilisent la même position prédite : celle de `Cible` (`visee.py`),
-  publiée par le nœud « regard » (étape 7b), que lit le rôle Suivi (étape 7c).
-- Repère de la balle : 34 px d'écart médian pour un objet à 50-100 °/s, soit environ 4,5°.
-- La fluidité se mesure : écart de la tête, butées, inversions de sens du corps. L'essai 3
-  ne l'a pas fait, et la tête n'y était pas simulée.
-
-Les anciennes étapes avec l'objet vert sont retirées : détection de la personne et
-déplacement sont déjà validés sans lui.
+Tête et corps utilisent la même position prédite (`Cible`, `visee.py`), publiée par le
+regard (7b) et lue par le rôle Suivi (7c). Repère de la balle : 34 px d'écart médian pour un
+objet à 50-100 °/s, soit environ 4,5°.
 
 ## Essai 1 : distance par le LiDAR
 
@@ -327,37 +246,19 @@ Résultats (2026-12-19, une personne, 10 s par mesure, environ 100 tours) :
 | 1,5 m, en marchant sur place | 1,534 m | +3,4 cm (pire 14,6) | 17,5 cm | 17 |
 
 Les deux jambes sont vues dans tous les tours. En marchant, chaque jambe avance et recule
-(1,46 à 1,76 m) : 92 % des tours restent sous 10 cm d'erreur. Lisser la distance sur
-environ 1 s avant de la donner à Nav2. Pas encore essayé : une personne qui s'éloigne.
-Immobile, l'erreur est toujours dans le même sens et stable : origine non établie
-(LiDAR, ou mètre ruban arrêté aux orteils alors que le LiDAR voit le tibia, à 16 cm du
-sol). Sans gravité pour suivre à 1 m.
-Limite : le script prend l'objet étroit le plus proche ; un pied de table passerait pour
-une jambe. C'est la caméra qui dira où regarder.
+(1,46 à 1,76 m) : 92 % des tours restent sous 10 cm d'erreur ; lisser la distance sur
+environ 1 s. Pas encore essayé : une personne qui s'éloigne. Immobile, l'erreur est stable et toujours dans le même sens : origine non
+établie (LiDAR, ou mètre ruban arrêté aux orteils quand le LiDAR voit le tibia, à 16 cm du
+sol). Limite : le script prend l'objet étroit le plus proche (un pied de table passerait
+pour une jambe) ; c'est la caméra qui dit où regarder (problème 4).
 
 ## Essai 2 : détection sur le Pi (2026-12-19)
 
-Choix retenu après relecture critique : **YOLO26n** (le plus précis des petits modèles
-comparés ; en secours NanoDet-Plus, licence libre) avec le moteur **NCNN**. Modèles
-convertis au format de la caméra (16:9), en 384 x 640 et 192 x 320.
-
-À mesurer : images/s et retard de la réponse, avec 1 à 4 cœurs, Nav2 en marche ; part des
-images où la personne est vue à 1, 2 et 3 m, de face, de dos, de profil, jambes seules ;
-fausses détections, pièce vide. Page du robot fermée : un seul programme tient la caméra.
-
-Installation, hors du dépôt, dans `~/argos_ia` sur les deux machines :
-- PC (Python 3.12, environnement `venv`) : `pip install ultralytics ncnn==1.0.20261020
-  pnnx==20260526`, puis `yolo export model=yolo26n.pt format=ncnn imgsz=384,640`
-  (renommer le dossier produit avant l'export suivant, qui l'écraserait).
-  Garder cette version de `pnnx` : la suivante produit des modèles qui plantent
-  (https://github.com/pnnx/pnnx/issues/293).
-- Pi : `python3 -m venv --without-pip --system-site-packages ~/argos_ia/venv`, puis le
-  paquet `ncnn` (aarch64, Python 3.12) téléchargé par le PC et décompressé dedans.
-  OpenCV, NumPy et rclpy restent ceux du système. Dossiers des modèles dans
-  `~/argos_ia/modeles`.
-
-Script : `vitesse_detection.py` (usage en tête de fichier). Ses cadres sont ceux
-d'Ultralytics à 1 px près en 384 x 640 (deux photos d'exemple). 256 x 448 ajouté ensuite.
+**YOLO26n** (le plus précis des petits modèles comparés ; en secours NanoDet-Plus, licence
+libre) avec le moteur **NCNN**, modèles convertis au format de la caméra (16:9). Installation :
+`essais/raspberry/README.md`, « Installation de ncnn ». Script : `vitesse_detection.py`
+(usage en tête de fichier) ; ses cadres sont ceux d'Ultralytics à 1 px près en 384 x 640.
+Page du robot fermée pendant les mesures : un seul programme tient la caméra.
 
 ### Vitesse (robot immobile, Nav2 à l'arrêt, aussi vite que possible)
 
@@ -406,23 +307,22 @@ jusqu'à 0,63, autant que de vraies détections : monter le seuil ne suffit pas)
 | Processeur (détection), température | | 0,66 cœur, 64 °C au plus |
 
 Les 7 trajets ont réussi. Pendant ces 45 s, une « personne » est vue dans 10 % des images
-(confiance médiane 0,54, directions de -35° à +32°). Explication probable, non vérifiée :
-une personne suivait le robot à distance, et deux étaient assises sur un canapé.
+(confiance médiane 0,54, de -35° à +32°) : sans doute une personne qui suivait le robot et
+deux assises sur un canapé (non vérifié). La caméra voit donc des personnes que le LiDAR ne
+voit pas : ne suivre que quelqu'un vu par les deux, dans la même direction.
 
-À retenir pour « suivre » : la caméra voit aussi des personnes que le LiDAR ne voit pas
-(assises, jambes au-dessus de 16 cm). Ne suivre que quelqu'un vu par les deux : caméra,
-et jambes du LiDAR dans la même direction.
-
-Corrigé à l'étape 5 (`geometrie.py`, aujourd'hui dans `argos_vision`) : à 3 m, la caméra plaçait la personne à -4,4°,
-le LiDAR à environ -1°. La focale supposée (871 px) était fausse : 1178 px, et 1,25° de
-décalage. Erreur médiane maintenant : 0,6°. `vitesse_detection.py` garde l'ancienne valeur.
+Corrigé à l'étape 5 (`geometrie.py`, aujourd'hui dans `argos_vision`) : à 3 m, la caméra
+plaçait la personne à -4,4°, le LiDAR à environ -1°. La focale supposée (871 px) était
+fausse : 1178 px, et 1,25° de décalage. Erreur médiane maintenant : 0,6°.
+`vitesse_detection.py` garde l'ancienne valeur.
 
 ## Essai 3 : suivre en évitant les obstacles, sans carte (simulation, 2026-12-20)
 
-Vrai Nav2, vrais réglages du robot (`nav2_robot.yaml`) plus `banc/suivi.yaml` (fichier de
-l'époque, repris dans `config/nav2_suivi.yaml`). Personne à
-0,4 m/s : deux jambes vues par le LiDAR, position bruitée et en retard, perdue derrière un
-mur. **Supposé acquis : c'est toujours la bonne personne** (étape 5).
+Vrai Nav2, vrais réglages du robot (`nav2_robot.yaml`) plus les réglages du suivi
+(aujourd'hui `config/nav2_suivi.yaml`). Personne à 0,4 m/s : deux jambes vues par le
+LiDAR, position bruitée et en retard, perdue derrière un mur. **Supposé acquis : c'est
+toujours la bonne personne** (étape 5). Banc 2D : mouvements calculés, sans glissement ni
+inertie ; Gazebo : un autre robot, le TurtleBot3. Rien n'avait encore roulé sur Argos.
 
 | Cas | Rejointe, banc 2D (3 essais) | Écart médian | Au plus près d'un obstacle | Gazebo (1 essai) |
 |---|---|---|---|---|
@@ -438,23 +338,11 @@ mur. **Supposé acquis : c'est toujours la bonne personne** (étape 5).
 Écart mesuré du centre du robot à la personne. À 0,8 m/s (9 essais), la personne prend de
 l'avance (3 à 5 m) et n'est rejointe que lorsqu'elle s'arrête, toujours sans contact.
 
-Le banc 2D calcule les mouvements du robot, sans glissement ni inertie. Gazebo le confirme
-avec un autre robot, le TurtleBot3. À ce stade, rien n'avait encore roulé sur Argos
-(voir étape 8).
-
 Réglages comparés (3 essais par cas) : marge douce de 0,5 m retenue (avec 0,25 m, il suit
 de plus près, mais passe à 6 cm des cartons au lieu de 18) ; 3 cm ajoutés au contour du
-robot écartés (il ne passe plus dans le passage étroit).
-
-Le banc 2D et sa version Gazebo avec le TurtleBot3 (`suiveur.py`, `banc/banc.py`,
-`banc/serie.sh`, `banc/bilan.py`, `banc/gazebo.launch.py`, `banc/suivi.yaml`) ont été
-retirés le 2026-12-26, remplacés par le jumeau d'Argos (`ros2 run argos_simulation essai
-<parcours>`) ; ils restent dans l'historique git (dernière version : commit 19d3b40).
-
-Relancer le vrai rôle Suivi (7c), PC Ubuntu, `export ROS_DOMAIN_ID=42` : simulation
-d'Argos lancée (`ros2 launch argos_mission argos.launch.py`), puis
-`python3 essais/suivi_personne/banc/faux_regard.py marche` (ou `cachee`, `perdue`, `muet` ;
-`page` : « Suis-moi » et STOP depuis la vraie page).
+robot écartés (il ne passe plus dans le passage étroit). Ces cas se rejouent aujourd'hui
+sur le jumeau d'Argos (`ros2 run argos_simulation essai <parcours>`) ; le banc 2D et sa
+version Gazebo, retirés le 2026-12-26, restent dans l'historique git (commit 19d3b40).
 
 ## Étape 4 : enregistrer de vraies personnes
 
@@ -484,9 +372,9 @@ Les fichiers restent hors du dépôt, qui est public : on y voit des personnes.
 
 ## Étape 5 : garder la bonne personne (2026-12-20)
 
-Sur les 8 scènes, 10 images par seconde, avec le détecteur du robot. Au départ, on montre au
-robot la bonne personne (A). Dossier `identite/` : `extraire.py` (détections, une fois),
-`juger.py` (la comparaison). La méthode, `bonne_personne.py`, est dans `argos_vision`.
+Sur les 8 scènes, 10 images par seconde, détecteur du robot, bonne personne (A) montrée au
+départ. `identite/extraire.py` (détections, une fois), `identite/juger.py` (comparaison) ;
+la méthode, `bonne_personne.py`, est dans `argos_vision`.
 
 | Méthode | A suivie quand elle est visible | Temps sur la mauvaise personne | dont en se croyant sûr |
 |---|---|---|---|
@@ -518,9 +406,8 @@ personnes. Conversion sur le PC : PyTorch, puis ONNX, puis `pnnx` ; écart nul e
 
 ## Étape 6 : le regard (2026-12-20)
 
-Dossier `regard/` : `rejouer.py` (essai sur les scènes enregistrées, tête simulée), et les
-mesures sur Argos. Le code du regard (`visee.py`, `flux.py`, le nœud) est passé dans
-`src/argos_vision` à l'étape 7b ; les chiffres ci-dessous viennent du nœud d'essai d'alors.
+Dossier `regard/` : `rejouer.py` (scènes enregistrées, tête simulée) et mesures sur Argos.
+Le code du regard est passé dans `src/argos_vision` (7b) ; chiffres du nœud d'essai d'alors.
 
 | Rejeu, 398 s de marche | Écart médian | 95 % sous |
 |---|---|---|
@@ -536,7 +423,7 @@ Mesures sur Argos, tête seule (`retard_image.py`, `etalonner_tete.py`) :
 - l'image reçue montre l'angle annoncé 40 ms plus tôt, détection en marche (20 à 35 ms
   sans elle) : aucune file d'images en attente ;
 - 1° annoncé = **0,855°** réel (0,93 supposé) : la tête couvre ±38°, pas ±45° ;
-- environ 0,12 s de l'ordre au mouvement.
+- environ 0,12 s de l'ordre au mouvement ;
 - `regard.py`, personne devant : 10 images/s, réponse en 71 ms, 0,79 cœur.
 
 ### Avec une personne, 60 s, tête seule
@@ -591,7 +478,8 @@ dépassé la consigne : ±27° et jusqu'à 76 °/s.
    Solution : attendre 10 s avant de mesurer.
 3. **Installer `python3-venv` sur le Pi aurait mis à jour le Python du système** (11
    paquets, vu en simulant avec `apt-get install -s`). Solution : environnement créé
-   sans pip, `ncnn` copié depuis le PC.
+   sans pip, `ncnn` copié depuis le PC (`essais/raspberry/README.md`, « Installation de
+   ncnn »).
 4. **À 3 m, le script de l'essai 1 annonçait 2,63 m.** Il avait pris un objet étroit plus
    proche, à 17° sur la droite ; les jambes étaient bien à 3,00 m, presque en face.
    Solution : ne chercher les jambes que dans la direction donnée par la caméra.
@@ -600,18 +488,16 @@ dépassé la consigne : ±27° et jusqu'à 76 °/s.
    Nav2 de la simulation ; il n'a pas roulé. Solution : `argos.launch.py` met la
    simulation dans le domaine 42 (le robot est sur 0), vérifié : aucun nœud visible sur le
    domaine 0. Autres terminaux : `export ROS_DOMAIN_ID=42` ; les bancs (`faux_regard.py`,
-   `argos_simulation essai`, et `banc.py` à l'époque) refusent de démarrer sinon.
-   Programme du robot relancé ensuite.
+   `argos_simulation essai`) refusent de démarrer sinon. Programme du robot relancé ensuite.
 6. **Messages de ROS perdus sur le PC**, erreur « open_and_lock_file failed ». Le serveur
    de la page d'une simulation mal arrêtée tenait des verrous de la mémoire partagée.
    Solution : arrêter aussi `serveur_page.py`, puis `fastdds shm clean`.
 7. **Dans un espace vide, le robot calait puis suivait à 4 m** (Gazebo, essai 3). Nav2
    n'efface pas un obstacle quand le LiDAR ne voit rien derrière (`inf_is_valid: false` par
    défaut) : la personne laissait une traînée d'obstacles fantômes devant le robot.
-   Solution : `inf_is_valid: true` dans `suivi.yaml` (aujourd'hui `config/nav2_suivi.yaml`),
-   comme l'exemple officiel sans carte.
-   Écart ramené de 4,0 à 1,4 m. `nav2_params.yaml` (Service) a le même défaut, non corrigé :
-   sans effet près des murs, à tester dans un grand espace.
+   Solution : `inf_is_valid: true` dans `config/nav2_suivi.yaml`, comme l'exemple officiel
+   sans carte. Écart ramené de 4,0 à 1,4 m. Même réglage, depuis l'étape 7a, dans la carte
+   locale de `config/nav2_params.yaml` (Service) ; la carte globale garde le défaut.
 8. **L'angle de la tête n'arrivait que 4 fois par seconde** au lieu de 20, avec jusqu'à 0,2 s
    de retard. `liaison_tourelle.py` attendait 256 octets avant de lire. Solution : lire ce
    qui est arrivé ; test ajouté, il échoue avec l'ancien code. Même défaut, plus petit (50 ms),

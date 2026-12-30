@@ -52,15 +52,12 @@ Voir le scan sur le PC Ubuntu : `rviz2`, repère fixe `laser`, affichage LaserSc
 | 4. Zone cachée | Côté câble, obstacle fixe à 7,8 cm sur environ 50° : sans doute le câble ou son adaptateur |
 
 À savoir :
-- Les 720 cases sont un découpage du pilote : le C1 fait environ 500 mesures par tour
-  à 10 tours/s. Les trous isolés (une case) viennent de là.
-- Un tour ne donne qu'une **tranche** de la pièce, à la hauteur du LiDAR. La carte
-  se construit en roulant (SLAM), en assemblant des milliers de tranches.
-- Posé sur une table encombrée, le LiDAR voit surtout les objets de la table : des
-  traits séparés, à cause des sauts de distance entre objets proches et murs.
-- La taille des points dans RViz ne change que l'affichage. La finesse de la carte
-  est la taille des cases du SLAM : garder 5 cm (2,5 cm au plus fin utile, vu la
-  précision de ±3 cm).
+- 720 cases : découpage du pilote ; le C1 fait environ 500 mesures par tour à 10 tours/s,
+  d'où des trous isolés d'une case.
+- Un tour ne donne qu'une **tranche** de la pièce, à la hauteur du LiDAR ; la carte se
+  construit en roulant (SLAM). Sur une table encombrée, il voit surtout les objets proches.
+- La finesse de la carte est la taille des cases du SLAM (pas celle des points dans RViz) :
+  garder 5 cm (2,5 cm au plus fin utile, vu la précision de ±3 cm).
 
 ## Problèmes rencontrés
 
@@ -87,19 +84,20 @@ Robot complet sur batterie (Pi, LiDAR, caméra, tourelle, moteurs), par terre.
 | Orientation | Confirmée : flèche du LiDAR vers l'avant du robot = 180° dans ROS |
 | Cartographie | Carte de la maison, environ 13 x 10 m, murs nets : `maison`, gardée sur le Pi dans `~/argos_cartes` (hors dépôt) |
 
-Installé sur le Pi : `ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son module
-RViz : de la place sur le disque, rien qui tourne) et `ros-jazzy-nav2-map-server`
-(enregistrement de la carte). SLAM Toolbox : environ 9 % du processeur.
+Paquets SLAM installés sur le Pi : `essais/raspberry/README.md`. SLAM Toolbox : environ 9 %
+du processeur.
 
-Lancé pour cet essai par un script provisoire (`carto.sh`, retiré le 2026-12-02) :
-la cartographie se fait maintenant depuis l'onglet Cartographie, avec
-`robot.launch.py`. Réglages SLAM : `src/argos_mission/config/slam_robot.yaml`
-(défauts de SLAM Toolbox, sauf repère `base_link`, portée 12 m, un scan tous les
-20 cm ou 11°, rotations sur place comptées).
+La cartographie se fait depuis l'onglet Cartographie de la page (`robot.launch.py`).
+Réglages SLAM : `src/argos_mission/config/slam_robot.yaml` (défauts de SLAM Toolbox, sauf
+repère `base_link`, portée 12 m, un scan tous les 20 cm ou 11°, rotations sur place comptées).
 
 ## Vérifications (2026-12-01)
 
-**Position du LiDAR, par un tour sur place** (`tour_sur_place.sh`). Position juste :
+**Position du LiDAR** : centre à 2,3 cm **derrière** le milieu de l'axe des roues motrices,
+centré, bas de la partie tournante à 15 cm du sol. Reportée dans `robot.launch.py`
+(`LIDAR_X`) ; la carte `maison` a été faite avec 0 cm.
+
+**Contrôle de la position, par un tour sur place** (`tour_sur_place.sh`). Position juste :
 SLAM voit le robot rester sur place ; fausse : il le voit décrire un cercle.
 
 | Position déclarée | Erreur réelle | Cercle vu par SLAM |
@@ -112,7 +110,7 @@ SLAM voit le robot rester sur place ; fausse : il le voit décrire un cercle.
 (+2,3 %, il suggérerait 119 mm). Repère au sol, 3 tours d'après les encodeurs
 (`trois_tours.py`, 1 080,2°) : le robot s'arrête **pile sur le repère**. L'entraxe
 de 122 mm est juste ; c'est SLAM qui surestime les rotations d'environ 2,3 %.
-Cause inconnue (voir Reste à faire).
+Cause inconnue (Reste à faire, point 1).
 
 ## Problèmes rencontrés (suite)
 
@@ -143,15 +141,11 @@ Cause inconnue (voir Reste à faire).
 
 ## Reste à faire
 
-1. ✔ Position du LiDAR mesurée (2026-12-01) : centre à 2,3 cm **derrière** le
-   milieu de l'axe des roues motrices, centré, bas de la partie tournante à 15 cm
-   du sol. Reportée dans `robot.launch.py` (`LIDAR_X`) ; la carte `maison` a été
-   faite avec 0 cm. Confirmée par le tour sur place (voir Vérifications).
-2. Comprendre pourquoi SLAM surestime les rotations d'environ 2,3 % alors que les
+1. Comprendre pourquoi SLAM surestime les rotations d'environ 2,3 % alors que les
    encodeurs sont justes. Pistes : échelle des angles du LiDAR (pilote), heure des
    scans par rapport à l'odométrie. À voir avant de régler la localisation de Nav2.
-3. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
+2. Origine de `maison` : `pont_moteurs` tournait depuis le premier essai, donc
    l'origine de la carte est le point de départ du premier essai, pas du second.
    Sans effet sur la carte ; à savoir pour placer le point « base ».
-4. L'odométrie a montré un pic de vitesse (0,19 m/s pour 0,15 demandés), alors que
+3. L'odométrie a montré un pic de vitesse (0,19 m/s pour 0,15 demandés), alors que
    la distance est juste : bruit du calcul de vitesse ou vrai dépassement, à vérifier.

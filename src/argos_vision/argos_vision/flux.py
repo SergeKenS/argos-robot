@@ -1,6 +1,6 @@
 """Images de la caméra, datées, lues dans le flux du nœud « camera » (sans ROS).
 
-Repris de essais/suivi_personne/regard/flux.py. Pas de topic image : le nœud « camera »
+Repris de l'essai essais/suivi_personne. Pas de topic image : le nœud « camera »
 envoie déjà du JPEG (pour la page), rien n'est décodé ni réencodé en route.
 
 La caméra n'a qu'un propriétaire, le nœud « camera » : la page continue de marcher pendant

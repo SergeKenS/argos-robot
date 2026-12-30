@@ -14,7 +14,7 @@ avant de le mettre sur le robot.
 
 ## Plan
 
-1. ✔ Installer Ubuntu Server 24.04 sans lecteur microSD (voir « Installation »)
+1. ✔ Installer Ubuntu Server 24.04 sans lecteur microSD (voir « Installation d'Ubuntu »)
 2. ✔ Premier démarrage et connexion SSH depuis le PC
 3. ✔ Mises à jour du système
 4. ✔ Installer ROS 2 Jazzy (`ros-jazzy-ros-base` + `ros-dev-tools`, rosdep)
@@ -22,7 +22,7 @@ avant de le mettre sur le robot.
 6. ✔ Brancher le LiDAR C1 sur le Pi, voir /scan dans RViz sur le PC
    (2026-11-28, après l'essai d'alimentation ; voir `essais/lidar/README.md`)
 
-## Installation (2026-11-13)
+## Installation d'Ubuntu (2026-11-13)
 
 Aucun PC n'avait de lecteur microSD (le PC Ubuntu a une fente SD pleine taille,
 mais pas d'adaptateur). Contournement, sans rien acheter :
@@ -66,10 +66,8 @@ Vérification : `ros2 topic pub /essai_pi ...` sur le Pi, reçu par
 réglage (ROS_DOMAIN_ID 0 des deux côtés).
 Note : `ros2 run demo_nodes_cpp talker` n'existe pas en `ros-base` (paquet de `desktop`).
 
-Attention pour la suite : sur le même réseau et le même ROS_DOMAIN_ID, le Pi et la
-simulation du PC voient les topics l'un de l'autre (deux `/cmd_vel`, deux `/scan`...).
-Quand le robot réel et la simulation tourneront en même temps, donner un
-ROS_DOMAIN_ID différent à la simulation.
+Même réseau, même ROS_DOMAIN_ID : le Pi et la simulation voient les topics l'un de l'autre.
+La simulation tourne donc dans le domaine 42 (`essais/suivi_personne/README.md`, problème 5).
 
 ## Paquets pour l'application (2026-11-20)
 
@@ -84,43 +82,50 @@ seulement ce que le code importe :
 sudo apt install ros-jazzy-nav2-simple-commander ros-jazzy-rosbridge-server ros-jazzy-nav2-bt-navigator
 ```
 (3 + 9 + 31 paquets, aucun graphique). `nav2_bt_navigator` fournit l'arbre de
-comportement lu par `repartiteur.py` au démarrage ; c'est aussi le serveur de navigation
-lancé ensuite par `robot.launch.py`.
-Reste de Nav2, ajouté le 2026-12-01 pour `robot.launch.py` (23 paquets, aucun
-graphique) :
+comportement lu par `repartiteur.py` et le serveur de navigation de `robot.launch.py`.
+Reste de Nav2 pour `robot.launch.py` (23 paquets, aucun graphique) :
 ```
 sudo apt install ros-jazzy-nav2-amcl ros-jazzy-nav2-controller ros-jazzy-nav2-mppi-controller ros-jazzy-nav2-planner ros-jazzy-nav2-navfn-planner ros-jazzy-nav2-smoother ros-jazzy-nav2-behaviors ros-jazzy-nav2-velocity-smoother ros-jazzy-nav2-collision-monitor ros-jazzy-nav2-lifecycle-manager
 ```
-Ajoutés le 2026-12-01 pour la cartographie (`essais/lidar/`) :
+Pour la cartographie (`essais/lidar/`) :
 `ros-jazzy-slam-toolbox` (230 paquets, dont Qt pour son module RViz, inutilisé) et
 `ros-jazzy-nav2-map-server` (enregistrer la carte). Avant : `sudo apt update`, sinon
 certains paquets répondent « 404 Not Found ».
 
 Compilation : `colcon build --symlink-install --packages-select argos_base argos_vision argos_mission argos_web`.
-Vérifié : 49 tests passent sur le Pi ; le répartiteur démarre sans Nav2 (état de repos,
-appelé VEILLE à l'époque, REPOS depuis le 2026-12-05 ; points lus) ; la page répond
+Vérifié : le répartiteur démarre sans Nav2 (état REPOS, points lus) ; la page répond
 (ports 8080 et 9090).
 Mesure au repos : rosbridge 80 Mo de mémoire, 14 % d'un cœur au démarrage ;
 serveur HTTP 18 Mo.
 
-Veille : rosbridge (Python) est connu pour être lent avec de gros messages. Règle
-retenue : la vidéo ne passe **pas** par rosbridge (flux MJPEG direct du nœud
-caméra), rosbridge ne transporte que des petits messages (commandes, état,
-journal). Remplaçant possible si besoin, compatible avec roslibjs : RWS
-(C++, https://github.com/v-kiniv/rws). foxglove_bridge est plus rapide mais ne
-parle pas le protocole de roslibjs.
+rosbridge (Python) est lent avec de gros messages : la vidéo ne passe **pas** par lui (flux
+MJPEG direct du nœud caméra), il ne porte que commandes, état et journal. Remplaçant
+compatible avec roslibjs si besoin : RWS (C++, https://github.com/v-kiniv/rws) ;
+foxglove_bridge est plus rapide mais ne parle pas le protocole de roslibjs.
 
 Piège : `pkill -f "ros2 launch argos_web"` lancé dans une commande SSH qui contient
 ce même texte tue aussi la session SSH. Arrêter par numéro de processus (`kill <pid>`).
 
-## Vision : ncnn hors de ROS (2026-12-20)
+## Installation de ncnn (2026-12-20)
 
-Le nœud « regard » (`argos_vision`) a besoin de `ncnn`, absent des paquets Ubuntu. Il est
-installé dans `~/argos_ia/venv` (essais/suivi_personne/README.md, « Installation »), avec
-les modèles dans `~/argos_ia/modeles`, tous deux hors du dépôt. `robot.launch.py` lance le
-nœud avec `~/argos_ia/venv/bin/python` (ce Python voit aussi ROS et les paquets du système).
-Si l'un manque, le robot démarre quand même : le regard publie « panne » et en écrit la
-cause dans le journal de la page au premier suivi.
+Le nœud « regard » (`argos_vision`) a besoin de `ncnn`, absent des paquets Ubuntu. Tout est
+hors du dépôt, dans `~/argos_ia` sur les deux machines :
+- PC (Python 3.12, environnement `venv`) : `pip install ultralytics ncnn==1.0.20261020
+  pnnx==20260526`, puis `yolo export model=yolo26n.pt format=ncnn imgsz=384,640` et
+  `imgsz=256,448` (taille utilisée par le robot) ; renommer le dossier produit avant
+  l'export suivant, qui l'écraserait (dossiers attendus : `yolo26n_384x640`,
+  `yolo26n_256x448`, voir `src/argos_vision/config/regard.yaml`). Garder cette version de
+  `pnnx` : la suivante produit des modèles qui plantent (https://github.com/pnnx/pnnx/issues/293).
+- Pi : `python3 -m venv --without-pip --system-site-packages ~/argos_ia/venv`, puis le
+  paquet `ncnn` (aarch64, Python 3.12) téléchargé par le PC et décompressé dedans. Pas de
+  `python3-venv` : il mettrait à jour le Python du système (`essais/suivi_personne/README.md`,
+  problème 3). OpenCV, NumPy et rclpy restent ceux du système.
+- Modèles (YOLO26n, OSNet) : `~/argos_ia/modeles`, un dossier par modèle. Conversion
+  d'OSNet (PyTorch, ONNX, puis `pnnx`) : `essais/suivi_personne/README.md`, étape 5.
+
+`robot.launch.py` lance le nœud avec `~/argos_ia/venv/bin/python` (ce Python voit aussi ROS
+et les paquets du système). Si l'un manque, le robot démarre quand même : le regard publie
+« panne » et en écrit la cause dans le journal de la page au premier suivi.
 
 ## Démarrage automatique (2026-12-05) : installé, validé
 
@@ -148,10 +153,9 @@ ROS 2 se parlent. Lancé à la main, une session restait ouverte. Remède :
 
 ## Téléverser le programme de l'ESP32 depuis le Pi (2026-12-05)
 
-L'ESP32 de la tête est branché sur le Pi. Compiler sur le PC (Arduino IDE ; le script
-`essais/tourelle/banc_mesure/flasher.ps1`, lui, téléverse aussi sur un ESP32 branché
-au PC, port COM3), copier
-`<croquis>.ino.merged.bin` sur le Pi, arrêter le robot (le nœud tourelle tient le
+L'ESP32 de la tête est branché sur le Pi. Compiler sur le PC (Arduino IDE ;
+`essais/tourelle/banc_mesure/flasher.ps1` téléverse sur un ESP32 branché au PC, COM3),
+copier `<croquis>.ino.merged.bin` sur le Pi, arrêter le robot (le nœud tourelle tient le
 port), puis :
 ```
 sudo apt install esptool      # une fois
@@ -164,9 +168,8 @@ l'autre.
 
 ## État
 
-Étapes 1 à 6 faites. Le Pi est monté sur le robot et tourne sur la batterie : LiDAR
-(2026-11-28), démarrage automatique (2026-12-05), détection de personnes avec `ncnn`
-(2026-12-20). Mise à jour depuis le PC : `python outils/deployer.py`.
+Étapes 1 à 6 faites ; le Pi est sur le robot, sur batterie. Mise à jour depuis le PC :
+`python outils/deployer.py`.
 
 ## Problèmes rencontrés
 
@@ -191,9 +194,7 @@ l'autre.
 
 ## À retenir pour le robot
 
-- Alimentation : sur le convertisseur 12 V vers 5 V 5 A du robot, la limite de 600 mA
-  des ports USB est levée par `PSU_MAX_CURRENT=5000` (`essais/alimentation/`). Vérifié
-  robot complet sur batterie (LiDAR, caméra, tourelle, moteurs) : 5,04 V, aucun manque
-  de courant (`essais/lidar/README.md`, « Essai sur le robot monté »).
+- Alimentation sur le convertisseur du robot : `PSU_MAX_CURRENT=5000`
+  (`essais/alimentation/README.md`, problème 1).
 - Le même premier démarrage (cloud-init) permet de réinstaller le Pi en 10 minutes,
   sans écran.

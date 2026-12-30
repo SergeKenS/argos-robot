@@ -15,7 +15,7 @@ Deux façons de conduire (choix gardé, libre au départ) :
                      en libre pour conduire à vue).
 
 Conduite, reçue de la page (/argos/manuel/corps) et relayée aussitôt, bornée à
-AVANCE_MAX et ROTATION_MAX. Comportement validé au banc d'essai (essais/appli/) :
+AVANCE_MAX et ROTATION_MAX. Comportement validé au banc (docs/JOURNAL.md, section 3.3) :
   - la page répète ses ordres tant qu'une direction est tenue ; quand elle se tait,
     les roues passent en roue libre (pont_moteurs, après 0,3 s) ;
   - un ordre 0 (STOP) ou de sens opposé les freine.

@@ -38,7 +38,6 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
 | Rôle Manuel | roue libre 0,72 s (11 cm), STOP 0,40 s (6 cm), aligner 30° : corps +33° en 1 s, tête recentrée ; STOP pendant aligner : arrêt après 2° |
 | Cartographie (répartiteur) | démarrage 0,7 s, tour sur place, carte enregistrée en 4 s, chargée, robot placé ; retour sur `maison` |
 | Page rechargée | état, carte, points, position du robot et caméra affichés aussitôt |
-| Tests automatiques | 62 (argos_base 14, argos_mission 48) |
 
 ## Problèmes rencontrés
 
@@ -77,9 +76,16 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    `pont_moteurs`. Pas d'IMU sur le robot (vérifié le 2026-12-05 : rien en USB,
    bus I2C du Pi vide, aucun topic) : la carte Yahboom n'en a pas, l'IMU prévue
    était sur la carte Waveshare de `docs/MATERIEL.md`, non achetée.
-   Remède en place (2026-12-05) : `pont_moteurs` coupe les moteurs (voir `docs/JOURNAL.md`, section 5.2).
+   Remède en place (2026-12-05) : `pont_moteurs` surveille (`argos_base/blocage.py`).
+   Roues bloquées : ordre donné, encodeurs immobiles 1,5 s. Roues qui patinent :
+   encodeurs qui avancent, LiDAR qui ne voit rien bouger en 2 s. Alors : moteurs
+   arrêtés, message dans le journal de la page, 3 s sans avancer dans le sens bloqué
+   (`pause_blocage`, reculer permis). Seuil du patinage choisi d'après une mesure en
+   roulant : écart de scans d'au moins 24,5 cm, seuil 6 cm. Désactivable :
+   `surveiller_blocage: false` dans `config/base.yaml`.
    Essai soulevé : patinage détecté en 10 s ; une alerte par incident (30 s). Après
-   un patinage, l'odométrie est ramenée là où le robot est resté.
+   un patinage, l'odométrie est ramenée là où le robot est resté. Non vérifié : roues
+   bloquées à la main.
 8. **Robot perdu sans le savoir** (remède en place, 2026-12-05). AMCL le croyait à 6 m de sa
    vraie place (côté salon, il était à la base) et des trajets « réussissaient »
    quand même. Vérifié en comparant le LiDAR à la carte : 91 % des points sur les
@@ -87,7 +93,8 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    (l'odométrie avance, le robot non), et un replacement fait depuis une position
    d'AMCL déjà fausse.
    Remède : témoin **Localisation** de la page (`localisation.py`) : part des points
-   du LiDAR sur les murs, mesurée robot à l'arrêt. 91 % bien placé, 33 % placé faux ;
+   du LiDAR sur les murs, mesurée robot à l'arrêt, toutes les 5 s, seulement si une
+   page regarde. 91 % bien placé, 33 % placé faux ;
    orange sous 70 % : replacer le robot. AMCL ne se corrige qu'en roulant, et
    seulement à environ 1 m du placement donné.
 9. **Obstacles décalés sur la carte** (remède en place, 2026-12-05). Nav2 peint les
@@ -96,8 +103,10 @@ Outils (à lancer sur le Pi, Nav2 en marche, après `source /opt/ros/jazzy/setup
    de la carte. Il n'efface une marque que si un rayon du LiDAR repasse dessus :
    celles derrière un mur restaient jusqu'au redémarrage, et pouvaient fermer un
    passage. En simulation, la position est exacte : le problème n'existe pas.
-   Remède : obstacles mémorisés effacés à chaque placement du robot (pas encore
-   vérifié sur le robot).
+   Remède : obstacles mémorisés effacés à chaque placement du robot, une fois qu'AMCL
+   a pris la position, et seulement si Nav2 est actif (`repartiteur.py`, `placer_robot`).
+   La carte enregistrée ne change pas. À vérifier sur le robot : message « Obstacles
+   mémorisés effacés » dans le journal de la page.
 10. **Carte orange qui tourne pendant une rotation** (2026-12-05 ; couche retirée de la
     page le 2026-12-27, la cause n'a pas été cherchée). En
     tournant sur place, les obstacles peints semblent tourner avec le robot. Pistes :

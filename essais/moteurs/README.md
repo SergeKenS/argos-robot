@@ -59,20 +59,13 @@ est donc sans risque, tant qu'on n'envoie pas de vitesse non nulle.
 Configuration lue à la livraison : `Motor_type:1` (520), `Dead_Zone:1600`,
 `Pulse_Line:11`, `Pulse_Phase:30`, `wheel_diameter:67`, PID P 0,8 / I 0,06 / D 0,5.
 
-## Plan
+## Bilan
 
-1. ✔ Câblage vérifié sur photo
-2. ✔ Carte sur USB-C du Pi : elle se présente seule (`Motor_Version:1.7.3`)
-3. ✔ Protocole de lecture et de configuration (tableau ci-dessus)
-4. ✔ Roues en l'air : sens, impulsions par tour, précision de vitesse, temps de
-   réponse, arrêt, réglage gardé après coupure (voir Mesures)
-5. ✔ Nœud ROS 2 `pont_moteurs` (paquet `src/argos_base`), essayé roues en l'air,
-   entraxe mesuré (0,119 m)
-6. ✔ Point dur des moteurs neufs réglé par un rodage (problème 5)
-7. ✔ Au sol, robot monté (2026-12-01, `essais/lidar/README.md`) : distance des
-   encodeurs confirmée par le LiDAR (0,380 m pour l'un comme pour l'autre), 3 tours sur place
-   arrêtés pile sur un repère. Distance d'arrêt avec le poids du robot : STOP en
-   0,40 s, 6 cm (`essais/navigation/README.md`, rôle Manuel).
+Tout est fait : protocole (tableau ci-dessus), roues en l'air (Mesures), nœud ROS 2
+`pont_moteurs` (`src/argos_base`), rodage (problème 5), régulateur réglé (problème 7).
+Au sol, robot monté (2026-12-01, `essais/lidar/README.md`) : 0,380 m d'après les encodeurs
+comme d'après le LiDAR, 3 tours sur place arrêtés pile sur un repère ; STOP en 0,40 s, 6 cm
+(`essais/navigation/README.md`, rôle Manuel).
 
 ## Sources
 
@@ -172,76 +165,45 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      compteur n'arrive pendant 1 s (couvre aussi un redémarrage de la carte).
      Test automatique ajouté.
 5. **Point dur une fois par tour de roue : moteurs neufs raides, réglé par un rodage.**
-   - **Symptôme** (2026-11-13, essai de 5 m roues en l'air) : la roue gauche ralentit
-     à l'œil toujours au même endroit du tour, et le point dur se sent aussi en la
-     tournant à la main, moteurs coupés. Le cap du robot oscillait de -12° à +10°.
-   - **Diagnostic** :
-     - Mesure de la vitesse de chaque roue selon sa position dans le tour
-       (encodeurs, environ 250 relevés/s, 150 mm/s, 15 s) : roue gauche environ
-       -40 % dans un secteur précis, roue droite environ -25 %. La moyenne sur 4 s
-       (environ 3 tours) cachait le défaut : c'est l'œil qui l'a trouvé.
-     - Une fois par tour de roue (et non 40 fois, la réduction) et présent moteur
-       coupé : mécanique, côté roue ou sortie du réducteur. La roue ne frotte sur rien.
-     - Pleine vitesse : jusqu'à 700 mm/s, les deux roues tiennent la consigne à 2 % ;
-       à fond, la gauche plafonne plus bas (842 contre 910 mm/s).
-     - Moteurs inversés sur la carte : le défaut suit le moteur gauche (38 % ; droit
-       17 %). Ce n'est pas la carte.
-   - **Fausse piste** : conclusion « moteur gauche défectueux », message d'échange
-     rédigé pour le vendeur. Un rodage court (3 min dans chaque sens à fond) ne
-     changeait rien de mesurable (39 % avant, 49 % après, dans la dispersion des
-     mesures : 38 à 49 %).
-   - **Cause réelle** : moteurs neufs et raides, le gauche plus que le droit. Idée
-     venue de l'observation : « les moteurs sont neufs, encore crispés ».
-   - **Solution** : rodage long. Deux essais de 30 s par roue, puis 20 min à vitesse
-     maximale, sens alterné toutes les 2 min, pause de 3 s à chaque changement de
-     sens (éviter le pic de courant d'une inversion brutale). Arrêts automatiques
-     prévus (tension du Pi sous 4,8 V, carte muette).
-   - **Résultat** :
+   - Symptôme (2026-11-13, 5 m roues en l'air) : la roue gauche ralentit toujours au même
+     endroit du tour, point dur sensible à la main moteurs coupés ; cap de -12° à +10°.
+   - Diagnostic : vitesse de chaque roue selon sa position dans le tour (environ 250
+     relevés/s, 150 mm/s, 15 s) : gauche environ -40 % dans un secteur, droite -25 %. La
+     moyenne sur 4 s (3 tours) le cachait : c'est l'œil qui l'a trouvé. Une fois par tour de
+     roue (pas 40, la réduction), présent moteur coupé : mécanique. Jusqu'à 700 mm/s, les deux
+     roues tiennent la consigne à 2 % ; à fond, la gauche plafonne plus bas (842 contre
+     910 mm/s). Moteurs inversés sur la carte : le défaut suit le moteur (38 % ; droit 17 %).
+   - Fausse piste : « moteur gauche défectueux ». Un rodage court (3 min par sens à fond)
+     ne changeait rien de mesurable (39 % puis 49 %, dans la dispersion de 38 à 49 %).
+   - Cause : moteurs neufs et raides, le gauche plus que le droit.
+   - Solution : rodage de 20 min à vitesse maximale (après deux essais de 30 s par roue),
+     sens alterné toutes les 2 min, pause de 3 s à chaque inversion (pic de courant) ;
+     arrêts automatiques prévus (Pi sous 4,8 V, carte muette). Pi entre 5,016 et 5,079 V.
 
      | Point dur dans le tour, 150 mm/s | Avant | Après le rodage de 20 min |
      |---|---|---|
      | Roue gauche | 38 à 49 % | 0 à 5 % |
      | Roue droite | 17 à 29 % | 3 à 8 % |
 
-     Contrôle juste après, 30 s par sens : les deux roues tiennent 150 mm/s
-     exactement, avec 0 à 8 % de variation. Les quelques pourcents restants sont à
-     la limite de la mesure (dispersion de quelques pourcents d'une mesure à l'autre).
-     Estimation après l'essai : problème réglé à 95 %, le reste se fera à l'usage.
-   - **Reste** : à fond, la roue gauche est 12 % plus lente en marche avant qu'en
-     arrière (793 contre 892 mm/s ; droite symétrique, 903 et 904). Sans effet aux
-     vitesses d'usage (0,3 à 0,5 m/s). À suivre : cette mesure montre l'avancée du
-     rodage. Échange du moteur : plus nécessaire si la mesure à froid confirme.
-   - **Impact** : faible à 0,3 à 0,5 m/s (vitesse prévue en intérieur), compensé par
-     l'asservissement ; léger zigzag, corrigé par Nav2 avec le LiDAR.
-   - **Alimentation pendant les rodages** : Pi entre 5,016 et 5,079 V (6 min puis
-     20 min à pleine vitesse), aucun manque de courant.
-   - **Leçons** :
-     - Sur des moteurs à réducteur neufs, roder environ 20 min avant de conclure à
-       un défaut. 6 min ne suffisaient pas.
-     - Une moyenne sur plusieurs tours cache un défaut qui revient à chaque tour :
-       mesurer selon la position dans le tour.
-     - L'observation humaine (voir, toucher) a trouvé ce que les chiffres moyens
-       cachaient, et l'intuition « moteurs neufs » a corrigé une conclusion fausse.
+     Contrôle, 30 s par sens : les deux roues tiennent 150 mm/s, 0 à 8 % de variation (à la
+     limite de la mesure).
+   - Reste : à fond, la gauche est 12 % plus lente en avant qu'en arrière (793 contre
+     892 mm/s ; droite 903 et 904). Sans effet de 0,3 à 0,5 m/s (asservissement, Nav2).
+   - Leçons : roder environ 20 min avant de conclure à un défaut (6 min ne suffisaient
+     pas) ; mesurer selon la position dans le tour, une moyenne cache un défaut périodique.
 6. **Deux nœuds `pont_moteurs` restés en marche, en cachette.**
-   - Symptôme : le script de rodage s'arrête dès le départ sur « device reports
-     readiness to read but returned no data (device disconnected or multiple
-     access on port?) ».
-   - Diagnostic : alimentation stable, aucune déconnexion USB dans le journal du
-     noyau ; `sudo fuser -v /dev/ttyUSB1` montre deux `pont_moteurs` qui occupent
-     le port.
-   - Cause : pour arrêter le nœud, le signal était envoyé à `ros2 run`, qui l'avait
-     lancé. `ros2 run` s'arrêtait, mais pas le nœud (un processus enfant). La
-     vérification regardait aussi `ros2 run` : elle annonçait « nœud arrêté » à tort.
-   - Solution : viser le processus du nœud lui-même
-     (`pkill -TERM -f "[l]ib/argos_base/pont_moteurs"` ; les crochets empêchent la
-     commande de se viser elle-même), puis vérifier que le port est libre
-     (`sudo fuser /dev/ttyUSB1`).
-   - Pour le robot : ces nœuds sans surveillance gardaient les moteurs arrêtés
-     (chien de garde), mais un nœud oublié peut bloquer le suivant. `ros2 launch`
-     arrête bien ses propres nœuds ; le piège est surtout dans les essais à la main.
+   - Symptôme : le script de rodage s'arrête au départ sur « device reports readiness to
+     read but returned no data (device disconnected or multiple access on port?) ».
+   - Diagnostic : alimentation stable, aucune déconnexion USB dans le journal du noyau ;
+     `sudo fuser -v /dev/ttyUSB1` montre deux `pont_moteurs` sur le port.
+   - Cause : le signal d'arrêt visait `ros2 run`, qui s'arrêtait sans arrêter le nœud (son
+     processus enfant) ; la vérification regardait aussi `ros2 run`.
+   - Solution : viser le nœud lui-même (`pkill -TERM -f "[l]ib/argos_base/pont_moteurs"` ;
+     les crochets empêchent la commande de se viser), puis `sudo fuser /dev/ttyUSB1`.
+     `ros2 launch` arrête bien ses nœuds : le piège est dans les essais à la main.
 7. **Au sol, le robot avance mais ne pivote pas sur place** (2026-11-14, cause trouvée).
-   - Symptôme : marche avant correcte (0,46 m d'odométrie pour 0,5 m demandés, le
-     robot a bien avancé). En rotation sur place, rien ne bouge à l'œil.
+   - Symptôme : marche avant correcte (0,46 m d'odométrie pour 0,5 m demandés) ; en
+     rotation sur place, rien ne bouge à l'œil.
    - Mesures (odométrie, `cmd_vel` par `pont_moteurs`) :
 
      | Consigne | Vitesse des roues demandée | Obtenu |
@@ -265,20 +227,16 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      Les essais ratés sont reproduits : ±60 mm/s donne 3,6° au bout de 1 s (3,8° la
      veille), et à ±150 mm/s les roues partent après environ 0,33 s, donc après la
      fin d'un essai de 0,25 s.
-   - Cause : le régulateur de vitesse de la carte (P 0,8 / I 0,06 / D 0,5) pousse
-     de plus en plus fort tant que la roue n'a pas atteint sa vitesse. Le temps
-     avant le départ est donc inversement proportionnel à la consigne (environ
-     50 mm/s x s en rotation, 30 en ligne droite). La rotation demande 1,6 fois plus
-     d'effort que l'avance (roulettes à pivoter, pneus qui ripent) : c'est la seule
-     part des roulettes dans le problème.
-   - Une fois lancées, les roues suivent mieux : de 100 à 200 mm/s en 0,5 s, de 200
-     à 50 mm/s en 0,8 s. Inversion du sens : arrêt en 0,3 s, puis 0,5 s immobiles
-     avant de repartir. Vitesse établie irrégulière (±20 % autour de la consigne).
-   - Rotation réelle vérifiée avec la caméra (image avant et après, détails
-     superposés) : rotations de 5° justes à 0,1° ; 1 et 2 tours complets : le robot
-     tourne 2 à 3 % de moins que les encodeurs (4 mesures : 0,985, 0,977, 0,980,
-     0,967), soit un entraxe effectif d'environ 122 mm au lieu de 119. Pas de
-     glissement notable.
+   - Cause : le régulateur de la carte (P 0,8 / I 0,06 / D 0,5) pousse de plus en plus
+     fort tant que la roue n'a pas atteint sa vitesse : le temps avant le départ est
+     inversement proportionnel à la consigne (environ 50 mm/s x s en rotation, 30 en ligne
+     droite). La rotation demande 1,6 fois plus d'effort que l'avance (roulettes, pneus
+     qui ripent) : seule part des roulettes dans le problème.
+   - Une fois lancées : de 100 à 200 mm/s en 0,5 s, de 200 à 50 mm/s en 0,8 s ; inversion :
+     arrêt en 0,3 s, puis 0,5 s immobiles. Vitesse établie à ±20 % de la consigne.
+   - Rotation vérifiée avec la caméra (images avant et après superposées) : 5° justes à
+     0,1° ; sur 1 et 2 tours, le robot tourne 2 à 3 % de moins que les encodeurs (0,985,
+     0,977, 0,980, 0,967), soit un entraxe effectif d'environ 122 mm au lieu de 119.
    - Solution : aucune pièce à changer, régulateur de la carte réglé avec
      `$MPID:0.8,0.6,0.5#` (I : 0,06 à 0,6 ; gardé en mémoire flash ; la carte
      redémarre et il faut redemander `$upload`). Comparaison de 14 réglages sur la
@@ -291,17 +249,14 @@ ros2 run argos_base pont_moteurs --ros-args --params-file ~/Documents/Projet/arg
      | ±200 mm/s | I 0,06 (origine) | 0,3 s | 1,2 s | 1,6 s |
      | ±200 mm/s | I 0,6 | 0,1 s | 0,2 s | 0,2 s |
 
-     I 1,0 : à peine plus rapide, dépasse plus la consigne ; I 4 : dépassement de
-     120 %. P doublé ou D changé : pas d'effet net. Irrégularité à vitesse établie
-     inchangée (environ 10 %). Contrôle après réglage : avance de 2 s à 100 mm/s =
-     208 mm (153 avant), tours complets toujours justes à 2 à 3 %, rotation de 8°
-     faite en 0,2 s et confirmée à 0,2° par la caméra.
-     Entraxe passé de 0,119 à 0,122 m dans `config/base.yaml`.
-     Confirmé le 2026-12-01 sur le robot monté : 3 tours d'après les encodeurs
-     (1 080,2°), le robot s'arrête pile sur un repère au sol (`essais/lidar/`).
-   - Leçons : un essai plus court que le temps de réponse du système ne mesure
-     rien ; enregistrer la courbe complète (ici la vitesse des roues dans le
-     temps) avant d'accuser la mécanique.
+     I 1,0 : à peine plus rapide, dépasse plus ; I 4 : dépassement de 120 %. P doublé ou
+     D changé : pas d'effet net. Irrégularité à vitesse établie inchangée (environ 10 %).
+     Contrôle : avance de 2 s à 100 mm/s = 208 mm (153 avant), tours complets justes à 2 à
+     3 %, rotation de 8° en 0,2 s confirmée à 0,2° par la caméra. Entraxe passé de 0,119
+     à 0,122 m dans `config/base.yaml`, confirmé le 2026-12-01 sur le robot monté (3 tours,
+     1 080,2°, arrêt pile sur un repère, `essais/lidar/`).
+   - Leçon : un essai plus court que le temps de réponse ne mesure rien ; enregistrer la
+     courbe complète avant d'accuser la mécanique.
    - Scripts de mesure (ce dossier, à lancer sur le Pi, sans ROS, `pont_moteurs`
      arrêté) : `diag_rot.py` (une consigne, roues enregistrées), `seq.py`
      (consignes enchaînées), `tour.py` (rotation vérifiée par la caméra),

@@ -1,6 +1,6 @@
 """Caméra et LiDAR : direction d'un cadre, et distance de la personne dans cette direction.
 
-Repris de essais/suivi_personne/identite/geometrie.py (étape 5).
+Repris de l'essai essais/suivi_personne (étape 5).
 
 Calage fait sur les scènes « seul », « tourne » et « porte » (830 images, les deux jambes
 vues par le LiDAR) : 0,6° d'erreur médiane, 9 fois sur 10 sous 2,3°.

@@ -5,7 +5,7 @@ regard:
     cadence: 10.0               # images/s analysées (YOLO26n 256x448 : 10/s sur le Pi)
     seuil: 0.4                  # confiance minimale d'une détection
     coeurs: 2                   # cœurs pour la détection (les 2 autres : Nav2, le reste)
-    # Modèles hors du dépôt (essais/suivi_personne/README.md, « Installation »)
+    # Modèles hors du dépôt (essais/raspberry/README.md, « Installation de ncnn »)
     modeles: "~/argos_ia/modeles"
     detection: "yolo26n_256x448"
     empreinte: "osnet_x0_25"

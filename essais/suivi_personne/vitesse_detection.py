@@ -9,7 +9,7 @@ Sur le Pi, page du robot fermée (un seul programme peut tenir la caméra) :
   source /opt/ros/jazzy/setup.bash
   ~/argos_ia/venv/bin/python vitesse_detection.py --modele 384x640 --coeurs 2
 
-Installation : README.md. La détection (Detecteur) est celle du robot, dans le paquet
+Installation : essais/raspberry/README.md (« Installation de ncnn »). La détection (Detecteur) est celle du robot, dans le paquet
 argos_vision : ni ROS ni caméra, elle se teste sur un PC.
 """
 import argparse

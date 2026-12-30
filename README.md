@@ -23,7 +23,7 @@ téléphone.
 | **Service** | Va au point appelé (ex. `chambre_101`) et y attend ; un bouton le renvoie à la base. | 21 trajets réussis sur 21 sur le vrai robot (essais [1](essais/recettes/navigation_2026-12-03_1829.md) et [2](essais/recettes/navigation_2026-12-03_1833.md)) |
 | **Patrouille** | Fait la boucle entre des points choisis, jusqu'à un ordre contraire. | Validée sur le vrai robot ([essais/navigation](essais/navigation/README.md)) |
 | **Cartographie** | Dresse la carte d'un lieu inconnu pendant qu'on le conduit, puis l'enregistre. | Cartes réelles faites par le robot ([essais/lidar](essais/lidar/README.md)) |
-| **Pilotage à distance** | Conduite depuis la page, avec l'image de la caméra. Deux façons : libre, ou avec arrêt automatique devant les obstacles vus par le LiDAR. | Validé sur le vrai robot ([essais/appli](essais/appli/README.md), arrêt LiDAR : [JOURNAL.md](docs/JOURNAL.md), section 6.5) |
+| **Pilotage à distance** | Conduite depuis la page, avec l'image de la caméra. Deux façons : libre, ou avec arrêt automatique devant les obstacles vus par le LiDAR. | Validé sur le vrai robot ([JOURNAL.md](docs/JOURNAL.md), sections 3.3 et 6.5) |
 | **Suivi d'une personne** | On choisit la personne sur l'image ; le robot la suit à 1,5 m, sans carte, et ne suit personne d'autre s'il la perd de vue. | Validé sur le campus le 2026-12-22 ([essais/suivi_personne](essais/suivi_personne/README.md)) |
 
 Au repos, après 2 min sans commande, le robot passe en **veille** : navigation en
@@ -134,10 +134,9 @@ Spec_Materiel/  coûts réels du matériel
 ```
 
 Documents : [ARCHITECTURE.md](docs/ARCHITECTURE.md) (organisation du code),
-[ETAPES.md](docs/ETAPES.md) (feuille de route),
+[ETAPES.md](docs/ETAPES.md) (feuille de route et pistes),
 [JOURNAL.md](docs/JOURNAL.md) (journal technique : problèmes, causes, mesures, leçons),
-[INSTALLATION.md](docs/INSTALLATION.md) (installer le poste de développement),
-[PISTES.md](docs/PISTES.md) (idées pour la suite).
+[INSTALLATION.md](docs/INSTALLATION.md) (installer le poste de développement et le robot).
 
 ## Limites connues
 

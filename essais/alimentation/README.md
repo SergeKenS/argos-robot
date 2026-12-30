@@ -20,13 +20,8 @@ depuis la batterie du robot, avant de tout assembler.
    chacun séparé ; pour le robot : Wago 221 ou soudure)
 3. ✔ Tension de sortie, mesurée sur un ESP32 (voir Mesures)
 4. ✔ Pi sur le convertisseur : tension au repos et sous effort, `get_throttled`
-5. Le convertisseur n'annonce pas 5 A au Pi (pas d'USB Power Delivery) : le Pi
-   limitait ses ports USB à 600 mA. ✔ `PSU_MAX_CURRENT=5000` réglé (2026-11-13) :
-   le Pi voit 5 000 mA, `usb_max_current_enable=1` (1,6 A pour l'USB).
-   Commande : `sudo rpi-eeprom-config --apply <fichier>` puis redémarrage ; ancienne
-   configuration gardée dans `~/argos_journaux/eeprom_avant_psu.txt` sur le Pi.
-   ✔ Validé avec la tourelle (voir Mesures), puis robot complet sur batterie le
-   2026-12-01 (LiDAR, caméra, tourelle, moteurs) : 5,04 V, aucun manque de courant
+5. ✔ Ports USB du Pi à 1,6 A sur le convertisseur (problème 1), validé avec la tourelle
+   puis robot complet sur batterie le 2026-12-01 : 5,04 V, aucun manque de courant
    (`essais/lidar/README.md`, « Essai sur le robot monté »).
 6. Autonomie : batterie chargée à fond, Pi en charge, jusqu'à la coupure
 
@@ -35,12 +30,10 @@ depuis la batterie du robot, avant de tout assembler.
 - Batterie : 11,73 V (chargée en partie, environ aux deux tiers).
 - Câble en T mâle branché sur la batterie : +11,7 V entre le bout rouge et le bout
   noir. Rouge = +, polarité correcte.
-- Sortie du convertisseur, sans testeur USB-C : convertisseur branché sur un ESP32
-  DevKit, multimètre entre VIN et GND de l'ESP32 : 4,8 V, soit environ 5,1 V en
-  sortie (la diode de l'ESP32 retire environ 0,3 V). L'ESP32 et ses deux servos
-  ont démarré normalement. Astuce : la broche VIN d'une carte de développement
-  remplace un testeur USB pour vérifier une source 5 V (l'ESP32 qui s'allume ne
-  prouve rien seul : son régulateur supporterait aussi 12 V).
+- Sortie du convertisseur, sans testeur USB-C : branché sur un ESP32 DevKit, 4,8 V entre
+  VIN et GND, soit environ 5,1 V en sortie (la diode de l'ESP32 retire environ 0,3 V).
+  La broche VIN remplace donc un testeur USB ; l'ESP32 qui s'allume ne prouve rien seul
+  (son régulateur supporterait aussi 12 V).
 - Raspberry Pi 5, comparaison des deux alimentations
   (`vcgencmd pmic_read_adc EXT5V_V`, `vcgencmd get_throttled`) :
 
@@ -90,19 +83,17 @@ Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA2
      3 000 mA seulement (`/proc/device-tree/chosen/power/max_current`) et
      `usb_max_current_enable=0`. Il limitait donc l'ensemble de ses ports USB à
      600 mA. Repéré par la mesure, avant toute panne.
-   - Pourquoi c'est bloquant : la tourelle (caméra, ESP32, deux servos) dépasse
-     600 mA dès que les servos bougent (un servo SG90 bloqué tire environ 650 mA),
-     et le LiDAR s'y ajoutera. Au-delà, le Pi coupe ses ports USB : la caméra et la
-     tourelle s'éteindraient en plein suivi.
-   - Cause : le Pi 5 ne sait qu'une alimentation fournit 5 A que si elle le lui
-     annonce par USB Power Delivery. Le convertisseur (F35J5V5A2S-C) ne le fait pas :
-     le Pi le traite comme une alimentation de 3 A, comme un chargeur de téléphone.
+   - Pourquoi c'est bloquant : la tourelle (caméra, ESP32, deux servos) dépasse 600 mA dès
+     que les servos bougent (un SG90 bloqué tire environ 650 mA), plus le LiDAR. Au-delà,
+     le Pi coupe ses ports USB : caméra et tourelle s'éteindraient en plein suivi.
+   - Cause : le Pi 5 ne croit à 5 A que si l'alimentation l'annonce par USB Power
+     Delivery. Le convertisseur ne le fait pas : le Pi le traite comme un chargeur de 3 A.
    - Solution : `PSU_MAX_CURRENT=5000` dans la configuration du chargeur de démarrage
      (`sudo rpi-eeprom-config --apply <fichier>`, puis redémarrage). Le Pi voit alors
      5 000 mA, active `usb_max_current_enable=1` et accorde 1,6 A à ses ports USB.
      Justifié parce que le convertisseur est donné pour 5 A, et vérifié en charge
      réelle : tourelle en mouvement pendant 5 min, tension jamais sous 4,999 V,
-     aucune coupure. Revérifié avec le LiDAR le 2026-12-01 (voir Plan, point 5).
+     aucune coupure. Revérifié robot complet le 2026-12-01 (Plan, point 5).
    - À savoir : ce réglage dit au Pi de faire confiance à l'alimentation. Sur une
      alimentation qui ne tient pas vraiment 5 A, il ne faut pas l'utiliser. Retour
      arrière : configuration d'origine gardée dans `~/argos_journaux/eeprom_avant_psu.txt`.
@@ -125,8 +116,8 @@ Batterie 49 Wh : estimation grossière de 10 à 12 h en veille, à mesurer (INA2
 3. **Batterie de nouveau vidée jusqu'à 6,7 V** (2026-11-20).
    - Symptôme : 6,7 V au multimètre (environ 2,2 V par élément) après une séance de
      plus de 3 h (Pi, caméra en continu, tourelle, moteurs : essais de l'application,
-     `essais/appli/`). Vers la fin, le Pi ne répondait plus, ni par son nom ni par
-     son adresse IP.
+     `docs/JOURNAL.md`, section 3.3). Vers la fin, le Pi ne répondait plus, ni par son
+     nom ni par son adresse IP.
    - Cause probable : la batterie s'est vidée en usage. Mais la protection, annoncée
      à 8,1 V, ne l'a pas arrêtée là : soit elle coupe plus bas qu'annoncé, soit le
      convertisseur 5 V continue de tirer après. **On ne peut pas compter sur la

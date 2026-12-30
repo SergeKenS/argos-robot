@@ -24,8 +24,11 @@ la caméra de la tourelle accepte 1920 x 1080, la webcam s'arrête à 1280 x 720
 - Carte « esp32 by Espressif Systems » 3.3.12
 - Bibliothèque ESP32Servo 3.2.1
 - Pilote CH340 : déjà présent
+- Python 3.14, `python -m pip install opencv-python pyserial` (OpenCV 5.0.0, pyserial 3.5,
+  numpy 2.5.4)
 
-Dans l'IDE : carte « ESP32 Dev Module », port COM3, série à 115200 bauds.
+Dans l'IDE : carte « ESP32 Dev Module », port COM3, série à 115200 bauds. Un seul programme
+à la fois sur COM3 : fermer le moniteur série d'Arduino avant de lancer un script Python.
 
 ## Paramètres de la tourelle (mesurés)
 
@@ -39,31 +42,27 @@ Dans l'IDE : carte « ESP32 Dev Module », port COM3, série à 115200 bauds.
 
 ## Fichiers
 
-Les essais 1 à 3 ont été retirés du dépôt une fois l'essai 4 validé (2026-11-13) ;
-leur code reste dans l'historique git (commit a521872). Ce qu'ils ont appris :
-- essai 1, balayage lent de chaque servo : branchement et centres de la monture ;
-- essai 2, suivi d'un objet virtuel : réactivité réglée par un gain ;
-- essai 3, objet rouge suivi par la caméra (PC) et l'ESP32 par l'USB, méthode
-  « regarder puis bouger » (tout l'écart corrigé d'un coup, puis 0,3 s d'attente) :
-  saccadé, plafonné à environ 25 ordres par seconde (problème 2).
+Essais 1 à 3 retirés une fois l'essai 4 validé (code dans l'historique git, commit
+a521872) : 1, centres des servos ; 2, réactivité par un gain ; 3, objet rouge suivi depuis
+le PC en « regarder puis bouger » (tout l'écart d'un coup, puis 0,3 s d'attente) :
+saccadé, plafonné à environ 25 ordres par seconde (problème 2).
 
 - `mesure_servo/` : mesure la durée de `servo.write()` (cause de la limite de
   25 ordres par seconde, voir problème 2)
-- `suivi_fluide/` (devenu le firmware du robot, déplacé dans `firmware/tourelle/`) : essai 4, côté ESP32 : signal des servos par MCPWM au lieu
-  d'ESP32Servo, lecture série sans attente, boucle à 50 Hz qui amène la tourelle
-  à la cible avec vitesse et accélération limitées, rattrapage du jeu des servos.
+- `firmware/tourelle/suivi_fluide/` (essai 4, côté ESP32, devenu le firmware du robot) :
+  signal des servos par MCPWM au lieu d'ESP32Servo, lecture série sans attente, boucle à
+  50 Hz qui amène la tourelle à la cible avec vitesse et accélération limitées, rattrapage
+  du jeu des servos.
   Reçoit "bas,haut" (décimales permises), renvoie sa position "P,temps_ms,bas,haut".
   Réglages par le port série : "V,300" (°/s), "A,2000" (°/s²), "G,15",
   "J,2.4,2.1" (jeu des servos, degrés). "R,1" relâche les servos (plus d'impulsions :
   ils ne forcent plus ; veille du robot, 2026-12-05), "R,0" ou une cible les reprend.
   Téléversé depuis le Pi : `essais/raspberry/README.md`.
-- `suivi_fluide.py` : essai 4, côté PC ou Pi : corrige à chaque image (30 par
-  seconde) au lieu de « regarder puis bouger ». Retrouve où visait la tourelle
-  quand l'image a été prise (retard mesuré 0,08 s, positions annoncées par
-  l'ESP32), estime la vitesse de l'objet pour viser un peu en avant. Recherche
-  en forme de 8 quand l'objet est perdu. Sur le Pi :
-  `python3 suivi_fluide.py --camera 0 --sans-fenetre` (image dans /tmp/tourelle.jpg).
-  Options : `--couleur vert|rouge` (vert par défaut), `--flux` (image en direct).
+- `suivi_fluide.py` : essai 4, côté PC ou Pi : corrige à chaque image (30 par seconde).
+  Retrouve où visait la tourelle quand l'image a été prise (retard 0,08 s, positions
+  annoncées par l'ESP32), vise un peu en avant de l'objet, cherche en 8 quand il est perdu.
+  Sur le Pi : `python3 suivi_fluide.py --camera 0 --sans-fenetre` (image dans
+  /tmp/tourelle.jpg) ; `--couleur vert|rouge` (vert par défaut), `--flux` (image en direct).
 - `flux_video.py` : image annotée en direct dans un navigateur (MJPEG, port 8081),
   `http://argos-pi.local:8081`. Outil d'essai : sur le robot, c'est le nœud `camera`
   de `argos_base` qui sert l'image (MJPEG, port 8081, voir « Diffusion de l'image »).
@@ -88,17 +87,15 @@ leur code reste dans l'historique git (commit a521872). Ce qu'ils ont appris :
   prédiction) : écart au repos 11,9 px puis 0,9 px ; saut de 10° rattrapé sous
   5 px en 0,64 s puis 0,34 s ; cible mobile à 31 °/s, écart 41 px puis 24 px.
 
-## Mesures (2026-11-10)
+## Mesures de la caméra (2026-11-10, avant l'essai 4)
 
 - Caméra de la tourelle : numéro 1, en 640 x 480, 30 images/s
 - 1° de servo fait glisser l'image de 6,4 px (bas) et 8,7 px (haut)
 - Retard : l'image commence à bouger 0,11 s après l'ordre, position finale vers 0,25 s
-- Couleur de la balle (HSV OpenCV) : teinte 174 à 177, saturation 173 à 200,
-  luminosité 57 à 100
-- Résultat final, objet immobile : vu 100 % du temps pendant 32 s, écart
-  toujours sous 22 px. Le servo du haut garde 2 à 3° de jeu (poids de la caméra)
-- Recherche testée (objet masqué 12 s) : balayage, pause, 2e balayage, objet
-  retrouvé au bord de l'image puis recentré en moins de 1 s
+- Essai 3, balle rouge (HSV OpenCV) : teinte 174 à 177, saturation 173 à 200, luminosité
+  57 à 100 ; objet immobile vu 100 % du temps pendant 32 s, écart toujours sous 22 px
+  (servo du haut : 2 à 3° de jeu, poids de la caméra) ; objet masqué 12 s : balayage,
+  pause, 2e balayage, retrouvé au bord de l'image puis recentré en moins de 1 s
 
 ## Sur le Raspberry Pi (2026-11-13)
 
@@ -222,12 +219,6 @@ Autres pièges, plus simples :
 - Retard de l'image (0,25 s) : corriger un peu à chaque image fait osciller la
   tourelle dès qu'on accélère. Solution : « regarder puis bouger ».
 
-## À améliorer plus tard
-
-- Couleurs : seuils mesurés dans la pièce d'essai (voir problème 6), valables pour
-  ces essais seulement. Le suivi du robot n'utilise plus de couleur : il reconnaît
-  une personne (YOLO et OSNet, `essais/suivi_personne/`).
-
 ## À retenir pour le robot
 
 - La caméra USB ne va pas sur l'ESP32 : la vision tourne sur le Pi (validé),
@@ -238,21 +229,6 @@ Autres pièges, plus simples :
 
 ## État
 
-Essai terminé. Sur le robot, la tête est pilotée par le nœud `tourelle` de `argos_base`
-(croquis `firmware/tourelle/suivi_fluide/suivi_fluide.ino` sur l'ESP32) et l'image est servie par le nœud
-`camera`. Suite donnée : tête et corps ensemble (`essais/suivi_corps/`), puis suivi
-d'une personne, validé le 2026-12-22 (`essais/suivi_personne/`).
-
-2026-11-14 : tourelle fixée sur le châssis (centre du bas 100° vers 105°),
-objet vert suivi depuis le sol : vu sur 30 images par seconde, écart sous 6 px.
-Déplacement du corps repensé ensuite (`essais/moteurs/`, problème 7).
-
-Essai 4 validé le 2026-11-13 sur le Raspberry Pi, sur la batterie du robot :
-balle tenue à la main pendant 5 min, 30 images analysées par seconde, recherche
-en 8 déclenchée 10 fois, balle retrouvée 9 fois (voir « Sur le Raspberry Pi »).
-
-Essai 3 validé le 2026-11-10 : suivi d'un objet rouge tenu à la main.
-Installé : Python 3.14, `python -m pip install opencv-python pyserial`
-(OpenCV 5.0.0, pyserial 3.5, numpy 2.5.4).
-Un seul programme à la fois sur COM3 : fermer le moniteur série d'Arduino
-avant de lancer le script Python.
+Essai 4 validé le 2026-11-13 sur le Pi et la batterie (« Sur le Raspberry Pi ») ; tourelle
+fixée sur le châssis le 2026-11-14 (objet vert suivi depuis le sol : 30 images/s, écart sous
+6 px). Sur le robot : nœud `tourelle` (`argos_base`), firmware dans `firmware/tourelle/`.

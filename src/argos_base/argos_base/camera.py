@@ -209,7 +209,7 @@ class FluxCamera:
         requete.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=image')
         requete.send_header('Cache-Control', 'no-cache')
         # La page est servie par un autre port (8080) : sans cet en-tête, Chrome
-        # refuse d'afficher le flux (problème 1 de essais/appli/README.md).
+        # refuse d'afficher le flux (docs/JOURNAL.md, section 3.3).
         requete.send_header('Access-Control-Allow-Origin', '*')
         requete.end_headers()
         with self.condition:
